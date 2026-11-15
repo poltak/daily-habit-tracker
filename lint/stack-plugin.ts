@@ -150,6 +150,18 @@ const noComponentState: Rule<StackOptions> = {
   },
 };
 
+const isParamKey = (member: AstNode) => {
+  if (member.type !== "Property") {
+    return false;
+  }
+  const { computed, key } = member as unknown as Property;
+  return !computed && (key.name ?? key.value) === "param";
+};
+
+const hasParamKey = (node: AstNode | null | undefined) =>
+  node?.type === "ObjectExpression" &&
+  (node.properties ?? []).some((member) => isParamKey(member));
+
 const encodeApiParams: Rule = {
   meta: {
     type: "problem",
@@ -195,8 +207,14 @@ const encodeApiParams: Rule = {
         }
       },
       // A call can take `{ param }`, with the object made before the call.
+      // A variable with that name can also hold the whole request,
+      // `{ param: { … } }`, and `Property` checks its `param` already.
       VariableDeclarator(node: VariableDeclarator) {
-        if (node.id.type === "Identifier" && node.id.name === "param") {
+        if (
+          node.id.type === "Identifier" &&
+          node.id.name === "param" &&
+          !hasParamKey(node.init)
+        ) {
           check(node.init);
         }
       },

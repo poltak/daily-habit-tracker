@@ -142,11 +142,16 @@ test("requires encodeApiParam for each path parameter in the frontend", async (c
       "export const run = (client: any, id: string) => {\n  const param = { id: encodeApiParam(id) };\n  return client.get({ param });\n};\n",
     "frontend/src/features/notes/ui/variable-raw.ts":
       "export const run = (client: any, id: string) => {\n  const param = { id };\n  return client.get({ param });\n};\n",
+    "frontend/src/features/notes/ui/request-ok.ts":
+      "export const run = (client: any, id: string) => {\n  const param = { param: { id: encodeApiParam(id) } };\n  return client.get(param);\n};\n",
+    "frontend/src/features/notes/ui/request-raw.ts":
+      "export const run = (client: any, id: string) => {\n  const param = { param: { id } };\n  return client.get(param);\n};\n",
   });
 
   assert.deepEqual(problems, [
     "frontend/src/features/notes/ui/other.ts: stack(encode-api-params)",
     "frontend/src/features/notes/ui/raw.ts: stack(encode-api-params)",
+    "frontend/src/features/notes/ui/request-raw.ts: stack(encode-api-params)",
     "frontend/src/features/notes/ui/spread.ts: stack(encode-api-params)",
     "frontend/src/features/notes/ui/variable-raw.ts: stack(encode-api-params)",
   ]);
