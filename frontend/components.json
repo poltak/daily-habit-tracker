@@ -13,10 +13,10 @@
   "iconLibrary": "lucide",
   "rtl": false,
   "aliases": {
-    "components": "@/features/core/ui",
+    "components": "@/features/core/ui/coss",
     "utils": "@/features/core/ui/coss/lib/utils",
     "ui": "@/features/core/ui/coss",
-    "lib": "@/features/core/utils",
+    "lib": "@/features/core/ui/coss/lib",
     "hooks": "@/features/core/ui/coss"
   },
   "registries": {

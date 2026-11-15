@@ -17,6 +17,10 @@ and package requirements before installation. A new package needs approval.
 Use a stock prop or variant before writing a part. Do not rename coss props.
 Product behavior belongs in UI Logic, not a control wrapper or React state.
 
+Read https://coss.com/ui/r/p-<name>.json and copy the particle markup into the
+page. Do not install particles into coss/. Remove demo text and old actions
+when you adapt a particle.
+
 ## Generated source
 
 Paths below start at frontend/src/features/core/ui/.
@@ -45,6 +49,9 @@ and existing UI Logic outside coss/. Do not add Next.js or copy demo state.
 
 - coss.css contains generated light and dark colors, base rules, and component
   CSS. The Vite seed imports Tailwind with Preflight and tw-animate-css.
+- The installer moves coss animation and font variables from .theme into
+  @theme. It keeps their values and keyframes. The byte check uses this same
+  transform. WorldBrain font mappings select the local Fontsource fonts.
 - worldbrain.css loads Inter Variable and Geist Mono Variable from Fontsource.
   They replace the three coss Next font registry items in Vite.
 - project.css holds project additions. A template sync keeps it.
@@ -68,11 +75,28 @@ Own markup has no bracket values. Gap, space, and padding use only 0, 0.5, 1,
 1.5, 2, 2.5, 3, 3.5, 4, 6, or 8. Do not override stock control typography or
 sizes. Use flex or grid for layout, not cards inside cards for spacing.
 
+Use Form for forms. Put layout classes on Form and submit buttons directly
+inside it, as p-form-1 does. Keep Field vertical. For checkbox and radio rows,
+use the markup from p-checkbox-3 and p-radio-group-2. Settings rows use an
+outer justify-between row, with FieldLabel and FieldDescription inside Field.
+Use the same title part for sibling sections. Auth result states use
+CardHeader and CardTitle, as p-card-2 does. Core parts do not restyle coss parts.
+
+Use Button loading for busy actions, also through a render prop. Keep the
+button text and set aria-label to its action name. Coss hides the text by
+color. Its spinner adds "Loading" to a name without aria-label. Do not add
+a spinner or aria-busy. Set dialog initialFocus to a ref on an owned action,
+not a selector of generated markup.
+
 pnpm run check:coss compares the combined template and project list with the
 complete generated folder and CSS. It rejects missing, changed, or extra files
 and checks the LICENSE hash. Only a leading use client directive is ignored.
 The check needs the live registry. It does not check adapted particles, project
 CSS, font assets, behavior, or appearance. Run app tests, browser tests, and
 ui:screens. Inspect both widths and themes.
+
+pnpm run check:coss-css builds the frontend and checks that its CSS defines
+each animate-* and font-* utility used by generated coss parts. pnpm run check
+runs it too.
 
 Markdown is not installed. react-markdown and remark-gfm need approval.

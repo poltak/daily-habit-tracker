@@ -64,7 +64,8 @@ code, documents, or skills. This review reports what the author must fix.
    candidate particle at `https://coss.com/ui/r/p-<part>-<n>.json`.
    Shadcn parts need the person's approval. Pages import stock coss parts
    directly. Do not accept a wrapper layer or a handmade control where a coss
-   part fits. A page must not
+   part fits. Check the form, row, loading, and focus rules in
+   `ui-components.md`. A page must not
    import `@base-ui/react` or its subpaths, or use fixed values in brackets,
    such as `gap-[13px]`. Icon imports must use the `iconLibrary` in
    `components.json`. Brand logos may use `simple-icons`.

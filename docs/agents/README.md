@@ -4,6 +4,9 @@ This directory holds project reference documents for coding agents. Keep the
 root `AGENTS.md` short so both Codex and Claude Code receive the same core
 instructions.
 
+For UI, check coss parts, coss particles, WorldBrain core parts, project parts,
+then local parts. Shadcn needs the person's approval.
+
 ## Documents
 
 - [Code architecture](code-architecture.md): the rules. Read before changing
@@ -77,7 +80,7 @@ a file when it needs one:
 | Backend routes and startup                     | `backend/src/features/core/server/`                                                    |
 | Errors and request validation                  | `backend/src/features/core/errors/`, `…/core/handlers/`                                |
 | How the frontend is assembled                  | `frontend/src/main.tsx`, `frontend/src/features/core/`                                 |
-| The shared UI components and the theme         | `frontend/src/features/core/ui/coss/`, `…/core/ui/theme.css`, `…/component-library/`   |
+| Stock coss parts and the theme                 | `frontend/src/features/core/ui/coss/`, `…/core/ui/theme.css`, `…/component-library/`   |
 | Pages and routing                              | `frontend/src/features/core/ui/routes.tsx`                                             |
 | Calling the backend                            | `frontend/src/features/api/client/`                                                    |
 | Logic and events                               | `common/src/features/core/`                                                            |

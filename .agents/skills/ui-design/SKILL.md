@@ -15,7 +15,7 @@ work steps.
    a project part, and only then a local part. Read the registry JSON and its
    package requirements before installation. Shadcn needs the person's approval.
 2. When no component fits, look for a prop or a variant that makes one fit.
-3. When none fits, use the custom-control choices in `ui-components.md`.
+3. When none fits, use the next layer in the lookup order in `ui-components.md`.
    Never change CLI output by hand or copy its size classes. Show a new
    composed part on `/components` and document it in the same change.
 
@@ -38,6 +38,9 @@ not another card.
 Check each of these against the diff:
 
 - A new page uses the fitting coss parts, not handmade controls.
+- Check coss parts, coss particles, WorldBrain core parts, project parts, then
+  local parts, in that order. Shadcn needs the person's approval.
+- Use the form, row, loading, and focus rules in `ui-components.md`.
 - A product page imports no Base UI package. Icons come from the configured
   library, currently Lucide. There are no bracket values. Gap, space, and
   padding use only the small scale in `ui-components.md`.
