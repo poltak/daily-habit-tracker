@@ -118,7 +118,10 @@ export const pageClasses: Rule<StackOptions> = {
     const check = (node: Node, text: string) => {
       for (const token of text.split(/\s+/)) {
         const utility = utilityClass(token);
-        if (/^(?:-?[\w-]+-\[|\[[\w-]+:)/.test(utility)) {
+        if (
+          /^(?:-?[\w-]+-\[|\[[\w-]+:)/.test(utility) ||
+          /\[[^\]]*\]:/.test(token)
+        ) {
           context.report({ node, messageId: "arbitrary", data: { token } });
         }
         const spacing = utility.match(

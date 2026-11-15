@@ -94,6 +94,9 @@ test("bracket values fail in JSX, class functions, variants, and templates", asy
     'export const classes = cva("p-2", { variants: { tone: { wide: "gap-[7px]" } } });',
     "export const classes = `p-2 ${variant} [padding:3px]`;",
     'export const classes = "[&:hover]:bg-[#fff]";',
+    'export const classes = "in-data-[slot=sidebar-inset]:px-3";',
+    'export const classes = "md:in-data-[slot=sidebar-inset]:px-8";',
+    'export const classes = "[&:hover]:p-2";',
   ]) {
     assert.ok(
       onlyUi(await lint(context, { [page]: source })).length > 0,
@@ -107,7 +110,7 @@ test("padding and spacing use the small scale, including variants and logical di
     onlyUi(
       await lint(context, {
         [page]:
-          'export const classes = "gap-0 gap-x-1.5 space-y-3 space-x-reverse p-2.5 ps-3.5 md:px-4 hover:gap-6 data-[open]:pe-8! [&:hover]:py-0.5";',
+          'export const classes = "gap-0 gap-x-1.5 space-y-3 space-x-reverse p-2.5 ps-3.5 md:px-4 hover:gap-6 data-open:pe-8! hover:py-0.5";',
       }),
     ),
     [],
