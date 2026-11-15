@@ -59,7 +59,10 @@ test("both model prompts list generated changes from Git attributes and allow fi
     const args = firstCall(result).args;
     const prompt = command === "claude" ? argAfter(args, "-p") : args.at(-1);
     assert.ok(prompt);
-    assert.match(prompt, /Do not report findings or notes in generated files/);
+    assert.match(
+      prompt,
+      /Do not report findings or notes in generated files, except for a secret or personal data/,
+    );
     assert.match(prompt, /"generated\/output file.ts"/);
     assert.match(prompt, /"docs\/agents\/plan.md"/);
     assert.doesNotMatch(prompt, /"generated\/(manual|config)\.ts"/);
@@ -70,7 +73,7 @@ test("both model prompts list generated changes from Git attributes and allow fi
   }
 });
 
-test("verdict drops generated findings and notes, including script findings, but keeps config findings", async (context) => {
+test("verdict drops generated findings and notes, including script findings, but keeps secrets and config findings", async (context) => {
   const repo = await generatedRepository(context);
   const review = async (withConfig: boolean) =>
     run({
@@ -102,15 +105,18 @@ test("verdict drops generated findings and notes, including script findings, but
       },
     });
   const skipped = await review(false);
-  assert.equal(skipped.status, 0, skipped.output);
+  assert.equal(skipped.status, 1, skipped.output);
   const body = inputOf(skipped, SUMMARY_POST).body;
-  assert.match(body, /Deleted: 5 issues in generated files\./);
-  assert.deepEqual(stateIn(body).issues, []);
+  assert.match(body, /Deleted: 4 issues in generated files\./);
+  assert.deepEqual(
+    stateIn(body).issues.map(({ file, rule }) => [file, rule]),
+    [["generated/output file.ts", "secret"]],
+  );
   const config = await review(true);
   assert.equal(config.status, 1, config.output);
   assert.deepEqual(
     stateIn(inputOf(config, SUMMARY_POST).body).issues.map(({ file }) => file),
-    ["generated/config.ts", "generated/manual.ts"],
+    ["generated/config.ts", "generated/output file.ts", "generated/manual.ts"],
   );
 });
 

@@ -13,7 +13,8 @@ step.
 The review skips files that `.gitattributes` marks with `linguist-generated`.
 To mark a file or a path pattern, add `<path> linguist-generated` there.
 The models get the generated paths, and the verdict deletes their findings
-and notes. The summary gives the count. A finding about their existence or
+and notes, except a secret or personal data. A generated file can hold
+those too. The summary gives the count. A finding about their existence or
 production must name a non-generated file, such as the generator config.
 
 - The general rules are in

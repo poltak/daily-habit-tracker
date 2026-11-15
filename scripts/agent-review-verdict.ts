@@ -131,8 +131,13 @@ function reviewVerdict(event: ReviewEvent): boolean {
   );
   const rules = ruleNames();
   const deleted = { generated: 0, quote: 0, rule: 0 };
-  const skipGenerated = (finding: { file: string }): boolean => {
-    if (generated.has(finding.file)) {
+  // A generated file can still hold a real secret or personal data, so the
+  // sensitive rules apply to it too.
+  const skipGenerated = (finding: {
+    file: string;
+    rule?: string | undefined;
+  }): boolean => {
+    if (generated.has(finding.file) && !SENSITIVE_RULES.has(finding.rule)) {
       deleted.generated += 1;
       return false;
     }

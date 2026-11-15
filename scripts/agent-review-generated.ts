@@ -41,7 +41,7 @@ export function generatedChanges(base: string, head: string): string {
     .split("\0")
     .filter(Boolean);
   return [
-    "Do not report findings or notes in generated files. This applies to all review rules and earlier issues.",
+    "Do not report findings or notes in generated files, except for a secret or personal data. This applies to all other review rules and earlier issues.",
     "Report a problem with their existence or production in a non-generated file, such as the generator config.",
     "Git marks these changed files with `linguist-generated`:",
     ...[...generatedFiles(files)].map((file) => `- ${JSON.stringify(file)}`),
