@@ -53,6 +53,7 @@
         "public/sw.js",
         // The CLI of the kit writes these files.
         "src/features/core/ui/shadcn/*.{ts,tsx}",
+        "src/features/core/ui/coss/**/*.{ts,tsx}",
       ],
       // The template's kit is in the project because the template's gate
       // files require it, and no page imports it (see

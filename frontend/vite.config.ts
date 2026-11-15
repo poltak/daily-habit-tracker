@@ -138,7 +138,7 @@ export default defineConfig(({ mode }) => {
         // A shard runs only some test files, so the job that merges the
         // shards checks the thresholds, on the coverage of all of them.
         thresholds: env.VITEST_SHARD
-          ? {}
+          ? { "src/features/*/ui/*-{logic,plugin}.ts": {} }
           : {
               "src/features/*/ui/*-{logic,plugin}.ts": {
                 functions: 100,

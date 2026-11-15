@@ -20,3 +20,5 @@ MVP_IMPLEMENTATION_PLAN.md
 frontend/src/features/core/ui/styles/
 # The generation check compares these files with the CLI output, byte for byte.
 frontend/src/features/core/ui/shadcn/
+frontend/src/features/core/ui/coss/
+frontend/src/features/core/ui/coss.css

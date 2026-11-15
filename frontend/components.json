@@ -5,7 +5,7 @@
   "tsx": true,
   "tailwind": {
     "config": "",
-    "css": "src/features/core/ui/shadcn.css",
+    "css": "src/features/core/ui/coss.css",
     "baseColor": "neutral",
     "cssVariables": true,
     "prefix": ""
@@ -19,5 +19,7 @@
     "lib": "@/features/core/utils",
     "hooks": "@/features/core/ui/shadcn"
   },
-  "registries": {}
+  "registries": {
+    "@coss": "https://coss.com/ui/r/{name}.json"
+  }
 }

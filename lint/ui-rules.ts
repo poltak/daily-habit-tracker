@@ -13,7 +13,7 @@ import type {
   Template,
 } from "./plugin-types.ts";
 
-const PARTS = /^features\/core\/ui\/(shadcn|core|registry)\//;
+const PARTS = /^features\/core\/ui\/(coss|shadcn|core|registry)\//;
 const ICON_PACKAGES =
   /^(?:lucide(?:-react)?|@lucide\/|@hugeicons\/|@tabler\/icons|@phosphor-icons\/|phosphor-react|react-icons(?:\/|$)|@radix-ui\/react-icons|@heroicons\/|@iconify\/|@fortawesome\/|@ant-design\/icons|@icons-pack\/react-simple-icons|simple-icons|@mui\/icons-material|@carbon\/icons-react|@remixicon\/react|iconoir-react|react-feather|feather-icons)(?:\/|$)?/;
 const ICON_LIBRARIES: Record<string, string[]> = {
@@ -191,7 +191,7 @@ export const shadcnTypography: Rule = {
     if (
       !file?.workspace.endsWith("/frontend") ||
       file.isTest ||
-      /^features\/core\/ui\/(shadcn|registry)\//.test(file.inSrc)
+      /^features\/core\/ui\/(coss|shadcn|registry)\//.test(file.inSrc)
     ) {
       return {};
     }
