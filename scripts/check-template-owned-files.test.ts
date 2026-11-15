@@ -194,8 +194,9 @@ test("allows project shadcn additions but rejects changes to template shadcn fil
   });
   assert.equal(additions.status, 0, additions.output);
   for (const file of [
-    "frontend/src/features/core/ui/shadcn/button.tsx",
-    "frontend/src/features/core/ui/shadcn/use-mobile.ts",
+    "frontend/src/features/core/ui/shadcn/item.tsx",
+    "frontend/src/features/core/ui/coss/use-media-query.ts",
+    "scripts/coss-components.json",
     "scripts/shadcn-components.json",
   ]) {
     const edit = await check({

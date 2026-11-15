@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { cn } from "cn";
+import { cn } from "../coss/lib/utils.js";
 
 export function Page({
   children,

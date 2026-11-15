@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { CardHeader } from "../shadcn/card.js";
+import { CardHeader } from "../coss/card.js";
 
 export function PageHeader({
   title,

@@ -26,7 +26,7 @@ test("keeps project shadcn files and their list while protecting template shadcn
   const paths = JSON.parse(
     await readFile(path.join(scriptsDirectory, "template-paths.json"), "utf8"),
   );
-  const button = "frontend/src/features/core/ui/shadcn/button.tsx";
+  const button = "frontend/src/features/core/ui/shadcn/item.tsx";
   const avatar = "frontend/src/features/core/ui/shadcn/avatar.tsx";
   const projectList = "scripts/shadcn-components.project.json";
   await templateCommit({

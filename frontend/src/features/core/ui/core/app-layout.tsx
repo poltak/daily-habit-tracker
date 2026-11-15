@@ -14,8 +14,8 @@ import {
   SidebarProvider,
   SidebarTrigger,
   useSidebar,
-} from "../shadcn/sidebar.js";
-import { Spinner } from "../shadcn/spinner.js";
+} from "../coss/sidebar.js";
+import { Spinner } from "../coss/spinner.js";
 import { Page } from "./page.js";
 
 interface AppLayoutProps {

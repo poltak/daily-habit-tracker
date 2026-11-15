@@ -1,183 +1,107 @@
-import { spawnSync } from "node:child_process";
-import {
-  mkdir,
-  mkdtemp,
-  readFile,
-  readdir,
-  rm,
-  symlink,
-  writeFile,
-} from "node:fs/promises";
-import { createRequire } from "node:module";
-import os from "node:os";
+import { readFile, readdir } from "node:fs/promises";
+import { createHash } from "node:crypto";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
+import { generateRegistry, registryList } from "./ui-registry.ts";
+import type { Registry } from "./ui-registry.ts";
 
 const { values } = parseArgs({ options: { root: { type: "string" } } });
 const root = path.resolve(
   values.root ?? fileURLToPath(new URL("..", import.meta.url)),
 );
-const uiDirectory = "src/features/core/ui/shadcn";
-const repair =
-  "Run pnpm exec shadcn add --cwd frontend --yes --overwrite <component>. Put a fork in core/ui/registry/, not shadcn/.";
-const json = async (filename: string): Promise<unknown> =>
-  JSON.parse(await readFile(filename, "utf8"));
-
-interface PackageFile {
-  version?: string;
-  devDependencies?: { shadcn?: string };
-}
-
-interface ComponentsConfig {
-  tailwind: { css: string };
-}
-
-// With `rsc: false` the directive has no effect, and the CLI writes it on
-// different files when it installs a different set of components together.
 const withoutUseClient = (content: Buffer) =>
-  Buffer.from(content.toString("utf8").replace(/^"use client"\n\n?/, ""));
+  Buffer.from(
+    content.toString("utf8").replace(/^"use client";?\r?\n(?:\r?\n)?/, ""),
+  );
 
-async function componentList(
-  filename: string,
-  optional = false,
-): Promise<string[]> {
-  const components = await json(path.join(root, filename)).catch(
+async function files(
+  directory: string,
+  prefix: string,
+): Promise<Map<string, Buffer>> {
+  const result = new Map<string, Buffer>();
+  for (const entry of await readdir(directory, { withFileTypes: true }).catch(
     (error: NodeJS.ErrnoException) => {
-      if (optional && error.code === "ENOENT") {
+      if (error.code === "ENOENT") {
         return [];
       }
       throw error;
     },
-  );
-  if (
-    !Array.isArray(components) ||
-    !components.every(
-      (component: unknown) =>
-        typeof component === "string" && component.trim() !== "",
-    )
-  ) {
-    throw new Error(`${filename} must be an array of registry names.`);
-  }
-  return components;
-}
-
-async function files(
-  directory: string,
-  prefix = "",
-): Promise<Map<string, Buffer>> {
-  const result = new Map<string, Buffer>();
-  for (const entry of await readdir(directory, { withFileTypes: true })) {
-    const relative = path.join(prefix, entry.name);
+  )) {
+    const filename = path.posix.join(prefix, entry.name);
     if (entry.isDirectory()) {
-      for (const [filename, content] of await files(
+      for (const [name, content] of await files(
         path.join(directory, entry.name),
-        relative,
+        filename,
       )) {
-        result.set(filename, content);
+        result.set(name, content);
       }
     } else if (entry.isFile()) {
-      result.set(
-        relative,
-        withoutUseClient(await readFile(path.join(directory, entry.name))),
-      );
+      result.set(filename, await readFile(path.join(directory, entry.name)));
     } else {
-      throw new Error(`Not a generated file: ${relative}`);
+      throw new Error(`Not a generated file: ${filename}`);
     }
   }
   return result;
 }
 
-async function check() {
-  const project = (await json(path.join(root, "package.json"))) as PackageFile;
-  const pin = project.devDependencies?.shadcn;
-  if (!/^\d+\.\d+\.\d+$/.test(pin ?? "")) {
-    throw new Error("Pin shadcn to an exact dev dependency in package.json.");
+async function check(registry: Registry) {
+  const names = await registryList(root, registry);
+  const directory = `src/features/core/ui/${registry}`;
+  const actual = await files(path.join(root, "frontend", directory), directory);
+  if (!names.length) {
+    if (actual.size) {
+      throw new Error(
+        `Unexpected ${registry} files with an empty component list.`,
+      );
+    }
+    return;
   }
-  const require = createRequire(path.join(root, "package.json"));
-  const cli = require.resolve("shadcn");
-  const installed = (await json(
-    path.resolve(path.dirname(cli), "../package.json"),
-  )) as PackageFile;
-  if (installed.version !== pin) {
-    throw new Error(
-      `shadcn ${installed.version} does not match the pin ${pin}. Run pnpm install.`,
-    );
-  }
-  const frontend = path.join(root, "frontend");
-  const config = (await json(
-    path.join(frontend, "components.json"),
-  )) as ComponentsConfig;
-  const components = [
-    ...new Set([
-      ...(await componentList("scripts/shadcn-components.json")),
-      ...(await componentList("scripts/shadcn-components.project.json", true)),
-    ]),
-  ];
-  const temporary = await mkdtemp(path.join(os.tmpdir(), "shadcn-check-"));
-  try {
-    const packageJson = await json(path.join(frontend, "package.json"));
-    await writeFile(
-      path.join(temporary, "package.json"),
-      JSON.stringify(packageJson),
-    );
-    await writeFile(
-      path.join(temporary, "components.json"),
-      JSON.stringify(config),
-    );
-    await writeFile(
-      path.join(temporary, "tsconfig.json"),
-      JSON.stringify({ compilerOptions: { paths: { "@/*": ["./src/*"] } } }),
-    );
-    await symlink(
-      path.join(frontend, "node_modules"),
-      path.join(temporary, "node_modules"),
-      "dir",
-    );
-    const css = path.join(temporary, config.tailwind.css);
-    await mkdir(path.dirname(css), { recursive: true });
-    await writeFile(
+  const { generated, pin } = await generateRegistry(root, registry, names);
+  const css = `src/features/core/ui/${registry}.css`;
+  if (generated.has(css)) {
+    actual.set(
       css,
-      await readFile(path.join(frontend, config.tailwind.css)),
+      await readFile(path.join(root, "frontend", css)).catch(() =>
+        Buffer.alloc(0),
+      ),
     );
-    const generation = spawnSync(
-      process.execPath,
-      [cli, "add", "--cwd", temporary, "--yes", "--overwrite", ...components],
-      {
-        cwd: temporary,
-        encoding: "utf8",
-        timeout: 120_000,
-        maxBuffer: 4 * 1024 * 1024,
-      },
-    );
-    if (generation.status !== 0) {
-      throw new Error(
-        `The pinned CLI failed.\n${generation.stderr || generation.stdout || generation.error?.message}`,
-      );
-    }
-    const generated = await files(path.join(temporary, uiDirectory));
-    const actual = await files(path.join(frontend, uiDirectory));
-    const differences = [...new Set([...generated.keys(), ...actual.keys()])]
-      .filter(
-        (filename) =>
-          !generated
-            .get(filename)
-            ?.equals(actual.get(filename) ?? Buffer.alloc(0)),
-      )
-      .toSorted();
-    if (differences.length) {
-      throw new Error(
-        `Generated shadcn files differ:\n${differences.map((filename) => `  ${filename}`).join("\n")}\n${repair}`,
-      );
-    }
-    console.log(`Checked ${generated.size} shadcn files with CLI ${pin}.`);
-  } finally {
-    await rm(temporary, { recursive: true, force: true });
   }
+  if (registry === "coss") {
+    const license = actual.get(`${directory}/LICENSE`);
+    if (
+      !license ||
+      createHash("sha256").update(license).digest("hex") !==
+        "c5fd4e7b2b9cc46c144299257369d50ad025fda76e7d731928c7301810c02227"
+    ) {
+      throw new Error(
+        "The coss LICENSE is missing or changed. Restore the upstream MIT LICENSE.",
+      );
+    }
+    actual.delete(`${directory}/LICENSE`);
+  }
+  const differences = [...new Set([...generated.keys(), ...actual.keys()])]
+    .filter((filename) => {
+      const expected = generated.get(filename);
+      const content = actual.get(filename);
+      return (
+        !expected ||
+        !content ||
+        !withoutUseClient(expected).equals(withoutUseClient(content))
+      );
+    })
+    .toSorted();
+  if (differences.length) {
+    throw new Error(
+      `Generated ${registry} files differ:\n${differences.map((filename) => `  ${filename}`).join("\n")}\n${registry === "coss" ? "Run pnpm exec node scripts/install-coss.ts." : "Run pnpm exec shadcn add --cwd frontend --yes --overwrite <component>."} Put a fork in core/ui/registry/, not ${registry}/.`,
+    );
+  }
+  console.log(`Checked ${generated.size} ${registry} files with CLI ${pin}.`);
 }
 
 try {
-  await check();
+  await check("shadcn");
+  await check("coss");
 } catch (error) {
   console.error(error instanceof Error ? error.message : String(error));
   process.exitCode = 1;
