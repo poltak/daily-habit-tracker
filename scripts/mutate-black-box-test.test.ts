@@ -10,6 +10,7 @@ import {
   rmSync,
   chmodSync,
   existsSync,
+  realpathSync,
 } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -24,7 +25,7 @@ const text = '.toHaveText("Hidden")';
 await expect.poll(() => 1).toBe(1);
 `;
 function setup(t: TestContext, specSource = source) {
-  const root = mkdtempSync(path.join(os.tmpdir(), "mutation-"));
+  const root = realpathSync(mkdtempSync(path.join(os.tmpdir(), "mutation-")));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   mkdirSync(path.join(root, "scripts"));
   mkdirSync(path.join(root, "bin"));
