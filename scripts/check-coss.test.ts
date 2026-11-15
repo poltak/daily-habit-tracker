@@ -25,6 +25,7 @@ async function fixture(
   changes: Record<string, string | null> = {},
   coss = true,
   unapprovedPackage?: string,
+  theme?: { source: string; installed: string },
 ) {
   const directory = await mkdtemp(path.join(os.tmpdir(), "coss-fixture-"));
   context.after(() => rm(directory, { recursive: true, force: true }));
@@ -89,7 +90,7 @@ async function fixture(
         for(const line of lines) console.log('│ │ '+line);
       };
       for(const [name,content] of Object.entries(files)) emit('src/features/core/ui/'+registry+'/'+name,content);
-      if(item) emit('src/features/core/ui/coss.css',':root { --background: white; }\\n');
+      if(item) emit('src/features/core/ui/coss.css',${JSON.stringify(theme?.source ?? ":root { --background: white; }\n")});
     `,
     ...(coss
       ? {
@@ -102,7 +103,7 @@ async function fixture(
             "utf8",
           ),
           "frontend/src/features/core/ui/coss.css":
-            ":root { --background: white; }\n",
+            theme?.installed ?? ":root { --background: white; }\n",
         }
       : {}),
     ...changes,
@@ -139,6 +140,27 @@ test("regenerates installed components and their helper files without a registry
   const result = await fixture(context);
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stdout, /Checked 3 coss files with CLI 4.23.0/);
+});
+
+const animationTheme = {
+  source:
+    "@layer base { .theme { --animate-skeleton: skeleton 2s linear infinite; --font-heading: var(--font-sans); } }\n@keyframes skeleton { to { opacity: .5; } }\n",
+  installed:
+    "@layer base {  }\n@keyframes skeleton { to { opacity: .5; } }\n\n@theme {\n  --animate-skeleton: skeleton 2s linear infinite;\n  --font-heading: var(--font-sans);\n}\n",
+};
+
+test("compares transformed animation and font variables and keeps upstream keyframes", async (context) => {
+  const result = await fixture(context, {}, true, undefined, animationTheme);
+  assert.equal(result.status, 0, result.stderr);
+});
+
+test("rejects untransformed animation and font variables", async (context) => {
+  const result = await fixture(context, {}, true, undefined, {
+    ...animationTheme,
+    installed: animationTheme.source,
+  });
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /Generated coss files differ:[\s\S]*coss\.css/);
 });
 
 const projectComponents = {

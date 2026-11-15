@@ -18,6 +18,7 @@
     "check:secrets": "node scripts/check-staged-secrets.ts --branch",
     "check:unused": "pnpm run unused:check",
     "check:coss": "node scripts/check-coss.ts",
+    "check:coss-css": "node scripts/check-coss-css.ts",
     "check:registry": "shadcn build --output .cache/registry",
     "node-version:check": "node scripts/check-node-version.ts",
     "build": "pnpm --filter backend... run build && VITE_API_BASE_URL= pnpm --filter frontend run build",

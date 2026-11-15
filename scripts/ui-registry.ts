@@ -198,6 +198,30 @@ export async function generateRegistry(root: string, names: string[]) {
       );
     }
     const generated = sourceFiles(result.stdout);
+    const theme = generated.get(config.tailwind.css);
+    if (!theme) {
+      throw new Error("The CLI returned no coss theme.");
+    }
+    const variables: string[] = [];
+    const transformed = theme
+      .toString()
+      .replace(/\.theme\s*\{([^{}]*)\}/g, (block, declarations: string) => {
+        const remaining = declarations.replace(
+          /\s*(--(?:animate|font)-[\w-]+\s*:[^;]+;)/g,
+          (_declaration, variable: string) => {
+            variables.push(`  ${variable}`);
+            return "";
+          },
+        );
+        return remaining.trim() ? block.replace(declarations, remaining) : "";
+      })
+      .replace(/^[\t ]+$/gm, "");
+    if (variables.length) {
+      generated.set(
+        config.tailwind.css,
+        Buffer.from(`${transformed}\n@theme {\n${variables.join("\n")}\n}\n`),
+      );
+    }
     for (const filename of generated.keys()) {
       if (
         !filename.startsWith(`${directory}/`) &&
