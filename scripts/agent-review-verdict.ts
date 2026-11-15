@@ -191,7 +191,10 @@ function reviewVerdict(event: ReviewEvent): boolean {
     state.issues.map((issue) => issue.file),
   );
   deleted.generated += state.issues.filter(
-    (issue) => issue.status !== "fixed" && earlierGenerated.has(issue.file),
+    (issue) =>
+      issue.status !== "fixed" &&
+      earlierGenerated.has(issue.file) &&
+      !SENSITIVE_RULES.has(issue.rule),
   ).length;
   const { issues, changes } = followUp({
     issues: state.issues,

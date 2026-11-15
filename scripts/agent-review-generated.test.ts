@@ -160,3 +160,44 @@ test("a later verdict closes earlier generated findings even when both models ke
   const updated = inputOf(result, MASTER_PATCH).body;
   assert.equal(stateIn(updated).issues[0]?.status, "fixed");
 });
+
+test("a later verdict keeps an earlier secret finding in a generated file open", async (context) => {
+  const repo = await generatedRepository(context);
+  const earlier = issue("F1", {
+    rule: "secret",
+    file: "generated/output file.ts",
+    quote: OVERRIDE,
+  });
+  const master = masterComment({ issues: [earlier] });
+  const result = await run({
+    repo,
+    command: "verdict",
+    answers: {
+      [`GET ${PULL}`]: { head: { sha: repo.head } },
+      [MASTER_GET]: master,
+      "POST graphql": editsAnswer(),
+      [`GET ${LINE_COMMENTS}`]: [],
+    },
+    env: {
+      MODE: "review",
+      EARLIER_REVIEW: earlierOf(master),
+      CLAUDE_JOB: job(
+        [],
+        [],
+        [{ id: earlier.id, status: "open", reason: "Still present." }],
+      ),
+      CODEX_JOB: job(
+        [],
+        [],
+        [{ id: earlier.id, status: "open", reason: "Still present." }],
+      ),
+    },
+  });
+  // The one deleted issue is the script's override finding in that file.
+  assert.match(
+    inputOf(result, SUMMARY_POST).body,
+    /Deleted: 1 issue in generated files\./,
+  );
+  const updated = inputOf(result, MASTER_PATCH).body;
+  assert.equal(stateIn(updated).issues[0]?.status, "open");
+});

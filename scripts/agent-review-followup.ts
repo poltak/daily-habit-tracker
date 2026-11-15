@@ -131,7 +131,7 @@ export function followUp({
       changes.fixed.push(fixed);
       return fixed;
     };
-    if (generated.has(issue.file)) {
+    if (generated.has(issue.file) && !SENSITIVE_RULES.has(issue.rule)) {
       return fix("The file is generated, so the review skips it.");
     }
     if (issue.models.includes("script") && !again) {
