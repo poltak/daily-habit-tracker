@@ -41,8 +41,11 @@ The CLI has no coss style preset. components.json keeps base-mira for schema
 compatibility, not permission to install its parts. The installer selects
 the explicit @coss registry. Generation isolates every alias in a temporary
 workspace, checks npm requirements first, then reads dry-run source and CSS.
-It never installs packages. Do not format generated files. Only generated files
-have lint and size exceptions. Keep the LICENSE, checked with SHA-256.
+It never installs packages. Do not format generated files. Lint skips the
+generated `coss/` folder, because `check:coss` keeps it equal to the registry
+and a lint finding there cannot be fixed. Typecheck still covers it. Only
+generated files have lint and size exceptions. Keep the LICENSE, checked with
+SHA-256.
 
 The frontend sets exactOptionalPropertyTypes to false for unmodified stock
 coss props. Backend and common keep it on. Adapt particles with router links

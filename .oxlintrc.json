@@ -171,7 +171,12 @@
         }
       }
     ],
-    "architecture/transaction-scope": ["error", { "coreServices": ["logger"] }],
+    "architecture/transaction-scope": [
+      "error",
+      {
+        "coreServices": ["logger"]
+      }
+    ],
     "architecture/log-messages": "error",
     "stack/vendor-imports": [
       "error",
@@ -283,36 +288,6 @@
     ]
   },
   "overrides": [
-    {
-      "files": ["frontend/src/features/core/ui/coss/**"],
-      "rules": {
-        "react/refs": "off",
-        "react/immutability": "off",
-        "react-hooks/exhaustive-deps": "off",
-        "react/no-unstable-nested-components": "off",
-        "unicorn/no-array-reverse": "off",
-        "no-unused-vars": "off",
-        "no-underscore-dangle": "off",
-        "jsx-a11y/no-autofocus": "off"
-      }
-    },
-    {
-      "files": ["frontend/src/features/core/ui/coss/**"],
-      "rules": {
-        "stack/no-component-state": "off",
-        "stack/vendor-imports": "off",
-        "no-restricted-globals": "off",
-        "react/set-state-in-effect": "off",
-        "react/purity": "off",
-        "curly": "off",
-        "no-shadow": "off",
-        "jsx-a11y/prefer-tag-over-role": "off",
-        "jsx-a11y/click-events-have-key-events": "off",
-        "jsx-a11y/no-noninteractive-element-interactions": "off",
-        "jsx-a11y/no-static-element-interactions": "off",
-        "jsx-a11y/label-has-associated-control": "off"
-      }
-    },
     {
       "files": ["frontend/src/**", "common/src/**"],
       "rules": {
@@ -476,13 +451,16 @@
         "frontend/src/main.tsx",
         "frontend/src/**/*.test.ts",
         "frontend/src/**/*.test.tsx",
-        "frontend/src/features/core/tests/browser/screens.ts",
-        "frontend/src/features/core/ui/coss/**"
+        "frontend/src/features/core/tests/browser/screens.ts"
       ],
       "rules": {
         "no-restricted-globals": "off"
       }
     }
   ],
-  "ignorePatterns": ["**/dist/**", "**/coverage/**"]
+  "ignorePatterns": [
+    "**/dist/**",
+    "**/coverage/**",
+    "frontend/src/features/core/ui/coss/**"
+  ]
 }

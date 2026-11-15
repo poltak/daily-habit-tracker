@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import path from "node:path";
 import test from "node:test";
-import { lint } from "./lint-fixture.ts";
+import { lint, repoRoot } from "./lint-fixture.ts";
 
 const page = "frontend/src/features/notes/ui/page.tsx";
 const part = (name: string) =>
@@ -181,18 +183,19 @@ test("the frontend alias keeps feature and layer boundaries", async (context) =>
   assert.ok(!problems.some((problem) => problem.includes("ui/core.tsx")));
 });
 
-test("only generated files can use React namespace imports and local state", async (context) => {
+test("lint skips generated coss files and keeps local state out of other UI", async (context) => {
+  const config = JSON.parse(
+    await readFile(path.join(repoRoot, ".oxlintrc.json"), "utf8"),
+  ) as { ignorePatterns: string[] };
+  assert.ok(
+    config.ignorePatterns.includes("frontend/src/features/core/ui/coss/**"),
+  );
   const source =
     'import * as React from "react"; export function View() { const [open] = React.useState(false); return <div>{open}</div>; }';
   const problems = await lint(context, {
-    [part("coss")]: source,
     [part("core")]: source,
     [page]: source,
   });
-  assert.ok(
-    !problems.some((problem) => problem.startsWith(part("coss"))),
-    JSON.stringify(problems),
-  );
   assert.ok(problems.includes(`${part("core")}: stack(no-component-state)`));
   assert.ok(problems.includes(`${page}: stack(no-component-state)`));
 });
