@@ -108,7 +108,7 @@ try {
         : undefined;
       if (!breakpoint || pixels !== breakpoint.pixels) {
         throw new Error(
-          `Built Tailwind breakpoint ${declaration[1]} is ${pixels ?? "missing"}px; coss requires ${breakpoint?.pixels ?? "unknown"}px.`,
+          `Built Tailwind breakpoint ${declaration[1]} is ${pixels === undefined ? "missing" : `${pixels}px`}; coss requires ${breakpoint ? `${breakpoint.pixels}px` : "no such breakpoint"}.`,
         );
       }
       checked.add(breakpoint.name);

@@ -77,10 +77,7 @@ test("rejects a breakpoint probe with no media query", async (context) => {
     styles.replace("@media(width>=50rem)", "@layer utilities"),
   );
   assert.equal(result.status, 1);
-  assert.match(
-    result.stderr,
-    /breakpoint md is missingpx; coss requires 800px/,
-  );
+  assert.match(result.stderr, /breakpoint md is missing; coss requires 800px/);
 });
 
 test("accepts equivalent pixel media queries", async (context) => {
