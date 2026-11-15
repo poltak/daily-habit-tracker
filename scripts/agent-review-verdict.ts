@@ -5,6 +5,7 @@ import {
   SENSITIVE_RULES,
 } from "./agent-review-constants.ts";
 import { acceptances, followUp } from "./agent-review-followup.ts";
+import { generatedFiles } from "./agent-review-generated.ts";
 import {
   commitWithQuote,
   mergeFindings,
@@ -119,36 +120,50 @@ function reviewVerdict(event: ReviewEvent): boolean {
   }
 
   const range = rangeOf(event);
+  const earlier = unpack<EarlierReview>(process.env.EARLIER_REVIEW);
+  const allNotes = models.flatMap((model) => model.notes);
   const found = [
     ...models.flatMap((model) => model.findings),
     ...scriptFindings(range),
-  ].map((finding) =>
-    SENSITIVE_RULES.has(finding.rule)
-      ? { ...finding, commit: commitWithQuote(finding, range) }
-      : finding,
+  ];
+  const generated = generatedFiles(
+    [...found, ...allNotes].map((finding) => finding.file),
   );
   const rules = ruleNames();
-  const deleted = { quote: 0, rule: 0 };
-  const kept = found.filter((finding) => {
-    const sensitive = SENSITIVE_RULES.has(finding.rule);
-    const reason = !rules.has(finding.rule)
-      ? "rule"
-      : !(sensitive ? finding.commit : quoteIsInFile(finding))
-        ? "quote"
-        : undefined;
-    if (reason) {
-      deleted[reason] += 1;
-      console.log(
-        `Deleted a finding of ${finding.models.join(", ")}, because ${reason === "rule" ? `"${finding.rule}" is not a rule of the review` : `its quote is not in ${finding.file}`}${sensitive ? "." : `: ${flatten(finding.quote).slice(0, 200)}`}`,
-      );
+  const deleted = { generated: 0, quote: 0, rule: 0 };
+  const skipGenerated = (finding: { file: string }): boolean => {
+    if (generated.has(finding.file)) {
+      deleted.generated += 1;
+      return false;
     }
-    return !reason;
-  });
-  const allNotes = models.flatMap((model) => model.notes);
-  const notes = allNotes.filter(quoteIsInFile);
-  deleted.quote += allNotes.length - notes.length;
+    return true;
+  };
+  const kept = found
+    .filter(skipGenerated)
+    .map((finding) =>
+      SENSITIVE_RULES.has(finding.rule)
+        ? { ...finding, commit: commitWithQuote(finding, range) }
+        : finding,
+    )
+    .filter((finding) => {
+      const sensitive = SENSITIVE_RULES.has(finding.rule);
+      const reason = !rules.has(finding.rule)
+        ? "rule"
+        : !(sensitive ? finding.commit : quoteIsInFile(finding))
+          ? "quote"
+          : undefined;
+      if (reason) {
+        deleted[reason] += 1;
+        console.log(
+          `Deleted a finding of ${finding.models.join(", ")}, because ${reason === "rule" ? `"${finding.rule}" is not a rule of the review` : `its quote is not in ${finding.file}`}${sensitive ? "." : `: ${flatten(finding.quote).slice(0, 200)}`}`,
+        );
+      }
+      return !reason;
+    });
+  const checkedNotes = allNotes.filter(skipGenerated);
+  const notes = checkedNotes.filter(quoteIsInFile);
+  deleted.quote += checkedNotes.length - notes.length;
 
-  const earlier = unpack<EarlierReview>(process.env.EARLIER_REVIEW);
   const scope = scopeOf(event, earlier);
   // A model that failed did not read the changes, so the next review reads
   // them again, from the commit that each model read.
@@ -167,8 +182,15 @@ function reviewVerdict(event: ReviewEvent): boolean {
     reviews: [],
   };
   const review = state.reviews.length + 1;
+  const earlierGenerated = generatedFiles(
+    state.issues.map((issue) => issue.file),
+  );
+  deleted.generated += state.issues.filter(
+    (issue) => issue.status !== "fixed" && earlierGenerated.has(issue.file),
+  ).length;
   const { issues, changes } = followUp({
     issues: state.issues,
+    generated: earlierGenerated,
     findings: mergeFindings(kept),
     notes: mergeFindings(notes),
     models,

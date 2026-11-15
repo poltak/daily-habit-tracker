@@ -63,6 +63,9 @@ export function modelLines({
     ...models.map(
       (model) => `- ${model.name} (${model.model}): ${states(model)}`,
     ),
+    ...(deleted.generated > 0
+      ? [`- Deleted: ${count(deleted.generated, "issue")} in generated files.`]
+      : []),
     ...(deleted.quote > 0
       ? [
           `- Deleted: ${count(deleted.quote, "issue")} whose ${deleted.quote === 1 ? "quote" : "quotes"} ${are(deleted.quote)} not in the named file.`,

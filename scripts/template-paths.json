@@ -84,6 +84,8 @@
     "scripts/agent-review-findings.ts",
     "scripts/agent-review-fixtures.ts",
     "scripts/agent-review-followup.ts",
+    "scripts/agent-review-generated.test.ts",
+    "scripts/agent-review-generated.ts",
     "scripts/agent-review-label.test.ts",
     "scripts/agent-review-lines.ts",
     "scripts/agent-review-master.ts",

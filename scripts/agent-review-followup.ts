@@ -42,6 +42,7 @@ import type {
  */
 export function followUp({
   issues,
+  generated,
   findings,
   notes,
   models,
@@ -50,6 +51,7 @@ export function followUp({
   head,
 }: {
   issues: Issue[];
+  generated: Set<string>;
   findings: Finding[];
   notes: Finding[];
   models: ModelResult[];
@@ -129,6 +131,9 @@ export function followUp({
       changes.fixed.push(fixed);
       return fixed;
     };
+    if (generated.has(issue.file)) {
+      return fix("The file is generated, so the review skips it.");
+    }
     if (issue.models.includes("script") && !again) {
       return fix("The script does not report it now.");
     }

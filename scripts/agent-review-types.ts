@@ -134,6 +134,7 @@ export interface Changes {
 }
 
 export interface Deleted {
+  generated: number;
   quote: number;
   rule: number;
 }

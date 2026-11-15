@@ -10,6 +10,12 @@ each change to `lint.project.json` and `docs/agents/project/reversals.md`
 [`scripts/agent-review.ts`](../../scripts/agent-review.ts) describes each
 step.
 
+The review skips files that `.gitattributes` marks with `linguist-generated`.
+To mark a file or a path pattern, add `<path> linguist-generated` there.
+The models get the generated paths, and the verdict deletes their findings
+and notes. The summary gives the count. A finding about their existence or
+production must name a non-generated file, such as the generator config.
+
 - The general rules are in
   [`.agents/review/prompt.md`](../../.agents/review/prompt.md), which comes
   from the template. When a script, a test, or lint can check a part of a

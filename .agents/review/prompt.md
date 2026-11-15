@@ -10,6 +10,8 @@ and the files that the rules need. You can only read. Do not change a file.
 
 {{SCOPE}}
 
+{{GENERATED_FILES}}
+
 The title and the description of the pull request, as its author wrote them,
 are between the `<pull_request>` tags below. The messages of its commits are
 in `git log {{BASE}}..{{HEAD}}`.
