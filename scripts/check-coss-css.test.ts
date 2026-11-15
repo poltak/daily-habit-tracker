@@ -17,6 +17,10 @@ async function check(context: TestContext, css: string, buildStatus = 0) {
   await mkdir(source, { recursive: true });
   await mkdir(binaries);
   await writeFile(
+    path.join(source, "../use-media-query.ts"),
+    'const BREAKPOINTS = { "3xl": 1600, md: 800, sm: 640 } as const;',
+  );
+  await writeFile(
     path.join(source, "skeleton.tsx"),
     'export const classes = "animate-skeleton motion-reduce:animate-none font-heading sm:font-medium";',
   );
@@ -42,12 +46,49 @@ writeFileSync(path.join(process.argv.at(-1), "app.css"), ${JSON.stringify(css)})
 }
 
 const styles =
-  ".animate-skeleton{animation:skeleton 2s}.motion-reduce\\:animate-none{animation:none}.font-heading{font-family:Inter}.sm\\:font-medium{font-weight:500}";
+  ".animate-skeleton{animation:skeleton 2s}.motion-reduce\\:animate-none{animation:none}.font-heading{font-family:Inter}.sm\\:font-medium{font-weight:500}" +
+  "@media(width>=100rem){.probe-3xl{--coss-breakpoint-check:3xl}}@media(width>=50rem){.probe-md{--coss-breakpoint-check:md}}@media(width>=40rem){.probe-sm{--coss-breakpoint-check:sm}}";
 
 test("checks built animation and font selectors, including variants and nested sources", async (context) => {
   const result = await check(context, styles);
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stdout, /Checked 4 coss animation and font utilities/);
+  assert.match(result.stdout, /Checked 3 coss breakpoints/);
+});
+
+test("rejects Tailwind's default md when the coss hook requires 800px", async (context) => {
+  const result = await check(context, styles.replace("50rem", "48rem"));
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /breakpoint md is 768px; coss requires 800px/);
+});
+
+test("rejects a missing built breakpoint", async (context) => {
+  const result = await check(
+    context,
+    styles.replace("--coss-breakpoint-check:3xl", "--other:3xl"),
+  );
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /no coss breakpoint probes: 3xl/);
+});
+
+test("rejects a breakpoint probe with no media query", async (context) => {
+  const result = await check(
+    context,
+    styles.replace("@media(width>=50rem)", "@layer utilities"),
+  );
+  assert.equal(result.status, 1);
+  assert.match(
+    result.stderr,
+    /breakpoint md is missingpx; coss requires 800px/,
+  );
+});
+
+test("accepts equivalent pixel media queries", async (context) => {
+  const result = await check(
+    context,
+    styles.replace("width>=50rem", "min-width:800px"),
+  );
+  assert.equal(result.status, 0, result.stderr);
 });
 
 for (const utility of ["animate-skeleton", "font-heading"]) {

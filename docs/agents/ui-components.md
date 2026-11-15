@@ -57,6 +57,8 @@ and existing UI Logic outside coss/. Do not add Next.js or copy demo state.
   transform. WorldBrain font mappings select the local Fontsource fonts.
 - worldbrain.css loads Inter Variable and Geist Mono Variable from Fontsource.
   They replace the three coss Next font registry items in Vite.
+- worldbrain.css sets Tailwind breakpoints to the stock coss hook values,
+  including md at 800px. check:coss-css checks all seven values in built CSS.
 - project.css holds project additions. A template sync keeps it.
 - theme.css imports coss, WorldBrain, then project CSS. app.css loads the theme.
 

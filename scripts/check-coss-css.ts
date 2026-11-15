@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -10,6 +10,7 @@ const root = path.resolve(
   values.root ?? fileURLToPath(new URL("..", import.meta.url)),
 );
 const output = await mkdtemp(path.join(os.tmpdir(), "coss-css-"));
+const probe = await mkdtemp(path.join(root, "frontend/src/.coss-breakpoints-"));
 
 async function files(directory: string): Promise<string[]> {
   const entries = await readdir(directory, { withFileTypes: true });
@@ -24,6 +25,26 @@ async function files(directory: string): Promise<string[]> {
 }
 
 try {
+  const hook = await readFile(
+    path.join(root, "frontend/src/features/core/ui/coss/use-media-query.ts"),
+    "utf8",
+  );
+  const map = hook.match(/const BREAKPOINTS = \{([^}]+)\} as const/);
+  if (!map) {
+    throw new Error("Cannot read the coss hook breakpoint map.");
+  }
+  const breakpoints = [...map[1]!.matchAll(/"?([\w]+)"?:\s*(\d+)/g)].map(
+    (match) => ({ name: match[1]!, pixels: Number(match[2]) }),
+  );
+  if (!breakpoints.length) {
+    throw new Error("The coss hook breakpoint map is empty.");
+  }
+  await writeFile(
+    path.join(probe, "breakpoints.txt"),
+    breakpoints
+      .map(({ name }) => `${name}:[--coss-breakpoint-check:${name}]`)
+      .join("\n"),
+  );
   const build = spawnSync(
     "pnpm",
     ["--filter", "frontend", "exec", "vite", "build", "--outDir", output],
@@ -65,9 +86,50 @@ try {
       `Built CSS has no coss utilities: ${missing.toSorted().join(", ")}`,
     );
   }
+  const checked = new Set<string>();
+  const blocks: string[] = [];
+  for (const token of styles.matchAll(/([^{}]*)([{}])/g)) {
+    if (token[2] === "{") {
+      blocks.push(token[1]!);
+      continue;
+    }
+    const declaration = token[1]!.match(/--coss-breakpoint-check:([\w]+)/);
+    if (declaration) {
+      const breakpoint = breakpoints.find(
+        ({ name }) => name === declaration[1],
+      );
+      const media = blocks
+        .join(" ")
+        .match(
+          /@media\s*\(\s*(?:width\s*>=|min-width\s*:)\s*([\d.]+)(rem|px)\s*\)/,
+        );
+      const pixels = media
+        ? Number(media[1]) * (media[2] === "rem" ? 16 : 1)
+        : undefined;
+      if (!breakpoint || pixels !== breakpoint.pixels) {
+        throw new Error(
+          `Built Tailwind breakpoint ${declaration[1]} is ${pixels ?? "missing"}px; coss requires ${breakpoint?.pixels ?? "unknown"}px.`,
+        );
+      }
+      checked.add(breakpoint.name);
+    }
+    blocks.pop();
+  }
+  const missingBreakpoints = breakpoints.filter(
+    ({ name }) => !checked.has(name),
+  );
+  if (missingBreakpoints.length) {
+    throw new Error(
+      `Built CSS has no coss breakpoint probes: ${missingBreakpoints.map(({ name }) => name).join(", ")}`,
+    );
+  }
   console.log(
     `Checked ${utilities.size} coss animation and font utilities in built CSS.`,
   );
+  console.log(
+    `Checked ${checked.size} coss breakpoints in built Tailwind CSS.`,
+  );
 } finally {
   await rm(output, { recursive: true, force: true });
+  await rm(probe, { recursive: true, force: true });
 }
