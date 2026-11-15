@@ -71,8 +71,8 @@ Use cn from coss/lib/utils.ts. The stock mono font uses
 
 Compose the coss sidebar directly in routes.tsx. ProtectedLayout owns signed-in
 width and padding once, inside SidebarInset. Pages render only their content.
-The auth route layout centres the p-card-2 card once. Public routes own their
-content frame. Shared CSS styles page h1 headings, not copied class strings.
+The auth route layout centres the p-card-2 card once. Public routes, session
+states, and the app fallback use .ui-page-content for their frame and h1 style.
 Do not invent data-slot names. Use one native h1, then h2. Match sibling edges.
 Do not add headings during a control conversion. Do not import
 Base UI in product pages. Use Lucide icons. Keep link destinations, new-tab
@@ -88,16 +88,16 @@ or error matching by hand. UI Logic maps server errors to field names.
 Put layout classes on Form, not a CardPanel that holds only that form.
 One submit button goes directly in Form. Two or more actions share one
 flex gap-2 row. Keep Field vertical. Copy p-checkbox-3 and p-radio-group-2
-for choice rows. A settings Field contains its Switch, FieldLabel, and optional
-FieldDescription. Use CardTitle for sibling section titles. Auth result states
+for choice rows. Copy p-switch-3 for settings rows with a description.
+Use CardTitle for sibling section titles. Auth result states
 use CardHeader and CardTitle, as p-card-2 does. Do not restyle stock parts.
 
 Put alert buttons in AlertAction after AlertDescription, as p-alert-3 does.
 Mount one ToastProvider and one TooltipProvider around AppRoutes in main.tsx.
 Do not add gallery providers or disable the stock toast timeout.
 
-Use Button loading for busy actions, also through a render prop. A rendered
-Button uses its host's look, such as variant="ghost" in a sidebar row. Keep the
+Use Button loading for busy actions, also through a render prop. Sidebar Buttons
+use variant="ghost" and justify-start to match the other rows. Keep the
 button text and set aria-label to its action name. Coss hides the text by
 color. Its spinner adds "Loading" to a name without aria-label. Do not add
 a spinner or aria-busy. Set dialog initialFocus to a ref on an owned action,
