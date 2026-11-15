@@ -295,6 +295,23 @@ test("refuses an unapproved coss package before generation", async (context) => 
   assert.match(result.stderr, /needs approval for npm package next/);
 });
 
+test("accepts an approved coss package that the registry names with a version", async (context) => {
+  for (const dependency of ["motion@14.0.0", "@base-ui/react@1.8.0"]) {
+    const name = dependency.replace(/(?<=.)@[^@/]*$/, "");
+    const result = await fixture(
+      context,
+      {
+        "frontend/package.json": JSON.stringify({
+          dependencies: { [name]: "1.0.0" },
+        }),
+      },
+      true,
+      dependency,
+    );
+    assert.equal(result.status, 0, result.stderr);
+  }
+});
+
 for (const [output, expected] of [
   ["", /no source files/],
   [

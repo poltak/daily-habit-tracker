@@ -122,9 +122,12 @@ export async function generateRegistry(root: string, names: string[]) {
         ...(item.dependencies ?? []),
         ...(item.devDependencies ?? []),
       ]) {
+        // A registry item can name a version, such as `motion@14.0.0`. The
+        // approval is for the package; its version comes from package.json.
+        const packageName = dependency.replace(/(?<=.)@[^@/]*$/, "");
         if (
-          !Object.hasOwn(pkg.dependencies ?? {}, dependency) &&
-          !Object.hasOwn(pkg.devDependencies ?? {}, dependency)
+          !Object.hasOwn(pkg.dependencies ?? {}, packageName) &&
+          !Object.hasOwn(pkg.devDependencies ?? {}, packageName)
         ) {
           throw new Error(
             `Coss ${name} needs approval for npm package ${dependency}.`,
