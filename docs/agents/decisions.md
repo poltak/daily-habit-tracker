@@ -222,6 +222,9 @@ template. Some reasons come from what happened in it.
 
 ## Frontend
 
+- **Stock coss on Base UI.** Pages import coss parts directly. There are no
+  shadcn parts or wrapper layer. Frontend turns exactOptionalPropertyTypes
+  off so generated files compile without edits. Backend and common keep it on.
 - **React with Vite.** Chosen for a browser app beside a separate Hono API, and
   for tests that run UI, API, and database code together in a single process.
 - **React Router in declarative mode.** Chosen for familiar component routes in
@@ -575,16 +578,11 @@ template. Some reasons come from what happened in it.
   used a copy that it got as a peer of Vite. An update of the backend's copy
   then left the frontend with the old one, and two copies in one type check
   are an error.
-- **Three TypeScript checks are on in addition to `strict`.** They are cheap
-  while the code is small, and each one finds a real class of defect.
-  - `noUncheckedIndexedAccess`: a value read by index or by key can be
-    `undefined`, so the code must handle a missing item.
-  - `noImplicitOverride`: a method that replaces a base class method, such as
-    `onInitialize`, needs `override`. A change to the base method's name is
-    then an error and not a method that never runs.
-  - `exactOptionalPropertyTypes`: `name?: string` means the property can be
-    absent, not that it can hold `undefined`. When a caller passes a value
-    through that can be `undefined`, declare `name?: string | undefined`.
+- **TypeScript checks beyond `strict`.** `noUncheckedIndexedAccess` requires
+  callers to handle missing indexed values. `noImplicitOverride` catches a
+  renamed base method instead of leaving a method that never runs.
+  Backend and common also use `exactOptionalPropertyTypes`. An optional
+  property can be absent, but needs an explicit `| undefined` to hold that value.
 - **No code uses the `any` type.** `strict` rejects an `any` that TypeScript
   would infer, and the lint rule `typescript/no-explicit-any` rejects one that
   code writes. Use `unknown` and narrow it. An `any` that comes out of a

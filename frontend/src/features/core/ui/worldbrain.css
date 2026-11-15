@@ -20,3 +20,10 @@
     color-scheme: dark;
   }
 }
+
+@layer base {
+  .ui-app-content h1,
+  .ui-page-content h1 {
+    @apply text-2xl leading-(--leading-page-title) font-semibold text-balance;
+  }
+}

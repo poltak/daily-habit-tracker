@@ -18,8 +18,8 @@ Use a stock prop or variant before writing a part. Do not rename coss props.
 Product behavior belongs in UI Logic, not a control wrapper or React state.
 
 Read https://coss.com/ui/r/p-<name>.json and copy the particle markup into the
-page. Do not install particles into coss/. Remove demo text and old actions
-when you adapt a particle.
+page. Keep its classes and structure. Change only text, data, and handlers.
+Do not install particles into coss/.
 
 ## Generated source
 
@@ -27,7 +27,8 @@ Paths below start at frontend/src/features/core/ui/.
 
 - coss/ contains CLI output and the upstream MIT LICENSE.
 - components/ contains project parts. A template sync keeps them.
-- registry/ is for an approved fork or new control, outside generated source.
+- core/ is empty by design. There are no WorldBrain wrapper parts.
+- registry/ is for a fork or new control that the person approved.
 
 Run pnpm exec node scripts/install-coss.ts <name> to install or refresh.
 Template names go in scripts/coss-components.json. Project additions go in
@@ -35,8 +36,10 @@ scripts/coss-components.project.json. Add each template-generated file by exact
 path to templateOwned in scripts/template-paths.json. The project list is
 projectOwned. Do not take coss base files over with ownPaths.
 
-The pinned shadcn CLI remains a development tool for the coss registry format.
-It installs no shadcn parts. Generation isolates every alias in a temporary
+Install only through install-coss.ts. Never run shadcn add directly.
+The CLI has no coss style preset. components.json keeps base-mira for schema
+compatibility, not permission to install its parts. The installer selects
+the explicit @coss registry. Generation isolates every alias in a temporary
 workspace, checks npm requirements first, then reads dry-run source and CSS.
 It never installs packages. Do not format generated files. Only generated files
 have lint and size exceptions. Keep the LICENSE, checked with SHA-256.
@@ -66,23 +69,35 @@ Use cn from coss/lib/utils.ts. The stock mono font uses
 
 ## Pages and checks
 
-Compose the coss sidebar directly in routes.tsx. Use plain page containers and
-one native h1. Use h2 below it. Match sibling content edges. Do not import
+Compose the coss sidebar directly in routes.tsx. ProtectedLayout owns signed-in
+width and padding once, inside SidebarInset. Pages render only their content.
+The auth route layout centres the p-card-2 card once. Public routes own their
+content frame. Shared CSS styles page h1 headings, not copied class strings.
+Do not invent data-slot names. Use one native h1, then h2. Match sibling edges.
+Do not add headings during a control conversion. Do not import
 Base UI in product pages. Use Lucide icons. Keep link destinations, new-tab
 indicators, keyboard use, accessible names, and focus rings.
 
-Own markup has no bracket values. Gap, space, and padding use only 0, 0.5, 1,
+Own markup has no bracket values, including variants. Gap, space, and padding use only 0, 0.5, 1,
 1.5, 2, 2.5, 3, 3.5, 4, 6, or 8. Do not override stock control typography or
 sizes. Use flex or grid for layout, not cards inside cards for spacing.
 
-Use Form for forms. Put layout classes on Form and submit buttons directly
-inside it, as p-form-1 does. Keep Field vertical. For checkbox and radio rows,
-use the markup from p-checkbox-3 and p-radio-group-2. Settings rows use an
-outer justify-between row, with FieldLabel and FieldDescription inside Field.
-Use the same title part for sibling sections. Auth result states use
-CardHeader and CardTitle, as p-card-2 does. Core parts do not restyle coss parts.
+Use Form errors, Field name, and FieldError, as p-form-1 does. Base UI connects
+labels, controls, and errors. Do not wire their IDs, invalid state, descriptions,
+or error matching by hand. UI Logic maps server errors to field names.
+Put layout classes on Form, not a CardPanel that holds only that form.
+One submit button goes directly in Form. Two or more actions share one
+flex gap-2 row. Keep Field vertical. Copy p-checkbox-3 and p-radio-group-2
+for choice rows. A settings Field contains its Switch, FieldLabel, and optional
+FieldDescription. Use CardTitle for sibling section titles. Auth result states
+use CardHeader and CardTitle, as p-card-2 does. Do not restyle stock parts.
 
-Use Button loading for busy actions, also through a render prop. Keep the
+Put alert buttons in AlertAction after AlertDescription, as p-alert-3 does.
+Mount one ToastProvider and one TooltipProvider around AppRoutes in main.tsx.
+Do not add gallery providers or disable the stock toast timeout.
+
+Use Button loading for busy actions, also through a render prop. A rendered
+Button uses its host's look, such as variant="ghost" in a sidebar row. Keep the
 button text and set aria-label to its action name. Coss hides the text by
 color. Its spinner adds "Loading" to a name without aria-label. Do not add
 a spinner or aria-busy. Set dialog initialFocus to a ref on an owned action,

@@ -25,7 +25,7 @@ Use the first of these that does the job:
 
 1. The props and variants of a shared component.
 2. Direct composition of coss parts in the page. Do not add a wrapper layer.
-3. A fork in `core/ui/registry/` for a different component look. Never add a
+3. A fork in `core/ui/registry/` only with the person's approval. Never add a
    variant to generated code by hand.
 4. A WorldBrain or project token for a role that coss does not supply.
    Define it for both themes. Keep it out of the CLI-owned variables file.
@@ -38,6 +38,8 @@ not another card.
 Check each of these against the diff:
 
 - A new page uses the fitting coss parts, not handmade controls.
+- After a conversion, remove props, classes, and wrappers that only served
+  the old part. Do not copy page containers or add headings to replace them.
 - Check coss parts, coss particles, WorldBrain core parts, project parts, then
   local parts, in that order. Shadcn needs the person's approval.
 - Use the form, row, loading, and focus rules in `ui-components.md`.
