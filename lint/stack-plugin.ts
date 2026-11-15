@@ -21,7 +21,7 @@ import type {
   VariableDeclarator,
   Vendor,
 } from "./plugin-types.ts";
-import { pageClasses, pageImports, shadcnTypography } from "./ui-rules.ts";
+import { pageClasses, pageImports, cossTypography } from "./ui-rules.ts";
 
 const matches = (vendor: Vendor, source: string) =>
   vendor.packages.some(
@@ -212,7 +212,7 @@ const plugin: Plugin = {
     "encode-api-params": encodeApiParams,
     "page-imports": pageImports,
     "page-classes": pageClasses,
-    "shadcn-typography": shadcnTypography,
+    "coss-typography": cossTypography,
   },
 };
 

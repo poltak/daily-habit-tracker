@@ -6,14 +6,14 @@ description: Follow the design system for each UI change in frontend. Use, with 
 # UI design
 
 Read `docs/agents/ui-components.md` before you start. It owns the component
-layers, theme files, page rules, and shadcn references. This skill gives the
+layers, theme files, page rules, and coss references. This skill gives the
 work steps.
 
 ## Before you write markup
 
-1. Find a fitting shadcn component, then a shadcn block, a WorldBrain core
-   part, a project part, and only then a feature-local part. Read the
-   base-mira registry JSON and its package requirements before installation.
+1. Find a fitting coss part, then a coss particle, a WorldBrain core part,
+   a project part, and only then a local part. Read the registry JSON and its
+   package requirements before installation. Shadcn needs the person's approval.
 2. When no component fits, look for a prop or a variant that makes one fit.
 3. When none fits, use the custom-control choices in `ui-components.md`.
    Never change CLI output by hand or copy its size classes. Show a new
@@ -24,10 +24,10 @@ work steps.
 Use the first of these that does the job:
 
 1. The props and variants of a shared component.
-2. Composition in `core/` or `components/` for product behavior.
+2. Direct composition of coss parts in the page. Do not add a wrapper layer.
 3. A fork in `core/ui/registry/` for a different component look. Never add a
    variant to generated code by hand.
-4. A WorldBrain or project token for a role that shadcn does not supply.
+4. A WorldBrain or project token for a role that coss does not supply.
    Define it for both themes. Keep it out of the CLI-owned variables file.
 
 Choose a color by its role. Inside a card, use space, a heading, or a line,
@@ -37,7 +37,7 @@ not another card.
 
 Check each of these against the diff:
 
-- A new page uses the fitting shadcn or core parts, not handmade controls.
+- A new page uses the fitting coss parts, not handmade controls.
 - A product page imports no Base UI package. Icons come from the configured
   library, currently Lucide. There are no bracket values. Gap, space, and
   padding use only the small scale in `ui-components.md`.

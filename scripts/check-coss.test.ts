@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
-import { existsSync } from "node:fs";
 import {
   mkdir,
   mkdtemp,
@@ -18,16 +17,16 @@ import type { TestContext } from "node:test";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
-const script = path.join(root, "scripts/check-shadcn.ts");
-const ui = "frontend/src/features/core/ui/shadcn/";
+const script = path.join(root, "scripts/check-coss.ts");
+const ui = "frontend/src/features/core/ui/coss/";
 
 async function fixture(
   context: TestContext,
   changes: Record<string, string | null> = {},
-  coss = false,
+  coss = true,
   unapprovedPackage?: string,
 ) {
-  const directory = await mkdtemp(path.join(os.tmpdir(), "shadcn-fixture-"));
+  const directory = await mkdtemp(path.join(os.tmpdir(), "coss-fixture-"));
   context.after(() => rm(directory, { recursive: true, force: true }));
   const server = createServer((_request, response) => {
     response.setHeader("Content-Type", "application/json");
@@ -54,7 +53,7 @@ async function fixture(
       registries: { "@coss": registry },
     }),
     "frontend/src/features/core/ui/shadcn.css": "@import 'tailwindcss';",
-    "scripts/shadcn-components.json": '["button"]',
+    "scripts/coss-components.json": '["button"]',
     "node_modules/shadcn/package.json": JSON.stringify({
       version: "4.23.0",
       type: "module",
@@ -72,6 +71,10 @@ async function fixture(
       const cwd=args[args.indexOf('--cwd')+1];
       const config=JSON.parse(readFileSync(cwd+'/components.json'));
       if(!config.aliases.ui.endsWith('/'+registry)) process.exit(4);
+      if(config.aliases.components!==config.aliases.ui||config.aliases.lib!==config.aliases.ui+'/lib'||config.aliases.hooks!==config.aliases.ui||config.aliases.utils!==config.aliases.ui+'/lib/utils') process.exit(5);
+      if(config.tailwind.css!=='src/features/core/ui/coss.css') process.exit(6);
+      const css=readFileSync(cwd+'/'+config.tailwind.css,'utf8');
+      if(!css.includes('@import "tailwindcss"')||css.includes('shadcn/tailwind.css')) process.exit(7);
       const files={
         'button.tsx':'export const Button = "generated";\\n',
         'helper.ts':'export const helper = true;\\n',
@@ -88,11 +91,8 @@ async function fixture(
       for(const [name,content] of Object.entries(files)) emit('src/features/core/ui/'+registry+'/'+name,content);
       if(item) emit('src/features/core/ui/coss.css',':root { --background: white; }\\n');
     `,
-    [ui + "button.tsx"]: 'export const Button = "generated";\n',
-    [ui + "helper.ts"]: "export const helper = true;\n",
     ...(coss
       ? {
-          "scripts/coss-components.json": '["button"]',
           "frontend/src/features/core/ui/coss/button.tsx":
             'export const Button = "generated";\n',
           "frontend/src/features/core/ui/coss/helper.ts":
@@ -138,11 +138,11 @@ async function fixture(
 test("regenerates installed components and their helper files without a registry connection", async (context) => {
   const result = await fixture(context);
   assert.equal(result.status, 0, result.stderr);
-  assert.match(result.stdout, /Checked 2 shadcn files with CLI 4.23.0/);
+  assert.match(result.stdout, /Checked 3 coss files with CLI 4.23.0/);
 });
 
 const projectComponents = {
-  "scripts/shadcn-components.project.json": '["button", "avatar", "avatar"]',
+  "scripts/coss-components.project.json": '["button", "avatar", "avatar"]',
   [ui + "avatar.tsx"]: 'export const Avatar = "generated";\n',
   [ui + "helpers/avatar.ts"]: "export const avatarHelper = true;\n",
 };
@@ -150,7 +150,7 @@ const projectComponents = {
 test("regenerates both lists, removes duplicates, and checks project helper files", async (context) => {
   const result = await fixture(context, projectComponents);
   assert.equal(result.status, 0, result.stderr);
-  assert.match(result.stdout, /Checked 4 shadcn files/);
+  assert.match(result.stdout, /Checked 5 coss files/);
 });
 
 test("ignores a use client directive that only one side has", async (context) => {
@@ -162,7 +162,7 @@ test("ignores a use client directive that only one side has", async (context) =>
 
 test("accepts an empty project list", async (context) => {
   const result = await fixture(context, {
-    "scripts/shadcn-components.project.json": "[]",
+    "scripts/coss-components.project.json": "[]",
   });
   assert.equal(result.status, 0, result.stderr);
 });
@@ -192,38 +192,11 @@ for (const filename of ["avatar.tsx", "helpers/avatar.ts"]) {
 for (const content of ['{"avatar": true}', '["avatar", null]', '[""]', "{"]) {
   test(`rejects an invalid project list: ${content}`, async (context) => {
     const result = await fixture(context, {
-      "scripts/shadcn-components.project.json": content,
+      "scripts/coss-components.project.json": content,
     });
     assert.equal(result.status, 1);
   });
 }
-
-test(
-  "lists each template shadcn file separately and keeps the project list project-owned",
-  {
-    skip: existsSync(path.join(root, "template-version.json")),
-  },
-  async () => {
-    const { templateOwned, projectOwned } = JSON.parse(
-      await readFile(path.join(root, "scripts/template-paths.json"), "utf8"),
-    ) as { templateOwned: string[]; projectOwned: string[] };
-    const filenames = await readdir(path.join(root, ui));
-    assert.deepEqual(
-      templateOwned.filter((entry) => entry.startsWith(ui)).toSorted(),
-      filenames.map((filename) => ui + filename).toSorted(),
-    );
-    assert.ok(projectOwned.includes("scripts/shadcn-components.project.json"));
-    assert.deepEqual(
-      JSON.parse(
-        await readFile(
-          path.join(root, "scripts/shadcn-components.project.json"),
-          "utf8",
-        ),
-      ),
-      [],
-    );
-  },
-);
 
 const rejections: [string, Record<string, string | null>, string][] = [
   ["edited", { [ui + "button.tsx"]: "hand edit" }, "button.tsx"],
@@ -236,7 +209,7 @@ for (const [name, changes, expected] of rejections) {
     const result = await fixture(context, changes);
     assert.equal(result.status, 1);
     assert.ok(result.stderr.includes(expected), result.stderr);
-    assert.match(result.stderr, /shadcn add --cwd frontend --yes --overwrite/);
+    assert.match(result.stderr, /install-coss\.ts/);
     assert.match(result.stderr, /core\/ui\/registry/);
   });
 }
@@ -275,9 +248,9 @@ test("the local and CI checks both run the generation check", async () => {
   const pkg = JSON.parse(
     await readFile(path.join(root, "package.json"), "utf8"),
   ) as {
-    scripts: { "check:shadcn": string; check: string; "ci:checks": string };
+    scripts: { "check:coss": string; check: string; "ci:checks": string };
   };
-  assert.equal(pkg.scripts["check:shadcn"], "node scripts/check-shadcn.ts");
+  assert.equal(pkg.scripts["check:coss"], "node scripts/check-coss.ts");
   assert.match(pkg.scripts.check, /check:/);
   assert.match(pkg.scripts["ci:checks"], /check:/);
   assert.match(
@@ -288,10 +261,9 @@ test("the local and CI checks both run the generation check", async () => {
 
 const cossUi = "frontend/src/features/core/ui/coss/";
 
-test("checks both registries with isolated aliases and no package install", async (context) => {
+test("checks coss with isolated aliases and no package install", async (context) => {
   const result = await fixture(context, {}, true);
   assert.equal(result.status, 0, result.stderr);
-  assert.match(result.stdout, /Checked 2 shadcn files/);
   assert.match(result.stdout, /Checked 3 coss files/);
 });
 
@@ -408,32 +380,25 @@ test("lists each coss file and CSS as template-owned, but not the project list",
   assert.ok(
     !paths.templateOwned.includes("scripts/coss-components.project.json"),
   );
-});
-
-// A template component that templateOwned does not list is open to a hand edit
-// in each project, because the list names files and not the folder.
-test("lists each template shadcn file in templateOwned", async (context) => {
-  const projectList: string[] = JSON.parse(
-    await readFile(
-      path.join(root, "scripts/shadcn-components.project.json"),
-      "utf8",
-    ).catch(() => "[]"),
-  );
-  if (projectList.length > 0) {
-    context.skip("The project adds its own shadcn components.");
-    return;
-  }
-  const { templateOwned } = JSON.parse(
-    await readFile(path.join(root, "scripts/template-paths.json"), "utf8"),
-  ) as { templateOwned: string[] };
-  const files = await readdir(path.join(root, ui), { recursive: true });
-  for (const file of files) {
-    if (!/\.tsx?$/.test(file)) {
-      continue;
-    }
-    assert.ok(
-      templateOwned.includes(`${ui}${file}`),
-      `Add ${ui}${file} to templateOwned in scripts/template-paths.json.`,
-    );
+  for (const filename of [
+    "frontend/components.json",
+    "frontend/tsconfig.json",
+    "frontend/src/features/color-scheme/services/browser-color-scheme-service.ts",
+    "frontend/src/features/color-scheme/services/types.ts",
+    "frontend/src/features/core/ui/app.css",
+    "frontend/src/features/core/ui/theme.css",
+    "frontend/src/features/core/ui/worldbrain.css",
+    "scripts/coss-components.json",
+    "scripts/ui-registry.ts",
+    "scripts/coss-source.ts",
+    "scripts/install-coss.ts",
+    "scripts/check-coss.ts",
+    ".gitattributes",
+    ".prettierignore",
+    ".oxlintrc.json",
+    "knip.jsonc",
+    "docs/agents/ui-components.md",
+  ]) {
+    assert.ok(paths.templateOwned.includes(filename), filename);
   }
 });

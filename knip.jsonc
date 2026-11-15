@@ -52,7 +52,6 @@
         // imports it.
         "public/sw.js",
         // The CLI of the kit writes these files.
-        "src/features/core/ui/shadcn/*.{ts,tsx}",
         "src/features/core/ui/coss/**/*.{ts,tsx}",
       ],
       // The template's kit is in the project because the template's gate
@@ -60,7 +59,6 @@
       // docs/agents/project/template-parts-left-out.md).
       "ignore": [
         "src/features/core/ui/core/*.tsx",
-        "src/features/core/ui/shadcn.css",
         "src/features/core/ui/theme.css",
         "src/features/core/ui/worldbrain.css",
       ],

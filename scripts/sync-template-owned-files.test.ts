@@ -21,14 +21,14 @@ import {
 const GUIDE = "docs/agents/guide.md";
 const OWNED = [GUIDE, "docs/agents/tests/", "backend/src/features/notes/"];
 
-test("keeps project shadcn files and their list while protecting template shadcn files", async (context) => {
+test("keeps project coss files and their list while protecting template coss files", async (context) => {
   const { template, project } = await createProject(context);
   const paths = JSON.parse(
     await readFile(path.join(scriptsDirectory, "template-paths.json"), "utf8"),
   );
-  const button = "frontend/src/features/core/ui/shadcn/item.tsx";
-  const avatar = "frontend/src/features/core/ui/shadcn/avatar.tsx";
-  const projectList = "scripts/shadcn-components.project.json";
+  const button = "frontend/src/features/core/ui/coss/button.tsx";
+  const avatar = "frontend/src/features/core/ui/coss/project-control.tsx";
+  const projectList = "scripts/coss-components.project.json";
   await templateCommit({
     template,
     message: "Add component ownership rules",

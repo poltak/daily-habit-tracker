@@ -231,7 +231,7 @@
       }
     ],
     "stack/page-imports": "error",
-    "stack/shadcn-typography": "error",
+    "stack/coss-typography": "error",
     "stack/page-classes": [
       "error",
       {
@@ -297,10 +297,7 @@
       }
     },
     {
-      "files": [
-        "frontend/src/features/core/ui/shadcn/**",
-        "frontend/src/features/core/ui/coss/**"
-      ],
+      "files": ["frontend/src/features/core/ui/coss/**"],
       "rules": {
         "stack/no-component-state": "off",
         "stack/vendor-imports": "off",
@@ -480,7 +477,6 @@
         "frontend/src/**/*.test.ts",
         "frontend/src/**/*.test.tsx",
         "frontend/src/features/core/tests/browser/screens.ts",
-        "frontend/src/features/core/ui/shadcn/**",
         "frontend/src/features/core/ui/coss/**"
       ],
       "rules": {

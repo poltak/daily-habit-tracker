@@ -1,10 +1,12 @@
 import { readFile, readdir } from "node:fs/promises";
-import { createHash } from "node:crypto";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { generateRegistry, registryList } from "./ui-registry.ts";
-import type { Registry } from "./ui-registry.ts";
+import {
+  generateRegistry,
+  registryList,
+  verifyLicense,
+} from "./ui-registry.ts";
 
 const { values } = parseArgs({ options: { root: { type: "string" } } });
 const root = path.resolve(
@@ -45,20 +47,18 @@ async function files(
   return result;
 }
 
-async function check(registry: Registry) {
-  const names = await registryList(root, registry);
-  const directory = `src/features/core/ui/${registry}`;
+async function check() {
+  const names = await registryList(root);
+  const directory = `src/features/core/ui/coss`;
   const actual = await files(path.join(root, "frontend", directory), directory);
   if (!names.length) {
     if (actual.size) {
-      throw new Error(
-        `Unexpected ${registry} files with an empty component list.`,
-      );
+      throw new Error(`Unexpected coss files with an empty component list.`);
     }
     return;
   }
-  const { generated, pin } = await generateRegistry(root, registry, names);
-  const css = `src/features/core/ui/${registry}.css`;
+  const { generated, pin } = await generateRegistry(root, names);
+  const css = `src/features/core/ui/coss.css`;
   if (generated.has(css)) {
     actual.set(
       css,
@@ -67,19 +67,11 @@ async function check(registry: Registry) {
       ),
     );
   }
-  if (registry === "coss") {
-    const license = actual.get(`${directory}/LICENSE`);
-    if (
-      !license ||
-      createHash("sha256").update(license).digest("hex") !==
-        "c5fd4e7b2b9cc46c144299257369d50ad025fda76e7d731928c7301810c02227"
-    ) {
-      throw new Error(
-        "The coss LICENSE is missing or changed. Restore the upstream MIT LICENSE.",
-      );
-    }
-    actual.delete(`${directory}/LICENSE`);
-  }
+
+  const license = actual.get(`${directory}/LICENSE`);
+  verifyLicense(license ?? "");
+  actual.delete(`${directory}/LICENSE`);
+
   const differences = [...new Set([...generated.keys(), ...actual.keys()])]
     .filter((filename) => {
       const expected = generated.get(filename);
@@ -93,15 +85,14 @@ async function check(registry: Registry) {
     .toSorted();
   if (differences.length) {
     throw new Error(
-      `Generated ${registry} files differ:\n${differences.map((filename) => `  ${filename}`).join("\n")}\n${registry === "coss" ? "Run pnpm exec node scripts/install-coss.ts." : "Run pnpm exec shadcn add --cwd frontend --yes --overwrite <component>."} Put a fork in core/ui/registry/, not ${registry}/.`,
+      `Generated coss files differ:\n${differences.map((filename) => `  ${filename}`).join("\n")}\nRun pnpm exec node scripts/install-coss.ts. Put a fork in core/ui/registry/, not coss/.`,
     );
   }
-  console.log(`Checked ${generated.size} ${registry} files with CLI ${pin}.`);
+  console.log(`Checked ${generated.size} coss files with CLI ${pin}.`);
 }
 
 try {
-  await check("shadcn");
-  await check("coss");
+  await check();
 } catch (error) {
   console.error(error instanceof Error ? error.message : String(error));
   process.exitCode = 1;

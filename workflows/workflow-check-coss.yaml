@@ -1,5 +1,5 @@
 id: 430b7707-f126-4df2-b849-0492f8c7dbe8
-name: check-shadcn
+name: check-coss
 description: Compare the generated UI files with the pinned shadcn CLI output.
 version: 1
 jobs:
@@ -9,7 +9,7 @@ jobs:
         task:
           type: model_method
           modelType: command/shell
-          modelName: check-shadcn
+          modelName: check-coss
           methodName: execute
           inputs:
-            run: pnpm run check:shadcn
+            run: pnpm run check:coss

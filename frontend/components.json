@@ -14,10 +14,10 @@
   "rtl": false,
   "aliases": {
     "components": "@/features/core/ui",
-    "utils": "@/features/core/utils/class-names",
-    "ui": "@/features/core/ui/shadcn",
+    "utils": "@/features/core/ui/coss/lib/utils",
+    "ui": "@/features/core/ui/coss",
     "lib": "@/features/core/utils",
-    "hooks": "@/features/core/ui/shadcn"
+    "hooks": "@/features/core/ui/coss"
   },
   "registries": {
     "@coss": "https://coss.com/ui/r/{name}.json"

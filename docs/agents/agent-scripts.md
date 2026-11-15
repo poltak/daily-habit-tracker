@@ -17,7 +17,7 @@ run Swamp.
 | `issues-join`      | `pnpm run issues:join`                                     | The main checkout    |
 | `black-box-mutate` | `pnpm run test:browser:mutate`, with `--input spec=<path>` | Any checkout         |
 | `ui-screens`       | `pnpm run ui:screens`                                      | Any checkout         |
-| `check-shadcn`     | `pnpm run check:shadcn`                                    | Any checkout         |
+| `check-coss`       | `pnpm run check:coss`                                      | Any checkout         |
 
 Each script has a comment at its start that tells what it does. A person or
 an agent without Swamp runs the same commands, and the result is the same.

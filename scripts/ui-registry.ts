@@ -1,4 +1,5 @@
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import {
   mkdir,
   mkdtemp,
@@ -12,19 +13,28 @@ import os from "node:os";
 import path from "node:path";
 import { sourceFiles } from "./coss-source.ts";
 
-export type Registry = "coss" | "shadcn";
 export const licenseUrl =
   "https://raw.githubusercontent.com/cosscom/ui/main/LICENSE";
+export function verifyLicense(content: string | Buffer) {
+  if (
+    createHash("sha256").update(content).digest("hex") !==
+    "c5fd4e7b2b9cc46c144299257369d50ad025fda76e7d731928c7301810c02227"
+  ) {
+    throw new Error(
+      "The coss LICENSE is missing or changed. Restore the upstream MIT LICENSE.",
+    );
+  }
+}
 const cssSeed =
-  '@import "tailwindcss";\n@import "tw-animate-css";\n@import "shadcn/tailwind.css";\n@source "../../../";\n@custom-variant dark (&:is(.dark *));\n';
+  '@import "tailwindcss";\n@import "tw-animate-css";\n@source "../../../";\n@custom-variant dark (&:is(.dark *));\n';
 
-export async function registryList(root: string, registry: Registry) {
+export async function registryList(root: string) {
   const lists = await Promise.all(
     [false, true].map(async (project) => {
-      const filename = `scripts/${registry}-components${project ? ".project" : ""}.json`;
+      const filename = `scripts/coss-components${project ? ".project" : ""}.json`;
       const content = await readFile(path.join(root, filename), "utf8").catch(
         (error: NodeJS.ErrnoException) => {
-          if (error.code === "ENOENT" && (project || registry === "coss")) {
+          if (error.code === "ENOENT") {
             return "[]";
           }
           throw error;
@@ -60,11 +70,7 @@ interface Item {
   registryDependencies?: string[];
 }
 
-export async function generateRegistry(
-  root: string,
-  registry: Registry,
-  names: string[],
-) {
+export async function generateRegistry(root: string, names: string[]) {
   const project = JSON.parse(
     await readFile(path.join(root, "package.json"), "utf8"),
   );
@@ -82,9 +88,7 @@ export async function generateRegistry(
     );
   }
   const frontend = path.join(root, "frontend");
-  const temporary = await mkdtemp(
-    path.join(os.tmpdir(), `${registry}-generate-`),
-  );
+  const temporary = await mkdtemp(path.join(os.tmpdir(), `coss-generate-`));
   try {
     const pkg = JSON.parse(
       await readFile(path.join(frontend, "package.json"), "utf8"),
@@ -92,60 +96,55 @@ export async function generateRegistry(
     const config = JSON.parse(
       await readFile(path.join(frontend, "components.json"), "utf8"),
     );
-    const directory = `src/features/core/ui/${registry}`;
+    const directory = `src/features/core/ui/coss`;
     config.aliases = {
-      components: `@/features/core/ui/${registry}`,
-      ui: `@/features/core/ui/${registry}`,
-      utils:
-        registry === "coss"
-          ? "@/features/core/ui/coss/lib/utils"
-          : "@/features/core/utils/cn",
-      lib: `@/features/core/ui/${registry}/lib`,
-      hooks: `@/features/core/ui/${registry}`,
+      components: `@/features/core/ui/coss`,
+      ui: `@/features/core/ui/coss`,
+      utils: "@/features/core/ui/coss/lib/utils",
+      lib: `@/features/core/ui/coss/lib`,
+      hooks: `@/features/core/ui/coss`,
     };
-    config.tailwind.css = `src/features/core/ui/${registry}.css`;
+    config.tailwind.css = `src/features/core/ui/coss.css`;
     config.registries = {
       "@coss": "https://coss.com/ui/r/{name}.json",
       ...config.registries,
     };
     const registryUrl = (name: string) =>
       config.registries["@coss"].replace("{name}", name);
-    let requested = names;
-    if (registry === "coss") {
-      const seen = new Set<string>();
-      const checkPackages = async (name: string): Promise<void> => {
-        if (seen.has(name)) {
-          return;
+    const seen = new Set<string>();
+    const checkPackages = async (name: string): Promise<void> => {
+      if (seen.has(name)) {
+        return;
+      }
+      seen.add(name);
+      const item: Item = JSON.parse(await registryText(registryUrl(name)));
+      for (const dependency of [
+        ...(item.dependencies ?? []),
+        ...(item.devDependencies ?? []),
+      ]) {
+        if (
+          !Object.hasOwn(pkg.dependencies ?? {}, dependency) &&
+          !Object.hasOwn(pkg.devDependencies ?? {}, dependency)
+        ) {
+          throw new Error(
+            `Coss ${name} needs approval for npm package ${dependency}.`,
+          );
         }
-        seen.add(name);
-        const item: Item = JSON.parse(await registryText(registryUrl(name)));
-        for (const dependency of [
-          ...(item.dependencies ?? []),
-          ...(item.devDependencies ?? []),
-        ]) {
-          if (
-            !Object.hasOwn(pkg.dependencies ?? {}, dependency) &&
-            !Object.hasOwn(pkg.devDependencies ?? {}, dependency)
-          ) {
-            throw new Error(
-              `Coss ${name} needs approval for npm package ${dependency}.`,
-            );
-          }
+      }
+      for (const dependency of item.registryDependencies ?? []) {
+        if (!dependency.startsWith("@coss/")) {
+          throw new Error(`Check coss dependency ${dependency}.`);
         }
-        for (const dependency of item.registryDependencies ?? []) {
-          if (!dependency.startsWith("@coss/")) {
-            throw new Error(`Check coss dependency ${dependency}.`);
-          }
-          await checkPackages(dependency.slice(6));
-        }
-      };
-      await Promise.all(names.map(checkPackages));
-      const style = JSON.parse(await registryText(registryUrl("style")));
-      style.registryDependencies = names.map((name) => `@coss/${name}`);
-      const item = path.join(temporary, "coss-style.json");
-      await writeFile(item, JSON.stringify(style));
-      requested = [item];
-    }
+        await checkPackages(dependency.slice(6));
+      }
+    };
+    await Promise.all(names.map(checkPackages));
+    const style = JSON.parse(await registryText(registryUrl("style")));
+    style.registryDependencies = names.map((name) => `@coss/${name}`);
+    const item = path.join(temporary, "coss-style.json");
+    await writeFile(item, JSON.stringify(style));
+    const requested = [item];
+
     await writeFile(path.join(temporary, "package.json"), JSON.stringify(pkg));
     await writeFile(
       path.join(temporary, "components.json"),
@@ -163,15 +162,12 @@ export async function generateRegistry(
     const css = path.join(temporary, config.tailwind.css);
     await mkdir(path.dirname(css), { recursive: true });
     let seed = cssSeed;
-    if (registry === "coss") {
-      const style = JSON.parse(
-        await readFile(path.join(temporary, "coss-style.json"), "utf8"),
-      );
-      const colors = Object.keys(style.cssVars.light).filter(
-        (name) => name !== "radius",
-      );
-      seed += `@theme inline {\n${colors.map((name) => `  --color-${name}: var(--${name});`).join("\n")}\n  --radius-sm: calc(var(--radius) - 4px);\n  --radius-md: calc(var(--radius) - 2px);\n  --radius-lg: var(--radius);\n  --radius-xl: calc(var(--radius) + 4px);\n}\n`;
-    }
+
+    const colors = Object.keys(style.cssVars.light).filter(
+      (name) => name !== "radius",
+    );
+    seed += `@theme inline {\n${colors.map((name) => `  --color-${name}: var(--${name});`).join("\n")}\n  --radius-sm: calc(var(--radius) - 4px);\n  --radius-md: calc(var(--radius) - 2px);\n  --radius-lg: var(--radius);\n  --radius-xl: calc(var(--radius) + 4px);\n}\n`;
+
     await writeFile(css, seed);
     const result = spawnSync(
       process.execPath,
