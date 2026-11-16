@@ -115,7 +115,6 @@ function readState(file: string): LocalState | undefined {
     : undefined;
 }
 
-/** Runs one model in a child process, and prints its output with a prefix. */
 function runModel({
   name,
   directory,
@@ -289,18 +288,21 @@ async function review(): Promise<number> {
     addressed: changes.fixed.length + changes.accepted.length,
     open: issues.filter(isOpen).length,
   };
+  const failed = models.filter((model) => model.state === "failed");
   const next: LocalState = {
     head,
     base: read.base,
     reviewed: read.reviewed,
     issues,
     reviews: [...state.reviews, record],
-    descriptionHash,
+    // A failed model keeps the earlier `reviewed`, so the next run must still
+    // see the new description as an edit and read each change again.
+    descriptionHash:
+      failed.length > 0 && saved ? saved.descriptionHash : descriptionHash,
   };
   mkdirSync(path.dirname(file), { recursive: true });
   writeFileSync(file, JSON.stringify(next, null, 2));
 
-  const failed = models.filter((model) => model.state === "failed");
   const openFindings = issues.filter(isOpenFinding);
   const openNotes = issues.filter(
     (issue) => isOpen(issue) && kindOf(issue) === "N",
