@@ -323,7 +323,7 @@ async function review(): Promise<number> {
     fullHead:
       passed && scope.from === scope.base
         ? head
-        : saved?.fullHead === head
+        : passed && saved?.fullHead === head
           ? saved.fullHead
           : undefined,
   };

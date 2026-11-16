@@ -336,6 +336,23 @@ test("--full calls no model after a full-scope pass at the same head", async (co
   assert.ok(modelCalls(edited).length > 0);
 });
 
+test("a full run that finds an open finding removes the earlier full pass", async (context) => {
+  const repo = await localRepository(context);
+  await localReview({ repo });
+  const body = "A new description.";
+
+  const open = await localReview({
+    repo,
+    args: ["--full"],
+    body,
+    claude: { findings: [overrideFinding] },
+  });
+  assert.equal(open.status, 1, open.output);
+  const again = await localReview({ repo, args: ["--full"], body });
+  assert.doesNotMatch(again.output, /A full review already passed at /);
+  assert.ok(modelCalls(again).length > 0);
+});
+
 test("an unknown argument exits with 2 and calls no model", async (context) => {
   const repo = await localRepository(context);
   const review = await localReview({ repo, args: ["--partial"] });
