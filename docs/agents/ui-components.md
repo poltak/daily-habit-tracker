@@ -105,6 +105,8 @@ for a project page header. Omit `header` to keep the template header, or pass
 examples and Logic stay shared. The frontend app types and live and test
 composition remain editable starter files.
 
+The gallery shows the stock coss parts first, then the template registry parts, then the project `sections`.
+
 ## Generated source
 
 Paths below start at frontend/src/features/core/ui/.
