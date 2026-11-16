@@ -74,6 +74,7 @@ export class ErrorsLogic extends Logic<ErrorsProps, ErrorsState> {
       for (const error of this.state.errors) {
         this.closeToast(error.key);
       }
+      this.closeToast("history-sync");
       this.retries.clear();
       this.pending.length = 0;
       this.earlyResolutions.clear();
@@ -260,13 +261,6 @@ export class ErrorsLogic extends Logic<ErrorsProps, ErrorsState> {
               title: `"${row?.title ?? "Error"}" could not be dismissed`,
             });
             continue;
-          } else if (
-            failure instanceof ApiRequestError &&
-            failure.status >= 400 &&
-            failure.status < 500
-          ) {
-            this.pending.shift();
-            continue;
           }
           const title =
             change.type === "capture"
@@ -274,12 +268,28 @@ export class ErrorsLogic extends Logic<ErrorsProps, ErrorsState> {
               : (this.state.errors.find((row) => row.key === change.key)
                   ?.title ?? "Error");
           this.deps.notifications.add({
+            id: this.toastId("history-sync"),
             type: "error",
             title: `"${title}" could not be saved to history`,
+            actionProps: {
+              children: "Retry history",
+              onClick: () => {
+                void this.sync();
+              },
+            },
           });
+          if (
+            failure instanceof ApiRequestError &&
+            failure.status >= 400 &&
+            failure.status < 500
+          ) {
+            this.pending.shift();
+            continue;
+          }
           throw failure;
         }
       }
+      this.closeToast("history-sync");
     });
     return this.syncPromise;
   }

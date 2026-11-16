@@ -36,14 +36,10 @@ export function ErrorHistorySheet({ logic }: { logic: ErrorsLogic }) {
                 Loading error history…
               </output>
             )}
-            {(state.loadError || state.syncError) && (
+            {state.loadError && (
               <Alert variant="error">
                 <CircleXIcon aria-hidden="true" />
-                <AlertDescription>
-                  {state.syncError
-                    ? `The server did not save this change. ${state.syncError}`
-                    : state.loadError}
-                </AlertDescription>
+                <AlertDescription>{state.loadError}</AlertDescription>
                 <AlertAction>
                   <Button
                     size="sm"

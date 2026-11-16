@@ -34,12 +34,14 @@ export class ErrorsPageObject {
   }
 
   async reloadHistory(): Promise<void> {
-    const reload = this.dialog.getByRole("button", {
-      name: "Reload history",
+    await this.close();
+    const reload = this.page.getByRole("button", {
+      name: "Retry history",
       exact: true,
     });
     await reload.click();
     await reload.waitFor({ state: "hidden" });
+    await this.open();
   }
 
   async close(): Promise<void> {

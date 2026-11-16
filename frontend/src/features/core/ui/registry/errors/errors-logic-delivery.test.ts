@@ -118,6 +118,46 @@ describe("Error delivery", () => {
     ).toBeInstanceOf(Date);
   });
 
+  it("keeps a failed resolution in the send queue without adding history", async () => {
+    const { logic, backend, transport } = await setupTest();
+    await logic.capture(REPORT);
+    const before = await backend.db
+      .selectFrom("trackedError")
+      .selectAll()
+      .execute();
+    const notices: unknown[] = [];
+    onTestFinished(
+      toastManager[" subscribe"]((event) => {
+        if (event.action === "add") {
+          notices.push(event.options);
+        }
+      }),
+    );
+    transport.goOffline();
+    const resolving = logic.resolve(REPORT.key);
+    expect(logic.state.errors[0]?.resolvedAt).not.toEqual(null);
+    await resolving;
+    expect(logic.state.syncState).toEqual("error");
+    expect(logic.state.errors).toHaveLength(1);
+    expect(notices).toMatchObject([
+      { title: '"The export failed" could not be saved to history' },
+    ]);
+    expect(
+      await backend.db.selectFrom("trackedError").selectAll().execute(),
+    ).toEqual(before);
+    transport.goOnline();
+    await logic.sync();
+    expect(logic.state.syncState).toEqual("success");
+    expect(
+      (
+        await backend.db
+          .selectFrom("trackedError")
+          .select("resolvedAt")
+          .execute()
+      )[0]?.resolvedAt,
+    ).toBeInstanceOf(Date);
+  });
+
   it("drops the retry callback when a repeated dismissal reaches the server", async () => {
     const { logic, frontend, backend, transport } = await setupTest();
     await frontend.services.errorCapture.capture({
