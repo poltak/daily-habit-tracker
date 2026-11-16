@@ -36,6 +36,15 @@ test("live audio sleeps when paused or off screen and limits reduced-motion pain
   await waveform.scrollIntoViewIfNeeded();
   await expect.poll(paints).toBeGreaterThan(5);
   await page.clock.runFor(500);
+  await page.clock.fastForward(100);
+  const slowFrame = await waveform.evaluate((canvas) => ({
+    heights: Reflect.get(canvas, "barHeights") as number[],
+    height: (canvas as HTMLCanvasElement).height,
+  }));
+  expect(slowFrame.heights.slice(-2)).toHaveLength(2);
+  for (const height of slowFrame.heights.slice(-2)) {
+    expect(height).toBeGreaterThanOrEqual(slowFrame.height * 0.15);
+  }
   const running = await paints();
   expect(running).toBeGreaterThan(5);
   await page
@@ -106,4 +115,33 @@ test("live audio sleeps when paused or off screen and limits reduced-motion pain
   const reducedPaints = (await paints()) - reduced;
   expect(reducedPaints).toBeGreaterThanOrEqual(3);
   expect(reducedPaints).toBeLessThanOrEqual(5);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await waveform.scrollIntoViewIfNeeded();
+  await page.clock.runFor(500);
+  const liveSize = await waveform.evaluate((canvas) => ({
+    count: (Reflect.get(canvas, "barHeights") as number[]).length,
+    width: canvas.clientWidth,
+  }));
+  expect(liveSize.count).toBeGreaterThan(0);
+  expect(liveSize.count).toBeLessThanOrEqual(Math.floor(liveSize.width / 4));
+  const player = page.getByRole("img", {
+    name: "Sample audio position waveform",
+  });
+  const playerSize = () =>
+    player.evaluate((svg) => ({
+      width: svg.clientWidth,
+      bars: Array.from(
+        svg.querySelectorAll("rect"),
+        (bar) => bar.getBoundingClientRect().width,
+      ),
+    }));
+  await expect
+    .poll(async () => (await playerSize()).bars.length)
+    .toBeGreaterThan(0);
+  const narrow = await playerSize();
+  expect(narrow.bars.length).toBeLessThanOrEqual(Math.floor(narrow.width / 4));
+  for (const width of narrow.bars) {
+    expect(width).toBeGreaterThanOrEqual(2);
+  }
 });

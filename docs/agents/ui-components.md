@@ -88,8 +88,10 @@ screen, but paints once when the theme changes. It reduces painting to four
 updates per second when the device requests reduced motion. `AudioPlayer` is controlled. Its
 owner supplies playback, seeking, and milliseconds. It opens no microphone
 and creates no media element. Its slider exposes seconds to screen readers.
-An empty waveform shows a muted baseline.
-An unavailable player shows only the muted baseline and the text 'Audio unavailable'.
+A waveform draws at most one bar for each 4 px of width, so bars stay separate at 390 px.
+When a slow frame skips samples, the live waveform repeats the last level. It never draws a zero that the source did not give.
+An empty waveform shows a 1 px border-color baseline.
+An unavailable player shows only the border-color baseline and the text 'Audio unavailable'.
 It has no seek slider and no time readout. Use the audiocn player hook in an audio Service
 or an approved registry integration when the app needs media playback.
 

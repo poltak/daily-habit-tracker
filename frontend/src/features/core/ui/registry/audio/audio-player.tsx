@@ -7,21 +7,29 @@ import { Slider } from "../../coss/slider.js";
 import { Tooltip, TooltipTrigger, TooltipPopup } from "../../coss/tooltip.js";
 import { Waveform, type WaveformProps } from "./waveform.js";
 
-export interface AudioPlayerProps extends WaveformProps {
+interface PlaybackProps {
   durationMs: number;
   positionMs: number;
   playing: boolean;
-  stepMs?: number;
-  disabled?: boolean;
   onToggle: () => void;
   onSeek: (positionMs: number) => void;
 }
 
+export type AudioPlayerProps = WaveformProps & { stepMs?: number } & (
+    | (PlaybackProps & { disabled?: false })
+    | {
+        disabled: true;
+        playing?: never;
+        onToggle?: never;
+        onSeek?: never;
+      }
+  );
+
 export function AudioPlayer({
   label,
   bars,
-  durationMs,
-  positionMs,
+  durationMs = 0,
+  positionMs = 0,
   marks,
   playing,
   stepMs = 5000,
@@ -54,7 +62,7 @@ export function AudioPlayer({
     if (target !== undefined) {
       event.preventDefault();
       event.stopPropagation();
-      onSeek(clamp(target, 0, duration));
+      onSeek?.(clamp(target, 0, duration));
     }
   };
   if (unavailable) {
@@ -109,7 +117,7 @@ export function AudioPlayer({
           }}
           getAriaLabel={() => label}
           onValueChange={(value) =>
-            onSeek((Array.isArray(value) ? (value[0] ?? 0) : value) * 1000)
+            onSeek?.((Array.isArray(value) ? (value[0] ?? 0) : value) * 1000)
           }
         />
       </div>

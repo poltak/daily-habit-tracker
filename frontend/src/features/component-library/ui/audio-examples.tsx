@@ -44,7 +44,8 @@ export function AudioExamples({ logic }: { logic: ComponentLibraryLogic }) {
           </CardTitle>
           <CardDescription>
             Waveforms and controlled playback with fake levels. No microphone or
-            audio file is used.
+            audio file is used. Play changes only the button. The fake audio
+            does not move.
           </CardDescription>
         </CardHeader>
         <CardPanel className="flex flex-col gap-4">
@@ -99,10 +100,7 @@ export function AudioExamples({ logic }: { logic: ComponentLibraryLogic }) {
               bars={[]}
               durationMs={0}
               positionMs={0}
-              playing={false}
               disabled
-              onToggle={() => logic.toggleAudio()}
-              onSeek={(position) => logic.seekAudio(position)}
             />
           </div>
         </CardPanel>

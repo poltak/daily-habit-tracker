@@ -6,6 +6,7 @@ import {
   createFrameTask,
   createPainterClock,
 } from "../../vendor/audiocn/lib/audio/frame-loop.js";
+import { resampleLevels } from "../../vendor/audiocn/lib/audio/bands.js";
 import { clamp } from "../../vendor/audiocn/lib/audio/decibels.js";
 import type {
   FrameSource,
@@ -89,7 +90,7 @@ export function LiveWaveform({
         while (now - samples.lastSample >= SAMPLE_MS) {
           history.shift();
           history.push(samples.peak);
-          samples.peak = 0;
+          samples.peak = level;
           samples.lastSample += SAMPLE_MS;
         }
       } else {
@@ -114,18 +115,28 @@ export function LiveWaveform({
       }
       context.clearRect(0, 0, width, height);
       context.fillStyle = view.getComputedStyle(canvas).color;
-      const step = width / BAR_COUNT;
+      const count = Math.min(BAR_COUNT, Math.floor(canvas.clientWidth / 4));
+      if (count === 0) {
+        return !sample.paused && visible.current;
+      }
+      const levels = resampleLevels(
+        history,
+        0,
+        history.length,
+        new Float32Array(count),
+      );
+      const step = width / count;
       const barWidth = step / 2;
       const shift =
         sample.paused || sample.reducedMotion
           ? 0
           : ((now - samples.lastSample) / SAMPLE_MS) * step;
-      for (let index = 0; index < BAR_COUNT; index += 1) {
+      for (let index = 0; index < count; index += 1) {
         const position = index * step + barWidth / 2 - shift;
         if (position + barWidth < 0) {
           continue;
         }
-        const level = history[index] ?? 0;
+        const level = levels[index] ?? 0;
         const barHeight =
           Math.max(0.04, Number.isFinite(level) ? clamp(level, 0, 1) : 0) *
           height;
@@ -152,9 +163,15 @@ export function LiveWaveform({
       }
     });
     observer.observe(root, { attributes: true, attributeFilter: ["class"] });
+    const resizeObserver = new ResizeObserver(() => {
+      needsPaint = true;
+      task.wake();
+    });
+    resizeObserver.observe(canvas);
     taskRef.current = task;
     return () => {
       observer.disconnect();
+      resizeObserver.disconnect();
       task.stop();
       taskRef.current = null;
     };
