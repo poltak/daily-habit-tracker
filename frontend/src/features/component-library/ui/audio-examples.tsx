@@ -8,7 +8,10 @@ import {
   CardTitle,
 } from "../../core/ui/coss/card.js";
 import { AudioPlayer } from "../../core/ui/registry/audio/audio-player.js";
-import { LiveWaveform } from "../../core/ui/registry/audio/live-waveform.js";
+import {
+  LiveWaveform,
+  type LiveWaveformProps,
+} from "../../core/ui/registry/audio/live-waveform.js";
 import { Waveform } from "../../core/ui/registry/audio/waveform.js";
 import type { ComponentLibraryLogic } from "./component-library-logic.js";
 
@@ -16,6 +19,19 @@ const BARS = Array.from(
   { length: 96 },
   (_, index) => 0.15 + Math.abs(Math.sin(index * 0.7)) * 0.75,
 );
+
+const LIVE_SOURCE: NonNullable<LiveWaveformProps["source"]> = {
+  subscribe(listener) {
+    listener({
+      bands: new Float32Array(0),
+      history: Float32Array.from(BARS),
+      historyStart: 0,
+      historyLength: BARS.length,
+      peakDb: -3,
+    });
+    return () => {};
+  },
+};
 
 export function AudioExamples({ logic }: { logic: ComponentLibraryLogic }) {
   const state = useLogicInstance(logic);
@@ -60,6 +76,7 @@ export function AudioExamples({ logic }: { logic: ComponentLibraryLogic }) {
                   : "Running live waveform"
               }
               paused={state.liveAudioPaused}
+              source={LIVE_SOURCE}
               getLevel={() => logic.sampleAudioLevel()}
             />
           </div>

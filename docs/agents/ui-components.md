@@ -82,11 +82,14 @@ its upstream LICENSE, which the installer checks by SHA-256.
 The template registry has `Waveform`, `LiveWaveform`, and `AudioPlayer` in
 `core/ui/registry/audio/`. They use unchanged audiocn logic from `vendor/audiocn/`
 and coss controls. `Waveform` takes levels, a position, and optional marks.
-`LiveWaveform` takes a level callback or a frame source. It stops painting
-when paused or off screen and reduces painting to four updates per second
-when the device requests reduced motion. `AudioPlayer` is controlled. Its
+`LiveWaveform` takes a level callback or a frame source and uses the source's
+history for its first paint. It stops continuous painting when paused or off
+screen, but paints once when the theme changes. It reduces painting to four
+updates per second when the device requests reduced motion. `AudioPlayer` is controlled. Its
 owner supplies playback, seeking, and milliseconds. It opens no microphone
-and creates no media element. Use the audiocn player hook in an audio Service
+and creates no media element. Its slider exposes seconds to screen readers.
+An empty waveform shows a muted baseline, and an unavailable player shows
+"Audio unavailable". Use the audiocn player hook in an audio Service
 or an approved registry integration when the app needs media playback.
 
 `routes.tsx` is editable app wiring in `sharedStarter`. A project changes its

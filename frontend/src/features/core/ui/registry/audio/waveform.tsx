@@ -37,6 +37,13 @@ export function Waveform({
       aria-label={label}
     >
       <title>{label}</title>
+      {levels.length === 0 && (
+        <path
+          vectorEffect="non-scaling-stroke"
+          d="M0 20H1"
+          className="stroke-muted-foreground stroke-2"
+        />
+      )}
       {Array.from(levels, (level, index) => {
         const height = Math.max(
           2,

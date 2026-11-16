@@ -94,23 +94,25 @@ export function AudioPlayer({
         />
         <Slider
           min={0}
-          max={Math.max(duration, 1)}
-          step={1}
-          largeStep={seekStep * 10}
-          value={[position]}
+          max={Math.max(duration / 1000, 0.001)}
+          step={0.001}
+          largeStep={(seekStep * 10) / 1000}
+          value={[position / 1000]}
+          format={{ style: "unit", unit: "second", unitDisplay: "long" }}
           disabled={unavailable}
           getAriaLabel={() => label}
           onValueChange={(value) =>
-            onSeek(Array.isArray(value) ? (value[0] ?? 0) : value)
+            onSeek((Array.isArray(value) ? (value[0] ?? 0) : value) * 1000)
           }
         />
+        {unavailable && (
+          <span className="text-sm text-muted-foreground">
+            Audio unavailable
+          </span>
+        )}
       </div>
-      <span
-        className="grid text-xs text-muted-foreground tabular-nums whitespace-nowrap"
-        aria-label={`${formatTime(position / 1000)} of ${formatTime(duration / 1000)}`}
-      >
-        <span>{formatTime(position / 1000)}</span>
-        <span>{formatTime(duration / 1000)}</span>
+      <span className="text-xs text-muted-foreground tabular-nums whitespace-nowrap">
+        {formatTime(position / 1000)} / {formatTime(duration / 1000)}
       </span>
     </div>
   );

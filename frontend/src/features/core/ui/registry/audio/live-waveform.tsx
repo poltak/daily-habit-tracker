@@ -33,11 +33,18 @@ export function LiveWaveform({
   const visible = useVisibility(canvasRef, () => taskRef.current?.wake());
   const reducedMotion = useReducedMotion();
   const sourceLevel = useRef(0);
+  const historyRef = useRef(Array<number>(BAR_COUNT).fill(0));
   useFrameSource(
     source,
     (frame) => {
-      if (!visible.current) {
-        return;
+      const count = Math.min(frame.historyLength, BAR_COUNT);
+      historyRef.current.fill(0);
+      for (let offset = 0; offset < count; offset += 1) {
+        const historyIndex =
+          (frame.historyStart + frame.historyLength - count + offset) %
+          frame.history.length;
+        historyRef.current[BAR_COUNT - count + offset] =
+          frame.history[historyIndex] ?? 0;
       }
       const index =
         (frame.historyStart + frame.historyLength - 1) % frame.history.length;
@@ -60,16 +67,17 @@ export function LiveWaveform({
       return;
     }
     const clock = createPainterClock();
-    const history = Array<number>(BAR_COUNT).fill(0);
+    const history = historyRef.current;
     const samples = { lastSample: 0, lastPaint: -Infinity, peak: 0 };
+    let needsPaint = true;
     const task = createFrameTask((frameTime) => {
       const now = clock(frameTime);
-      if (!visible.current) {
+      if (!visible.current && !needsPaint) {
         samples.lastSample = now;
         return false;
       }
       const sample = readSample();
-      if (!sample.paused) {
+      if (!sample.paused && visible.current) {
         const level = Number.isFinite(sample.level)
           ? clamp(sample.level, 0, 1)
           : 0;
@@ -86,11 +94,13 @@ export function LiveWaveform({
       if (
         sample.reducedMotion &&
         !sample.paused &&
+        !needsPaint &&
         now - samples.lastPaint < 250
       ) {
         return true;
       }
       samples.lastPaint = now;
+      needsPaint = false;
       const scale = view.devicePixelRatio || 1;
       const width = Math.round(canvas.clientWidth * scale);
       const height = Math.round(canvas.clientHeight * scale);
@@ -111,7 +121,10 @@ export function LiveWaveform({
         if (position + barWidth < 0) {
           continue;
         }
-        const barHeight = Math.max(0.04, history[index] ?? 0) * height;
+        const level = history[index] ?? 0;
+        const barHeight =
+          Math.max(0.04, Number.isFinite(level) ? clamp(level, 0, 1) : 0) *
+          height;
         context.beginPath();
         context.roundRect(
           position,
@@ -122,10 +135,22 @@ export function LiveWaveform({
         );
         context.fill();
       }
-      return !sample.paused;
+      return !sample.paused && visible.current;
     });
+    const root = canvas.ownerDocument.documentElement;
+    let dark = root.classList.contains("dark");
+    const observer = new MutationObserver(() => {
+      const nextDark = root.classList.contains("dark");
+      if (dark !== nextDark) {
+        dark = nextDark;
+        needsPaint = true;
+        task.wake();
+      }
+    });
+    observer.observe(root, { attributes: true, attributeFilter: ["class"] });
     taskRef.current = task;
     return () => {
+      observer.disconnect();
       task.stop();
       taskRef.current = null;
     };

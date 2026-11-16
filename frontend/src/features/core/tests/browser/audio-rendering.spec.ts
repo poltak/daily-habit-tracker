@@ -38,6 +38,21 @@ test("live audio sleeps when paused or off screen and limits reduced-motion pain
   const paused = await paints();
   await page.clock.runFor(500);
   expect(await paints()).toBe(paused);
+  const pausedColor = await waveform.evaluate(
+    (canvas) => (canvas as HTMLCanvasElement).getContext("2d")?.fillStyle,
+  );
+  await waveform.evaluate((canvas) =>
+    canvas.ownerDocument.documentElement.classList.toggle("dark"),
+  );
+  await page.clock.runFor(100);
+  expect(await paints()).toBe(paused + 1);
+  expect(
+    await waveform.evaluate(
+      (canvas) => (canvas as HTMLCanvasElement).getContext("2d")?.fillStyle,
+    ),
+  ).not.toBe(pausedColor);
+  await page.clock.runFor(500);
+  expect(await paints()).toBe(paused + 1);
   await page
     .getByRole("button", { name: "Resume waveform", exact: true })
     .click();
@@ -51,6 +66,21 @@ test("live audio sleeps when paused or off screen and limits reduced-motion pain
   const hidden = await paints();
   await page.clock.runFor(500);
   expect(await paints()).toBe(hidden);
+  const hiddenColor = await waveform.evaluate(
+    (canvas) => (canvas as HTMLCanvasElement).getContext("2d")?.fillStyle,
+  );
+  await waveform.evaluate((canvas) =>
+    canvas.ownerDocument.documentElement.classList.toggle("dark"),
+  );
+  await page.clock.runFor(100);
+  expect(await paints()).toBe(hidden + 1);
+  expect(
+    await waveform.evaluate(
+      (canvas) => (canvas as HTMLCanvasElement).getContext("2d")?.fillStyle,
+    ),
+  ).not.toBe(hiddenColor);
+  await page.clock.runFor(500);
+  expect(await paints()).toBe(hidden + 1);
   await waveform.scrollIntoViewIfNeeded();
   await page.clock.runFor(500);
   await expect.poll(paints).toBeGreaterThan(hidden);
