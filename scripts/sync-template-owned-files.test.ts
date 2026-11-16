@@ -31,6 +31,7 @@ test("keeps project registries, vendor source and licenses through a template sy
   const license = `${vendor}LICENSE`;
   const ownSource = "frontend/src/features/core/ui/project-registry/audio.tsx";
   const ownRegistry = "registry.project.json";
+  const ownList = "scripts/vendor-components.project.json";
   await templateCommit({
     template,
     message: "Add vendor ownership rules",
@@ -44,6 +45,7 @@ test("keeps project registries, vendor source and licenses through a template sy
     [license]: "upstream license\n",
     [ownSource]: "project audio control\n",
     [ownRegistry]: '{"items":[{"name":"project-audio"}]}\n',
+    [ownList]: '["@audiocn/use-audio"]\n',
   });
   commit(project, "Copy licensed audio hooks");
   const tip = await templateCommit({
@@ -55,6 +57,7 @@ test("keeps project registries, vendor source and licenses through a template sy
       [license]: "a different upstream license\n",
       [ownSource]: "a different project control\n",
       [ownRegistry]: '{"items":[]}\n',
+      [ownList]: "[]\n",
     },
   });
   sync(project, "plan");
@@ -72,6 +75,10 @@ test("keeps project registries, vendor source and licenses through a template sy
   assert.equal(
     await readProjectFile(project, ownRegistry),
     '{"items":[{"name":"project-audio"}]}\n',
+  );
+  assert.equal(
+    await readProjectFile(project, ownList),
+    '["@audiocn/use-audio"]\n',
   );
 });
 

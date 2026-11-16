@@ -45,7 +45,8 @@
     "frontend/src/features/core/ui/project-registry/",
     "registry.project.json",
     "frontend/src/features/core/ui/project.css",
-    "scripts/coss-components.project.json"
+    "scripts/coss-components.project.json",
+    "scripts/vendor-components.project.json"
   ],
   "personOnly": [
     "docs/agents/project/reversals.md",
@@ -172,6 +173,13 @@
     "scripts/check-coss.ts",
     "scripts/check-vendor-source.ts",
     "scripts/check-vendor-source.test.ts",
+    "scripts/check-vendor.ts",
+    "scripts/vendor-registry.ts",
+    "scripts/vendor-registry.test.ts",
+    "scripts/install-vendor.ts",
+    "scripts/vendor-components.json",
+    "workflows/workflow-check-vendor.yaml",
+    "workflows/workflow-install-vendor.yaml",
     "scripts/vendor-source-tools.test.ts",
     "scripts/check-coss-css.ts",
     "scripts/check-coss-css.test.ts",

@@ -1,6 +1,14 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { cp, mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
+import {
+  cp,
+  mkdir,
+  mkdtemp,
+  readFile,
+  rm,
+  symlink,
+  writeFile,
+} from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -11,6 +19,11 @@ const repository = fileURLToPath(new URL("..", import.meta.url));
 const vendor =
   "frontend/src/features/core/ui/vendor/audiocn/hooks/use-audio.ts";
 const own = "frontend/src/features/core/ui/registry/audio.ts";
+
+test("unused-code checks keep all exports of copied vendor source", async () => {
+  const config = await readFile(path.join(repository, "knip.jsonc"), "utf8");
+  assert.ok(config.includes('"src/features/core/ui/vendor/**/*.{ts,tsx}"'));
+});
 
 async function fixture(context: TestContext) {
   const root = await mkdtemp(path.join(os.tmpdir(), "vendor-tools-"));

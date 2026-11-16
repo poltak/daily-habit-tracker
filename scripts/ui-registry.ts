@@ -70,7 +70,7 @@ interface Item {
   registryDependencies?: string[];
 }
 
-export async function generateRegistry(root: string, names: string[]) {
+export async function pinnedRegistryCli(root: string) {
   const project = JSON.parse(
     await readFile(path.join(root, "package.json"), "utf8"),
   );
@@ -87,6 +87,11 @@ export async function generateRegistry(root: string, names: string[]) {
       `shadcn ${installed.version} does not match the pin ${pin}. Run pnpm install.`,
     );
   }
+  return { cli, pin };
+}
+
+export async function generateRegistry(root: string, names: string[]) {
+  const { cli, pin } = await pinnedRegistryCli(root);
   const frontend = path.join(root, "frontend");
   const temporary = await mkdtemp(path.join(os.tmpdir(), `coss-generate-`));
   try {

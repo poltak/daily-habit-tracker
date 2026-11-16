@@ -19,6 +19,7 @@
     "check:unused": "pnpm run unused:check",
     "check:coss": "node scripts/check-coss.ts",
     "check:vendor-source": "node scripts/check-vendor-source.ts",
+    "check:vendor": "node scripts/check-vendor.ts",
     "check:coss-css": "node scripts/check-coss-css.ts",
     "check:style-guide": "node scripts/coss-style-guide.ts --check",
     "check:registry": "node scripts/check-registry.ts",

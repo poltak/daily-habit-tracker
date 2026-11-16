@@ -193,6 +193,7 @@ test("allows project coss and vendor additions but protects template files", asy
         "frontend/src/features/core/ui/vendor/audiocn/LICENSE",
         "frontend/src/features/core/ui/project-registry/audio.tsx",
         "registry.project.json",
+        "scripts/vendor-components.project.json",
       ),
     },
   });
@@ -202,6 +203,8 @@ test("allows project coss and vendor additions but protects template files", asy
     "frontend/src/features/core/ui/coss/use-media-query.ts",
     "scripts/coss-components.json",
     "scripts/check-vendor-source.ts",
+    "scripts/vendor-components.json",
+    "scripts/check-vendor.ts",
     "registry.json",
     "frontend/src/features/core/ui/registry/template-part.tsx",
     "frontend/components.json",

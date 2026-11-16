@@ -1,0 +1,15 @@
+id: 9a04241b-0da4-4bdf-8efc-5eb481e28d9c
+name: check-vendor
+description: Compare copied vendor source and its LICENSE with the registry.
+version: 1
+jobs:
+  - name: compare
+    steps:
+      - name: compare
+        task:
+          type: model_method
+          modelType: command/shell
+          modelName: check-vendor
+          methodName: execute
+          inputs:
+            run: pnpm run check:vendor

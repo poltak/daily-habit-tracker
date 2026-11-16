@@ -73,6 +73,21 @@ Wrap the vendor source there. Pages must import the
 registry part, not vendor/ directly. The vendor folder is project-owned;
 lint, formatting, and the file-size limit skip it. Typecheck still covers it.
 
+For audiocn audio logic, add qualified names such as
+@audiocn/use-visibility to scripts/vendor-components.project.json. Template
+names go in scripts/vendor-components.json. Run pnpm exec node
+scripts/install-vendor.ts to install the listed hooks and libraries into
+vendor/audiocn/. The pinned shadcn CLI checks all npm requirements first and
+installs no packages. A missing package stops the command and needs approval.
+The installer copies the upstream LICENSE and checks its SHA-256 hash.
+Build a coss-styled visual part around the audio logic in registry/ for the
+template, or project-registry/ for a project. Do not install audiocn visuals.
+Registry theme output stays in the temporary workspace. It does not change
+the coss theme or add an audio color palette.
+Run pnpm run check:vendor to compare all listed source bytes and the LICENSE
+with upstream. It rejects missing, changed, and extra source. A sync keeps
+the project list and vendor source. Only @coss and @audiocn are configured.
+
 Run pnpm exec node scripts/install-coss.ts <name> to install or refresh.
 Template names go in scripts/coss-components.json. Project additions go in
 scripts/coss-components.project.json. Add each template-generated file by exact

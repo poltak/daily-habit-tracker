@@ -20,6 +20,7 @@
     "hooks": "@/features/core/ui/coss"
   },
   "registries": {
+    "@audiocn": "https://www.audiocn.dev/r/{name}.json",
     "@coss": "https://coss.com/ui/r/{name}.json"
   }
 }
