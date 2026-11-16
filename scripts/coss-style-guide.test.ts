@@ -62,6 +62,21 @@ export function Toast() {
   );
 }
 
+export function Input() {
+  const inputClassName = cn("h-8.5 w-full");
+  return <Field className={inputClassName} data-slot="input" />;
+}
+
+export function Indicator() {
+  return (
+    <CheckboxIndicator
+      className="text-primary-foreground"
+      data-slot="checkbox-mark"
+      render={() => <svg className="size-3.5" />}
+    />
+  );
+}
+
 export function ComposerFrame() {
   return { "data-slot": "composer", className: cn("min-w-0 border") };
 }
@@ -123,6 +138,11 @@ test("each element gets only its own classes, in any order", async (context) => 
   );
   assert.match(text, /- \*\*alert-title\*\*<br>Text: `font-medium`/);
   assert.match(text, /- \*\*pagination-link\*\*<br>Gap: `gap-1`\n/);
+  assert.match(text, /- \*\*input\*\*<br>Size: `h-8.5` `w-full`\n/);
+  assert.match(
+    text,
+    /- \*\*checkbox-mark\*\*<br>Text color: `text-primary-foreground`\n/,
+  );
   assert.match(text, /- \*\*toast-icon\*\*<br>Size: `size-4`\n/);
   assert.match(
     text,

@@ -129,34 +129,100 @@ function tagEnd(source: string, start: number): number {
   return source.length;
 }
 
-// Only strings that the element passes as its classes: a className string,
-// or the strings inside its cn() call.
-function elementClasses(element: string): string[] {
-  const strings: string[] = [];
-  for (const m of element.matchAll(/className[=:]\s*\{?\s*"([^"]*)"/g)) {
-    strings.push(m[1]!);
-  }
-  // Only the direct arguments of cn() are classes. A nested call, such as
-  // buttonVariants({ variant: "outline" }), passes option names.
-  for (const m of element.matchAll(/\bcn\(/g)) {
-    const end = close(element, m.index + 2);
-    let depth = 0;
-    for (let index = m.index + 3; index < end - 1; index++) {
-      const char = element[index]!;
-      if (char === '"') {
-        const stop = element.indexOf('"', index + 1);
-        if (depth === 0) {
-          strings.push(element.slice(index + 1, stop));
-        }
-        index = stop;
-      } else if ("({[".includes(char)) {
-        depth++;
-      } else if (")}]".includes(char)) {
-        depth--;
+// The bracket depth at each character. A string keeps the depth of its quote.
+function depths(text: string): number[] {
+  const result: number[] = [];
+  let depth = 0;
+  for (let index = 0; index < text.length; index++) {
+    const char = text[index]!;
+    if (char === '"' || char === "'" || char === "`") {
+      const stop = text.indexOf(char, index + 1);
+      const end = stop < 0 ? text.length - 1 : stop;
+      for (; index < end; index++) {
+        result.push(depth);
       }
+      result.push(depth);
+    } else if ("({[".includes(char)) {
+      result.push(depth);
+      depth++;
+    } else if (")}]".includes(char)) {
+      depth--;
+      result.push(depth);
+    } else {
+      result.push(depth);
     }
   }
-  return strings.flatMap((s) => s.split(/\s+/));
+  return result;
+}
+
+// The text with each string's content blanked, so that a search for names
+// does not find words inside strings.
+function blankStrings(text: string): string {
+  return text.replace(/"[^"]*"/g, (m) => `"${" ".repeat(m.length - 2)}"`);
+}
+
+function atDepth(text: string, pattern: RegExp, depth: number) {
+  const levels = depths(text);
+  return [...text.matchAll(pattern)].filter((m) => levels[m.index] === depth);
+}
+
+// The expression that starts at index: a string, the content of a {...}
+// value, or the text up to the next comma or closing bracket at its depth.
+function expressionAt(text: string, index: number): string {
+  const start = text.slice(index).search(/\S/) + index;
+  if (text[start] === '"') {
+    return text.slice(start, text.indexOf('"', start + 1) + 1);
+  }
+  if (text[start] === "{") {
+    return text.slice(start + 1, close(text, start) - 1);
+  }
+  const levels = depths(text);
+  let end = start;
+  while (
+    end < text.length &&
+    !(levels[end] === levels[start] && /[,;]/.test(text[end]!)) &&
+    !(levels[end]! < levels[start]!)
+  ) {
+    end++;
+  }
+  return text.slice(start, end);
+}
+
+// The classes that an expression passes: its strings, the direct arguments
+// of cn(), and the value of a local const that it names. A nested call, such
+// as buttonVariants({ variant: "outline" }), passes option names, not classes.
+function expressionClasses(
+  expression: string,
+  consts: Map<string, string>,
+  seen = new Set<string>(),
+): string[] {
+  const text = expression.trim();
+  if (text.startsWith("cn(")) {
+    return expressionClasses(text.slice(3, close(text, 2) - 1), consts, seen);
+  }
+  const levels = depths(text);
+  const classes: string[] = [];
+  for (const m of text.matchAll(/"([^"]*)"/g)) {
+    if (levels[m.index] === 0) {
+      classes.push(...m[1]!.split(/\s+/));
+    }
+  }
+  for (const m of blankStrings(text).matchAll(/\b[A-Za-z_]\w*\b(?!\s*[(:])/g)) {
+    const value = consts.get(m[0]);
+    if (levels[m.index] === 0 && value !== undefined && !seen.has(m[0])) {
+      seen.add(m[0]);
+      classes.push(...expressionClasses(value, consts, seen));
+    }
+  }
+  return classes;
+}
+
+function localConsts(source: string): Map<string, string> {
+  const consts = new Map<string, string>();
+  for (const m of source.matchAll(/\bconst (\w+)\s*=\s*/g)) {
+    consts.set(m[1]!, expressionAt(source, m.index + m[0].length));
+  }
+  return consts;
 }
 
 type Slot = { name: string; classes: string[] };
@@ -211,12 +277,16 @@ function slots(source: string): Slot[] {
     }
     elements.push(source.slice(open, close(source, open)));
   }
+  const consts = localConsts(source);
   const bySlot = new Map<string, Set<string>>();
   for (const element of elements) {
-    const slot =
-      element.match(/^[^{]*?"?data-slot"?\s*[=:]\s*"([\w-]+)"/s) ??
-      element.match(/"?data-slot"?\s*[=:]\s*"([\w-]+)"/);
-    const classes = elementClasses(element);
+    // A tag's own attributes are at depth 0, an object's own keys at depth 1.
+    // Deeper text, such as JSX in a render prop, is another element.
+    const own = element.startsWith("<") ? 0 : 1;
+    const slot = atDepth(element, /"?data-slot"?\s*[=:]\s*"([\w-]+)"/g, own)[0];
+    const classes = atDepth(element, /\bclassName\s*[=:]/g, own).flatMap((m) =>
+      expressionClasses(expressionAt(element, m.index + m[0].length), consts),
+    );
     if (!slot || !classes.length) {
       continue;
     }
