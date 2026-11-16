@@ -1,9 +1,9 @@
 import { createContext, useContext, useMemo, type ReactNode } from "react";
-import { useLogic } from "../logic/use-logic.js";
-import { useFrontendApp } from "./frontend-app-context.js";
-import { toastManager } from "./coss/toast.js";
+import { useLogic } from "../../../logic/use-logic.js";
+import { useFrontendApp } from "../../frontend-app-context.js";
+import { toastManager } from "../../coss/toast.js";
 import { ErrorsLogic } from "./errors-logic.js";
-import { ErrorHistorySheet } from "./registry/errors/error-history-sheet.js";
+import { ErrorHistorySheet } from "./error-history-sheet.js";
 
 const ErrorsContext = createContext<ErrorsLogic | null>(null);
 

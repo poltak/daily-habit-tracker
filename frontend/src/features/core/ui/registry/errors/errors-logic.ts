@@ -2,11 +2,14 @@ import { Logic, type TaskState } from "@app/common/features/core/logic/logic";
 import {
   encodeApiParam,
   requireApiSuccess,
-} from "../../api/client/api-client.js";
-import type { FrontendLogicProps } from "../logic/types.js";
-import type { ErrorCapture, ErrorCaptureEvent } from "../services/types.js";
-import type { toastManager } from "./coss/toast.js";
-import { isOpenError, type TrackedErrorView } from "../../errors/types.js";
+} from "../../../../api/client/api-client.js";
+import type { FrontendLogicProps } from "../../../logic/types.js";
+import type {
+  ErrorCapture,
+  ErrorCaptureEvent,
+} from "../../../services/types.js";
+import type { toastManager } from "../../coss/toast.js";
+import { isOpenError, type TrackedErrorView } from "./types.js";
 
 type ErrorsProps = FrontendLogicProps<never, "errorCapture", "errors"> & {
   userId: string | null;
@@ -75,6 +78,14 @@ export class ErrorsLogic extends Logic<ErrorsProps, ErrorsState> {
     if (this.deps.userId) {
       await this.load();
     }
+  }
+
+  capture(report: ErrorCapture): Promise<void> {
+    return this.deps.services.errorCapture.capture(report);
+  }
+
+  resolve(key: string): Promise<void> {
+    return this.deps.services.errorCapture.resolve(key);
   }
 
   async load(): Promise<void> {
@@ -154,7 +165,9 @@ export class ErrorsLogic extends Logic<ErrorsProps, ErrorsState> {
         ...(this.retries.has(report.key)
           ? {
               actionProps: {
-                children: "Retry",
+                children: report.key.startsWith("render:")
+                  ? "Try again"
+                  : "Retry",
                 onClick: () => {
                   void this.retry(report.key);
                 },

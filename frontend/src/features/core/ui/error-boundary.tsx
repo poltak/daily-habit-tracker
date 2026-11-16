@@ -1,5 +1,5 @@
 import { Component, type ComponentType, type ReactNode } from "react";
-import type { ErrorCaptureServiceInterface } from "../services/types.js";
+import type { ErrorsLogic } from "./registry/errors/errors-logic.js";
 
 export interface ErrorFallbackProps {
   /** Render the failed children again from a new start. */
@@ -11,7 +11,7 @@ interface ErrorBoundaryProps {
   Fallback: ComponentType<ErrorFallbackProps>;
   /** The children render again when this value changes, such as on navigation. */
   resetKey?: unknown;
-  capture?: ErrorCaptureServiceInterface;
+  capture?: Pick<ErrorsLogic, "capture" | "resolve">;
   beforeReset?: () => Promise<void>;
   errorKey?: string;
   path?: string;
@@ -81,10 +81,11 @@ export class ErrorBoundary extends Component<
       level: "error",
       key: this.props.errorKey ?? "render:app",
       title: "A page could not render",
-      message: error.message,
+      message: "Try again. If the problem continues, reload the page.",
       source: "frontend",
       path: this.props.path ?? null,
       details: {
+        message: error.message,
         stack: error.stack ?? null,
         componentStack: info.componentStack ?? null,
       },
