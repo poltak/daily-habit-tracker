@@ -74,9 +74,9 @@ function reviewVerdict(event: ReviewEvent): boolean {
     console.log(`A newer push (${current}) replaced the review of ${head}.`);
     return true;
   }
-  // The Claude job stops when a newer review of the pull request starts, such
-  // as after an edit of the description. That review posts the result, and a
-  // second result for the head would count each change two times.
+  // The Claude job stops when a newer review of the pull request starts. That
+  // review posts the result, and a second result for the head would count each
+  // change two times.
   if (
     (JSON.parse(process.env.CLAUDE_JOB || "{}") as { result?: string })
       .result === "cancelled"
