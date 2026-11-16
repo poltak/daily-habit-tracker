@@ -70,6 +70,8 @@
     ".agents/review/findings.schema.json",
     ".agents/review/prompt.md",
     ".agents/skills/add-feature/",
+    ".agents/skills/babysit-pr/",
+    ".agents/skills/leaving-pr-comments/",
     ".agents/skills/make-commits/",
     ".agents/skills/sync-template/",
     ".agents/skills/ui-design/",

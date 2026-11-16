@@ -112,6 +112,10 @@ Read and follow @docs/agents/project/rules.md and @docs/agents/project/reversals
   that passed, for the description of the pull request.
 - Do not open a pull request when `pnpm run pr:ready report` fails. Make each
   check pass, or tell the person why a check cannot run.
+- When the person asks you to make a pull request ready, or to babysit it, run
+  `pnpm run pr:ship`. It runs the checks and the local agent review, and it
+  pushes the branch and marks the pull request ready only when each passes.
+  The pull request stays a draft until the person asks.
 - When the "Agent review" check of a pull request fails, tell the person about
   each finding. Change the text only where a finding is correct. Do not run
   the review again to get a different result.
