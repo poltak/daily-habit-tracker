@@ -9,12 +9,12 @@ const DRAG_PAGE = `<!doctype html>
 <main>
   <h1>Ready</h1>
   <button aria-label="Move note" style="touch-action:none">Note</button>
-  <div data-testid="target" style="margin-top:80px;height:100px">Drop here</div>
+  <section aria-label="Drop target" style="margin-top:80px;height:100px">Drop here</section>
 </main>
 <script>
   const heading = document.querySelector('h1');
   const source = document.querySelector('button');
-  const target = document.querySelector('[data-testid="target"]');
+  const target = document.querySelector('section');
   let held = false;
   let moves = 0;
   source.addEventListener('pointerdown', () => { held = true; moves = 0; });
@@ -55,7 +55,9 @@ for (const hold of [true, false]) {
               from: hold
                 ? { role: "button", name: "Move note" }
                 : { label: "Move note" },
-              to: hold ? { testId: "target" } : { name: "Drop here" },
+              to: hold
+                ? { role: "region", name: "Drop target" }
+                : { name: "Drop here" },
               hold,
             },
           ],

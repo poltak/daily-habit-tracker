@@ -3,7 +3,6 @@ import type { Locator, Page } from "@playwright/test";
 type ScreenLocator =
   | { role: Parameters<Page["getByRole"]>[0]; name: string }
   | { label: string }
-  | { testId: string }
   | { name: string };
 
 export type ScreenStep = (
@@ -23,9 +22,6 @@ function screenLocator(page: Page, locator: ScreenLocator): Locator {
   if ("label" in locator) {
     return page.getByLabel(locator.label, { exact: true });
   }
-  if ("testId" in locator) {
-    return page.getByTestId(locator.testId);
-  }
   return page.getByText(locator.name, { exact: true });
 }
 
@@ -42,17 +38,23 @@ export async function runScreenSteps(
       const source = screenLocator(page, step.from);
       const target = screenLocator(page, step.to);
       await source.scrollIntoViewIfNeeded();
-      await target.scrollIntoViewIfNeeded();
       const sourceBox = await source.boundingBox();
-      const targetBox = await target.boundingBox();
-      if (!sourceBox || !targetBox) {
-        throw new Error("A drag source or target has no visible box.");
+      if (!sourceBox) {
+        throw new Error("A drag source has no visible box.");
       }
       await page.mouse.move(
         sourceBox.x + sourceBox.width / 2,
         sourceBox.y + sourceBox.height / 2,
       );
       await page.mouse.down();
+      // Scroll only after the press, so that a far target cannot move the
+      // source out of the viewport before the pointer holds it.
+      await target.scrollIntoViewIfNeeded();
+      const targetBox = await target.boundingBox();
+      if (!targetBox) {
+        await page.mouse.up();
+        throw new Error("A drag target has no visible box.");
+      }
       await page.mouse.move(
         targetBox.x + targetBox.width / 2,
         targetBox.y + targetBox.height / 2,
