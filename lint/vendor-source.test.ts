@@ -26,7 +26,7 @@ test("pages cannot load vendor source through any import syntax", async (context
 
 test("only registry parts can wrap vendor source", async (context) => {
   const files = Object.fromEntries(
-    ["registry", "project-registry", "core", "components"].map((layer) => [
+    ["registry", "core", "components"].map((layer) => [
       `frontend/src/features/core/ui/${layer}/audio.tsx`,
       `import { useAudio } from "../vendor/audiocn/use-audio"; export { useAudio };`,
     ]),

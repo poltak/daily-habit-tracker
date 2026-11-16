@@ -85,7 +85,7 @@ async function check() {
     .toSorted();
   if (differences.length) {
     throw new Error(
-      `Generated coss files differ:\n${differences.map((filename) => `  ${filename}`).join("\n")}\nRun pnpm exec node scripts/install-coss.ts. Put a project fork in core/ui/project-registry/, not coss/.`,
+      `Generated coss files differ:\n${differences.map((filename) => `  ${filename}`).join("\n")}\nRun pnpm exec node scripts/install-coss.ts. Put a fork in core/ui/registry/, not coss/.`,
     );
   }
   console.log(`Checked ${generated.size} coss files with CLI ${pin}.`);

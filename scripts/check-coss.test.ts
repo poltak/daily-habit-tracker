@@ -163,14 +163,14 @@ test("rejects untransformed animation and font variables", async (context) => {
   assert.match(result.stderr, /Generated coss files differ:[\s\S]*coss\.css/);
 });
 
-const projectComponents = {
-  "scripts/coss-components.project.json": '["button", "avatar", "avatar"]',
+const listedComponents = {
+  "scripts/coss-components.json": '["button", "avatar", "avatar"]',
   [ui + "avatar.tsx"]: 'export const Avatar = "generated";\n',
   [ui + "helpers/avatar.ts"]: "export const avatarHelper = true;\n",
 };
 
-test("regenerates both lists, removes duplicates, and checks project helper files", async (context) => {
-  const result = await fixture(context, projectComponents);
+test("regenerates the list, removes duplicates, and checks helper files", async (context) => {
+  const result = await fixture(context, listedComponents);
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stdout, /Checked 5 coss files/);
 });
@@ -182,16 +182,9 @@ test("ignores a use client directive that only one side has", async (context) =>
   assert.equal(result.status, 0, result.stderr);
 });
 
-test("accepts an empty project list", async (context) => {
+test("still rejects a component edit when the list adds components", async (context) => {
   const result = await fixture(context, {
-    "scripts/coss-components.project.json": "[]",
-  });
-  assert.equal(result.status, 0, result.stderr);
-});
-
-test("still rejects a template component edit when a project adds components", async (context) => {
-  const result = await fixture(context, {
-    ...projectComponents,
+    ...listedComponents,
     [ui + "button.tsx"]: "hand edit",
   });
   assert.equal(result.status, 1);
@@ -200,9 +193,9 @@ test("still rejects a template component edit when a project adds components", a
 
 for (const filename of ["avatar.tsx", "helpers/avatar.ts"]) {
   for (const content of [null, "hand edit"]) {
-    test(`rejects a missing or edited project file ${filename}: ${content}`, async (context) => {
+    test(`rejects a missing or edited listed file ${filename}: ${content}`, async (context) => {
       const result = await fixture(context, {
-        ...projectComponents,
+        ...listedComponents,
         [ui + filename]: content,
       });
       assert.equal(result.status, 1);
@@ -212,9 +205,9 @@ for (const filename of ["avatar.tsx", "helpers/avatar.ts"]) {
 }
 
 for (const content of ['{"avatar": true}', '["avatar", null]', '[""]', "{"]) {
-  test(`rejects an invalid project list: ${content}`, async (context) => {
+  test(`rejects an invalid component list: ${content}`, async (context) => {
     const result = await fixture(context, {
-      "scripts/coss-components.project.json": content,
+      "scripts/coss-components.json": content,
     });
     assert.equal(result.status, 1);
   });
@@ -232,7 +225,7 @@ for (const [name, changes, expected] of rejections) {
     assert.equal(result.status, 1);
     assert.ok(result.stderr.includes(expected), result.stderr);
     assert.match(result.stderr, /install-coss\.ts/);
-    assert.match(result.stderr, /core\/ui\/project-registry/);
+    assert.match(result.stderr, /core\/ui\/registry/);
   });
 }
 
@@ -332,11 +325,11 @@ for (const [output, expected] of [
   });
 }
 
-test("checks the union of template and project coss lists", async (context) => {
+test("checks each name in the coss list", async (context) => {
   const result = await fixture(
     context,
     {
-      "scripts/coss-components.project.json": '["button", "avatar", "avatar"]',
+      "scripts/coss-components.json": '["button", "avatar", "avatar"]',
       [cossUi + "avatar.tsx"]: 'export const Avatar = "generated";\n',
       [cossUi + "helpers/avatar.ts"]: "export const avatarHelper = true;\n",
     },
@@ -391,7 +384,7 @@ for (const directive of ['"use client"\n\n', '"use client";\n\n']) {
   });
 }
 
-test("lists each coss file and CSS as template-owned, but not the project list", async () => {
+test("lists each coss file and CSS as template-owned", async () => {
   const paths = JSON.parse(
     await readFile(path.join(root, "scripts/template-paths.json"), "utf8"),
   );
@@ -412,12 +405,6 @@ test("lists each coss file and CSS as template-owned, but not the project list",
   );
   assert.ok(
     paths.templateOwned.includes("frontend/src/features/core/ui/coss.css"),
-  );
-  assert.ok(
-    paths.projectOwned.includes("scripts/coss-components.project.json"),
-  );
-  assert.ok(
-    !paths.templateOwned.includes("scripts/coss-components.project.json"),
   );
   for (const filename of [
     "frontend/components.json",

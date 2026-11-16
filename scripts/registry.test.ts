@@ -58,36 +58,34 @@ const item = (name: string, layer: string): RegistryItem => ({
 
 async function fixture(
   context: TestContext,
-  template = [item("template-part", "registry")],
-  project = [item("project-part", "project-registry")],
+  items = [item("template-part", "registry")],
 ) {
   const directory = await mkdtemp(path.join(os.tmpdir(), "registry-check-"));
   context.after(() => rm(directory, { recursive: true, force: true }));
-  for (const [filename, items] of [
-    ["registry.json", template],
-    ["registry.project.json", project],
-  ] as const) {
-    await writeFile(
-      path.join(directory, filename),
-      JSON.stringify({ name: "test", homepage: "https://example.com", items }),
-    );
-    for (const entry of items) {
-      for (const file of entry.files) {
-        await mkdir(path.dirname(path.join(directory, file.path)), {
-          recursive: true,
-        });
-        await writeFile(
-          path.join(directory, file.path),
-          "export const Part = true;\n",
-        );
-      }
+  await writeFile(
+    path.join(directory, "registry.json"),
+    JSON.stringify({ name: "test", homepage: "https://example.com", items }),
+  );
+  for (const entry of items) {
+    for (const file of entry.files) {
+      await mkdir(path.dirname(path.join(directory, file.path)), {
+        recursive: true,
+      });
+      await writeFile(
+        path.join(directory, file.path),
+        "export const Part = true;\n",
+      );
     }
   }
   return directory;
 }
 
-test("builds template and project parts without replacing either", async (context) => {
-  const directory = await fixture(context);
+test("builds each template part without replacing another", async (context) => {
+  const names = ["first-part", "second-part"];
+  const directory = await fixture(
+    context,
+    names.map((name) => item(name, "registry")),
+  );
   await symlink(
     path.join(root, "node_modules"),
     path.join(directory, "node_modules"),
@@ -95,7 +93,7 @@ test("builds template and project parts without replacing either", async (contex
   await writeFile(path.join(directory, "package.json"), '{"private":true}');
   const output = path.join(directory, "built");
   await buildRegistries(directory, output);
-  for (const name of ["template-part", "project-part"]) {
+  for (const name of names) {
     const built = JSON.parse(
       await readFile(path.join(output, `${name}.json`), "utf8"),
     ) as BuiltItem;
@@ -103,25 +101,20 @@ test("builds template and project parts without replacing either", async (contex
   }
 });
 
-test("rejects duplicate item names across the two registries", async (context) => {
-  const directory = await fixture(
-    context,
-    [item("shared", "registry")],
-    [item("shared", "project-registry")],
-  );
+test("rejects duplicate item names", async (context) => {
+  const directory = await fixture(context, [
+    item("shared", "registry"),
+    item("shared", "registry"),
+  ]);
   await assert.rejects(
     readRegistries(directory),
     /Duplicate registry item name: shared/,
   );
 });
 
-test("each registry lists only files in its own sibling folder", async (context) => {
-  for (const [template, project] of [
-    [[item("wrong", "project-registry")], []],
-    [[], [item("wrong", "registry")]],
-    [[item("wrong", "registry/../project-registry")], []],
-  ] as [RegistryItem[], RegistryItem[]][]) {
-    const directory = await fixture(context, template, project);
+test("the registry lists only files in its own folder", async (context) => {
+  for (const layer of ["components", "registry/../components"]) {
+    const directory = await fixture(context, [item("wrong", layer)]);
     await assert.rejects(
       readRegistries(directory),
       /must be in|Add this part to registry.json/,
@@ -129,41 +122,25 @@ test("each registry lists only files in its own sibling folder", async (context)
   }
 });
 
-test("rejects unlisted project source and source links outside its folder", async (context) => {
+test("rejects unlisted source and source links outside its folder", async (context) => {
   const directory = await fixture(context);
-  const source = path.join(directory, ui, "project-registry/project-part.tsx");
+  const source = path.join(directory, ui, "registry/template-part.tsx");
   await writeFile(
-    path.join(directory, ui, "project-registry/extra.ts"),
+    path.join(directory, ui, "registry/extra.ts"),
     "export {};\n",
   );
   await assert.rejects(
     readRegistries(directory),
-    /Add this part to registry.project.json/,
+    /Add this part to registry.json/,
   );
-  await rm(path.join(directory, ui, "project-registry/extra.ts"));
+  await rm(path.join(directory, ui, "registry/extra.ts"));
   await rm(source);
   await symlink(path.join(directory, "registry.json"), source);
   await assert.rejects(readRegistries(directory), /must not link outside/);
 });
 
-test("accepts a template registry item that a sync adds", async (context) => {
-  const directory = await fixture(context, [], []);
-  await writeFile(
-    path.join(directory, "template-version.json"),
-    JSON.stringify({ commit: "0000000000000000000000000000000000000000" }),
-  );
-  await mkdir(path.join(directory, ui, "registry"), { recursive: true });
-  await writeFile(
-    path.join(directory, ui, "registry/added.tsx"),
-    "export {};\n",
-  );
-  await writeFile(
-    path.join(directory, "registry.json"),
-    JSON.stringify({ items: [item("added", "registry")] }),
-  );
+test("accepts an empty registry without a source folder", async (context) => {
+  const directory = await fixture(context, []);
   const registries = await readRegistries(directory);
-  assert.deepEqual(
-    registries[0]!.items.map((entry) => entry.name),
-    ["added"],
-  );
+  assert.deepEqual(registries[0]!.items, []);
 });

@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { access, readFile, writeFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
@@ -52,15 +52,6 @@ try {
       }
     }
   }
-  const project = await access(path.join(root, "template-version.json")).then(
-    () => true,
-    (error: NodeJS.ErrnoException) => {
-      if (error.code === "ENOENT") {
-        return false;
-      }
-      throw error;
-    },
-  );
   for (const [list, additions] of [
     ["coss", coss],
     ["vendor", vendor],
@@ -68,10 +59,7 @@ try {
     if (!additions.length) {
       continue;
     }
-    const filename = path.join(
-      root,
-      `scripts/${list}-components${project ? ".project" : ""}.json`,
-    );
+    const filename = path.join(root, `scripts/${list}-components.json`);
     const previous = await readFile(filename, "utf8").catch(
       (error: NodeJS.ErrnoException) => {
         if (error.code === "ENOENT") {

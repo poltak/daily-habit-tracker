@@ -29,31 +29,19 @@ const cssSeed =
   '@import "tailwindcss";\n@import "tw-animate-css";\n@source "../../../";\n@custom-variant dark (&:is(.dark *));\n';
 
 export async function registryList(root: string) {
-  const lists = await Promise.all(
-    [false, true].map(async (project) => {
-      const filename = `scripts/coss-components${project ? ".project" : ""}.json`;
-      const content = await readFile(path.join(root, filename), "utf8").catch(
-        (error: NodeJS.ErrnoException) => {
-          if (error.code === "ENOENT") {
-            return "[]";
-          }
-          throw error;
-        },
-      );
-      const names: unknown = JSON.parse(content);
-      if (
-        !Array.isArray(names) ||
-        !names.every(
-          (name: unknown) =>
-            typeof name === "string" && /^[a-z0-9-]+$/.test(name),
-        )
-      ) {
-        throw new Error(`${filename} must be an array of registry names.`);
-      }
-      return names as string[];
-    }),
+  const filename = "scripts/coss-components.json";
+  const names: unknown = JSON.parse(
+    await readFile(path.join(root, filename), "utf8"),
   );
-  return [...new Set(lists.flat())];
+  if (
+    !Array.isArray(names) ||
+    !names.every(
+      (name: unknown) => typeof name === "string" && /^[a-z0-9-]+$/.test(name),
+    )
+  ) {
+    throw new Error(`${filename} must be an array of registry names.`);
+  }
+  return [...new Set(names as string[])];
 }
 
 export async function registryText(url: string) {

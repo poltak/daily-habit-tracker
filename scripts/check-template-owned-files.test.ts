@@ -188,12 +188,8 @@ test("allows project coss and vendor additions but protects template files", asy
     answers: {
       [`GET ${PULLS}/files?per_page=100`]: files(
         "frontend/src/features/core/ui/coss/project-control.tsx",
-        "scripts/coss-components.project.json",
         "frontend/src/features/core/ui/vendor/audiocn/use-audio.ts",
         "frontend/src/features/core/ui/vendor/audiocn/LICENSE",
-        "frontend/src/features/core/ui/project-registry/audio.tsx",
-        "registry.project.json",
-        "scripts/vendor-components.project.json",
       ),
     },
   });

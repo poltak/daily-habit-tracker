@@ -26,7 +26,7 @@ try {
     if (!items.length) {
       if (actual.size) {
         throw new Error(
-          `Unexpected ${registry} files with an empty vendor component list. Add the installed items to scripts/vendor-components.project.json.`,
+          `Unexpected ${registry} files with an empty vendor component list. Add the installed items to scripts/vendor-components.json.`,
         );
       }
       continue;

@@ -59,7 +59,6 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 async function fixture(
   context: TestContext,
-  project = false,
   items: Record<string, unknown> = {},
 ) {
   const directory = await mkdtemp(path.join(os.tmpdir(), "ui-add-"));
@@ -110,9 +109,7 @@ async function fixture(
       },
     }),
     "scripts/coss-components.json": '["existing"]',
-    "scripts/coss-components.project.json": "[]",
     "scripts/vendor-components.json": "[]",
-    "scripts/vendor-components.project.json": "[]",
     "node_modules/shadcn/package.json":
       '{"version":"4.23.0","type":"module","main":"dist/index.js"}',
     "licenses.mjs": `
@@ -148,9 +145,6 @@ async function fixture(
       }
     `,
   };
-  if (project) {
-    files["template-version.json"] = "{}";
-  }
   for (const [filename, content] of Object.entries(files)) {
     const target = path.join(directory, filename);
     await mkdir(path.dirname(target), { recursive: true });
@@ -204,112 +198,94 @@ async function snapshot(directory: string) {
   ).toSorted((left, right) => left[0]!.localeCompare(right[0]!));
 }
 
-test("adds coss parts to the template or project list and preserves existing names", async (context) => {
-  for (const project of [false, true]) {
-    const directory = await fixture(context, project);
-    const result = await run(directory, ["@coss/chat", "@coss/chat"]);
-    assert.equal(result.status, 0, result.stderr);
-    const list = `scripts/coss-components${project ? ".project" : ""}.json`;
-    assert.equal(
-      await readFile(path.join(directory, list), "utf8"),
-      project ? '["chat"]\n' : '["existing", "chat"]\n',
-    );
-    assert.deepEqual(
-      JSON.parse(await readFile(path.join(directory, list), "utf8")),
-      project ? ["chat"] : ["existing", "chat"],
-    );
-    if (project) {
-      assert.equal(
-        await readFile(
-          path.join(directory, "scripts/coss-components.json"),
-          "utf8",
-        ),
-        '["existing"]',
-      );
-    }
-    assert.equal(
-      await readFile(
-        path.join(directory, "frontend/src/features/core/ui/coss/part.tsx"),
-        "utf8",
-      ),
-      source,
-    );
-  }
+test("adds coss parts to the template list and preserves existing names", async (context) => {
+  const directory = await fixture(context);
+  const result = await run(directory, ["@coss/chat", "@coss/chat"]);
+  assert.equal(result.status, 0, result.stderr);
+  const list = "scripts/coss-components.json";
+  assert.equal(
+    await readFile(path.join(directory, list), "utf8"),
+    '["existing", "chat"]\n',
+  );
+  assert.deepEqual(
+    JSON.parse(await readFile(path.join(directory, list), "utf8")),
+    ["existing", "chat"],
+  );
+  assert.equal(
+    await readFile(
+      path.join(directory, "frontend/src/features/core/ui/coss/part.tsx"),
+      "utf8",
+    ),
+    source,
+  );
 });
 
 test("rejects missing direct and transitive npm packages before any file or list changes", async (context) => {
-  for (const project of [false, true]) {
-    for (const registry of ["coss", "audiocn", "shadcn"]) {
-      for (const transitive of [false, true]) {
-        const directory = await fixture(context, project, {
-          [`${registry}/new`]: {
-            type: registry === "audiocn" ? "registry:hook" : "registry:ui",
-            ...(transitive
-              ? {
-                  registryDependencies: [
-                    registry === "shadcn" ? "nested" : `@${registry}/nested`,
-                  ],
-                }
-              : { dependencies: ["motion@14.0.0"] }),
-          },
-          [`${registry}/nested`]: {
-            type: registry === "audiocn" ? "registry:hook" : "registry:ui",
-            devDependencies: ["@scope/unapproved@1.0.0"],
-          },
-        });
-        const before = await snapshot(directory);
-        const result = await run(directory, [
-          "@coss/valid",
-          `@${registry}/new`,
-        ]);
-        assert.equal(result.status, 1);
-        assert.match(
-          result.stderr,
-          transitive
-            ? /needs approval for npm package @scope\/unapproved@1.0.0/
-            : /needs approval for npm package motion@14.0.0/,
-        );
-        assert.deepEqual(await snapshot(directory), before);
-      }
+  for (const registry of ["coss", "audiocn", "shadcn"]) {
+    for (const transitive of [false, true]) {
+      const directory = await fixture(context, {
+        [`${registry}/new`]: {
+          type: registry === "audiocn" ? "registry:hook" : "registry:ui",
+          ...(transitive
+            ? {
+                registryDependencies: [
+                  registry === "shadcn" ? "nested" : `@${registry}/nested`,
+                ],
+              }
+            : { dependencies: ["motion@14.0.0"] }),
+        },
+        [`${registry}/nested`]: {
+          type: registry === "audiocn" ? "registry:hook" : "registry:ui",
+          devDependencies: ["@scope/unapproved@1.0.0"],
+        },
+      });
+      const before = await snapshot(directory);
+      const result = await run(directory, ["@coss/valid", `@${registry}/new`]);
+      assert.equal(result.status, 1);
+      assert.match(
+        result.stderr,
+        transitive
+          ? /needs approval for npm package @scope\/unapproved@1.0.0/
+          : /needs approval for npm package motion@14.0.0/,
+      );
+      assert.deepEqual(await snapshot(directory), before);
     }
   }
 });
 
-test("adds several registries together and keeps the template lists in a project", async (context) => {
-  for (const project of [false, true]) {
-    const directory = await fixture(context, project);
-    const pkg = await readFile(
-      path.join(directory, "frontend/package.json"),
-      "utf8",
-    );
-    const result = await run(directory, [
-      "@coss/chat",
-      "@audiocn/use-audio",
-      "@shadcn/part",
-    ]);
-    assert.equal(result.status, 0, result.stderr);
-    const list = `scripts/vendor-components${project ? ".project" : ""}.json`;
-    assert.deepEqual(
-      JSON.parse(await readFile(path.join(directory, list), "utf8")),
-      ["@audiocn/use-audio", "@shadcn/part"],
-    );
-    assert.equal(
-      await readFile(path.join(directory, "frontend/package.json"), "utf8"),
-      pkg,
-    );
-    assert.equal(
-      await readFile(
-        path.join(
-          directory,
-          "frontend/src/features/core/ui/vendor/audiocn/hooks/part.ts",
-        ),
-        "utf8",
+test("adds several registries together to the template lists", async (context) => {
+  const directory = await fixture(context);
+  const pkg = await readFile(
+    path.join(directory, "frontend/package.json"),
+    "utf8",
+  );
+  const result = await run(directory, [
+    "@coss/chat",
+    "@audiocn/use-audio",
+    "@shadcn/part",
+  ]);
+  assert.equal(result.status, 0, result.stderr);
+  const list = "scripts/vendor-components.json";
+  assert.deepEqual(
+    JSON.parse(await readFile(path.join(directory, list), "utf8")),
+    ["@audiocn/use-audio", "@shadcn/part"],
+  );
+  assert.equal(
+    await readFile(path.join(directory, "frontend/package.json"), "utf8"),
+    pkg,
+  );
+  assert.equal(
+    await readFile(
+      path.join(
+        directory,
+        "frontend/src/features/core/ui/vendor/audiocn/hooks/part.ts",
       ),
-      source,
-    );
-    const check = await run(directory, [], "check-vendor.ts");
-    assert.equal(check.status, 0, check.stderr);
-  }
+      "utf8",
+    ),
+    source,
+  );
+  const check = await run(directory, [], "check-vendor.ts");
+  assert.equal(check.status, 0, check.stderr);
 });
 
 test("rejects unknown registries, missing names, unsafe names and empty input without writes", async (context) => {
@@ -331,94 +307,83 @@ test("rejects unknown registries, missing names, unsafe names and empty input wi
 });
 
 test("installs Base UI shadcn parts, blocks and charts with their byte check and license", async (context) => {
-  for (const project of [false, true]) {
-    const directory = await fixture(context, project, {
-      "shadcn/block": {
-        type: "registry:block",
-        registryDependencies: ["part"],
-        files: [
-          {
-            type: "registry:page",
-            path: "registry/base-mira/blocks/example/page.tsx",
-            target: "app/example/page.tsx",
-            content: source,
-          },
-          {
-            type: "registry:file",
-            path: "registry/base-mira/blocks/example/data.json",
-            target: "app/example/data.json",
-            content: "[]\n",
-          },
-        ],
-      },
-      "shadcn/chart": {
-        type: "registry:component",
-        registryDependencies: ["@shadcn/part"],
-        files: [
-          {
-            type: "registry:component",
-            path: "registry/base-mira/charts/chart.tsx",
-            content: source,
-          },
-        ],
-      },
-    });
-    const result = await run(directory, ["@shadcn/block", "@shadcn/chart"]);
-    assert.equal(result.status, 0, result.stderr);
-    const list = `scripts/vendor-components${project ? ".project" : ""}.json`;
-    assert.deepEqual(
-      JSON.parse(await readFile(path.join(directory, list), "utf8")),
-      ["@shadcn/block", "@shadcn/chart"],
+  const directory = await fixture(context, {
+    "shadcn/block": {
+      type: "registry:block",
+      registryDependencies: ["part"],
+      files: [
+        {
+          type: "registry:page",
+          path: "registry/base-mira/blocks/example/page.tsx",
+          target: "app/example/page.tsx",
+          content: source,
+        },
+        {
+          type: "registry:file",
+          path: "registry/base-mira/blocks/example/data.json",
+          target: "app/example/data.json",
+          content: "[]\n",
+        },
+      ],
+    },
+    "shadcn/chart": {
+      type: "registry:component",
+      registryDependencies: ["@shadcn/part"],
+      files: [
+        {
+          type: "registry:component",
+          path: "registry/base-mira/charts/chart.tsx",
+          content: source,
+        },
+      ],
+    },
+  });
+  const result = await run(directory, ["@shadcn/block", "@shadcn/chart"]);
+  assert.equal(result.status, 0, result.stderr);
+  const list = "scripts/vendor-components.json";
+  assert.deepEqual(
+    JSON.parse(await readFile(path.join(directory, list), "utf8")),
+    ["@shadcn/block", "@shadcn/chart"],
+  );
+  const vendor = path.join(
+    directory,
+    "frontend/src/features/core/ui/vendor/shadcn",
+  );
+  assert.equal(
+    await readFile(path.join(vendor, "app/example/page.tsx"), "utf8"),
+    source,
+  );
+  assert.equal(
+    await readFile(path.join(vendor, "LICENSE"), "utf8"),
+    shadcnLicense,
+  );
+  const check = await run(directory, [], "check-vendor.ts");
+  assert.equal(check.status, 0, check.stderr);
+  for (const [filename, content] of [
+    ["chart.tsx", source + "\n"],
+    ["extra.tsx", source],
+    ["LICENSE", "MIT\n"],
+  ]) {
+    await writeFile(path.join(vendor, filename!), content!);
+    const changed = await run(directory, [], "check-vendor.ts");
+    assert.equal(changed.status, 1);
+    assert.match(
+      changed.stderr,
+      /Generated @shadcn files differ|LICENSE is missing or changed/,
     );
-    if (project) {
-      assert.equal(
-        await readFile(
-          path.join(directory, "scripts/vendor-components.json"),
-          "utf8",
-        ),
-        "[]",
+    if (filename === "extra.tsx") {
+      await rm(path.join(vendor, filename));
+    } else {
+      await writeFile(
+        path.join(vendor, filename!),
+        filename === "LICENSE" ? shadcnLicense : source,
       );
     }
-    const vendor = path.join(
-      directory,
-      "frontend/src/features/core/ui/vendor/shadcn",
-    );
-    assert.equal(
-      await readFile(path.join(vendor, "app/example/page.tsx"), "utf8"),
-      source,
-    );
-    assert.equal(
-      await readFile(path.join(vendor, "LICENSE"), "utf8"),
-      shadcnLicense,
-    );
-    const check = await run(directory, [], "check-vendor.ts");
-    assert.equal(check.status, 0, check.stderr);
-    for (const [filename, content] of [
-      ["chart.tsx", source + "\n"],
-      ["extra.tsx", source],
-      ["LICENSE", "MIT\n"],
-    ]) {
-      await writeFile(path.join(vendor, filename!), content!);
-      const changed = await run(directory, [], "check-vendor.ts");
-      assert.equal(changed.status, 1);
-      assert.match(
-        changed.stderr,
-        /Generated @shadcn files differ|LICENSE is missing or changed/,
-      );
-      if (filename === "extra.tsx") {
-        await rm(path.join(vendor, filename));
-      } else {
-        await writeFile(
-          path.join(vendor, filename!),
-          filename === "LICENSE" ? shadcnLicense : source,
-        );
-      }
-    }
-    await rm(path.join(vendor, "chart.tsx"));
-    const missing = await run(directory, [], "check-vendor.ts");
-    assert.equal(missing.status, 1);
-    assert.match(missing.stderr, /Generated @shadcn files differ/);
   }
+  await rm(path.join(vendor, "chart.tsx"));
+  const missing = await run(directory, [], "check-vendor.ts");
+  assert.equal(missing.status, 1);
+  assert.match(missing.stderr, /Generated @shadcn files differ/);
 });
 
 test("rejects unsafe shadcn targets and unsupported item types without writes", async (context) => {
@@ -437,7 +402,7 @@ test("rejects unsafe shadcn targets and unsupported item types without writes", 
       ],
     })),
   ]) {
-    const directory = await fixture(context, true, { "shadcn/unsafe": item });
+    const directory = await fixture(context, { "shadcn/unsafe": item });
     const before = await snapshot(directory);
     const result = await run(directory, ["@shadcn/unsafe"]);
     assert.equal(result.status, 1);
@@ -457,7 +422,7 @@ test("keeps the Base UI shadcn registry URL pinned", () => {
 });
 
 test("uses the pinned real CLI to keep shadcn block targets inside the vendor folder", async (context) => {
-  const directory = await fixture(context, false, {
+  const directory = await fixture(context, {
     "shadcn/block": {
       type: "registry:block",
       files: [
