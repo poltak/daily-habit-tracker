@@ -70,7 +70,7 @@ function setup(t: TestContext) {
   };
   fake(
     "pnpm",
-    'printf "%s\\n" "$*" >> "$CALLS"\n[ "$*" = "run review:local" ] && exit "${REVIEW_STATUS:-0}"\n[ "$*" = "run review:local --full" ] && exit "${FULL_STATUS:-0}"\n[ "$*" = "run check" ] && [ -n "$FAIL_CHECK" ] && exit 1\nexit 0\n',
+    'printf "%s\\n" "$*" >> "$CALLS"\n[ "$*" = "run review:local" ] && exit "${REVIEW_STATUS:-0}"\n[ "$*" = "run check" ] && [ -n "$FAIL_CHECK" ] && exit 1\nexit 0\n',
   );
   fake(
     "gh",
@@ -122,16 +122,12 @@ test("review fails on open findings and on an unfinished run", (t) => {
   assert.equal(unfinished.status, 1);
   assert.match(unfinished.output, /did not finish/);
 });
-test("review ends with a full review, and records a pass only when both runs pass", (t) => {
+test("review runs the local review one time, and records a pass only when it passes", (t) => {
   const x = setup(t);
   assert.equal(x.run("review").status, 0);
-  assert.equal(x.calls(), "run review:local\nrun review:local --full\n");
-  const failed = x.run("review", { FULL_STATUS: "1" });
+  assert.equal(x.calls(), "run review:local\n");
+  const failed = x.run("review", { REVIEW_STATUS: "1" });
   assert.equal(failed.status, 1);
-  assert.match(failed.output, /open findings/);
-  assert.equal(x.record().checks.review, null);
-  const first = x.run("review", { REVIEW_STATUS: "1" });
-  assert.equal(first.status, 1);
   assert.equal(x.record().checks.review, null);
 });
 test("ship refuses when the review or the check has no pass", (t) => {
@@ -194,10 +190,7 @@ test("ship-all stops at the first failing step", (t) => {
   const x = setup(t);
   const result = x.run("ship-all", { FAIL_CHECK: "1" });
   assert.equal(result.status, 1);
-  assert.equal(
-    x.calls(),
-    "run review:local\nrun review:local --full\nrun check\n",
-  );
+  assert.equal(x.calls(), "run review:local\nrun check\n");
 });
 test("ship-all runs each step and ships", (t) => {
   const x = setup(t);

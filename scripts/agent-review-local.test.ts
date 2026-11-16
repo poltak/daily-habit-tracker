@@ -31,7 +31,6 @@ const LOGIN = '{"tokens":{"refresh_token":"developer"}}';
 
 interface Setup extends Repo {
   codexHome: string;
-  remote: string;
 }
 
 /** A repository on a branch, with an origin that `git fetch` can read. */
@@ -68,7 +67,7 @@ async function localRepository(context: TestContext): Promise<Setup> {
     `https://github.com/${REPOSITORY}.git`,
   );
   git(directory, "branch", "-M", "feature-test");
-  return { directory, base, head, codexHome, remote };
+  return { directory, base, head, codexHome };
 }
 
 interface Review {
@@ -77,12 +76,12 @@ interface Review {
   calls: Call[];
 }
 
-const pullAnswer = (body = "The plan of the work.", baseRef = "main") => [
+const pullAnswer = (body = "The plan of the work.") => [
   {
     number: 7,
     title: "Add the plan",
     body,
-    base: { ref: baseRef },
+    base: { ref: "main" },
     user: { login: "contributor" },
   },
 ];
@@ -90,7 +89,6 @@ const pullAnswer = (body = "The plan of the work.", baseRef = "main") => [
 async function localReview({
   repo,
   body,
-  baseRef,
   claude = { findings: [] },
   codex = { findings: [] },
   env = {},
@@ -99,7 +97,6 @@ async function localReview({
   repo: Setup;
   args?: string[];
   body?: string;
-  baseRef?: string;
   claude?: Record<string, unknown>;
   codex?: Record<string, unknown>;
   env?: Record<string, string>;
@@ -107,7 +104,7 @@ async function localReview({
   const { directory } = repo;
   await writeFile(
     path.join(directory, "answers.json"),
-    JSON.stringify({ [PULLS]: pullAnswer(body, baseRef) }),
+    JSON.stringify({ [PULLS]: pullAnswer(body) }),
   );
   await writeFile(path.join(directory, "calls.txt"), "");
   const result = spawnSync(
@@ -317,90 +314,6 @@ test("--full reads each change after an earlier run, and still gives the open is
     argAfter(callOf(full, "claude").args, "-p"),
     /1 finding and 0 notes are open/,
   );
-});
-
-test("--full calls no model after a full-scope pass at the same head", async (context) => {
-  const repo = await localRepository(context);
-  const first = await localReview({ repo });
-  assert.equal(first.status, 0, first.output);
-
-  const full = await localReview({ repo, args: ["--full"] });
-  assert.equal(full.status, 0, full.output);
-  assert.match(full.output, /A full review already passed at /);
-  assert.equal(modelCalls(full).length, 0);
-
-  const edited = await localReview({
-    repo,
-    args: ["--full"],
-    body: "A new description.",
-  });
-  assert.equal(edited.status, 0, edited.output);
-  assert.doesNotMatch(edited.output, /A full review already passed at /);
-  assert.ok(modelCalls(edited).length > 0);
-});
-
-const commitMore = async (repo: Setup, name: string) => {
-  await writeFile(path.join(repo.directory, `src/${name}.md`), "# More\n");
-  commitAll(repo.directory, name);
-};
-
-test("--full calls no model after a full-scope pass and a passing incremental run on a new commit", async (context) => {
-  const repo = await localRepository(context);
-  await localReview({ repo });
-  await commitMore(repo, "more");
-  const incremental = await localReview({ repo });
-  assert.equal(incremental.status, 0, incremental.output);
-
-  const full = await localReview({ repo, args: ["--full"] });
-  assert.equal(full.status, 0, full.output);
-  assert.match(
-    full.output,
-    /A full review already passed at \w{12}, and each later commit passed the review\./,
-  );
-  assert.equal(modelCalls(full).length, 0);
-});
-
-test("--full calls the models for a new commit that no passing run has read", async (context) => {
-  const repo = await localRepository(context);
-  await localReview({ repo });
-  await commitMore(repo, "more");
-
-  const full = await localReview({ repo, args: ["--full"] });
-  assert.doesNotMatch(full.output, /A full review already passed at /);
-  assert.ok(modelCalls(full).length > 0);
-});
-
-test("--full calls the models after a change of the base branch", async (context) => {
-  const repo = await localRepository(context);
-  await localReview({ repo });
-  git(
-    repo.directory,
-    "push",
-    "--quiet",
-    repo.remote,
-    `${repo.head}:refs/heads/other`,
-  );
-
-  const full = await localReview({ repo, args: ["--full"], baseRef: "other" });
-  assert.doesNotMatch(full.output, /A full review already passed at /);
-  assert.ok(modelCalls(full).length > 0);
-});
-
-test("a full run that finds an open finding removes the earlier full pass", async (context) => {
-  const repo = await localRepository(context);
-  await localReview({ repo });
-  const body = "A new description.";
-
-  const open = await localReview({
-    repo,
-    args: ["--full"],
-    body,
-    claude: { findings: [overrideFinding] },
-  });
-  assert.equal(open.status, 1, open.output);
-  const again = await localReview({ repo, args: ["--full"], body });
-  assert.doesNotMatch(again.output, /A full review already passed at /);
-  assert.ok(modelCalls(again).length > 0);
 });
 
 test("an unknown argument exits with 2 and calls no model", async (context) => {

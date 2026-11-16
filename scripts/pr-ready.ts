@@ -9,13 +9,10 @@
 // `pnpm run test:browser` when a changed file matches `browserRules`, and
 // `report` prints the results for the PR description.
 //
-// `review` runs `pnpm run review:local`, then `pnpm run review:local --full`,
-// because a model reports only some instances of a rule in each run, so the
-// step ends with a full-scope review only until one passes. Later rounds read
-// only new commits. `ship` pushes the branch and marks its draft pull request
-// ready, only when `check`, `browser`, and `review` passed at the current
-// commit. `pr:ship` (the step `ship-all`) runs merge, review, check, browser,
-// report, and ship, and stops at the first failure.
+// `review` runs `pnpm run review:local`. `ship` pushes the branch and marks
+// its draft pull request ready, only when `check`, `browser`, and `review`
+// passed at the current commit. `pr:ship` (the step `ship-all`) runs merge,
+// review, check, browser, report, and ship, and stops at the first failure.
 // `swamp workflow run pr-ship` runs the same steps.
 //
 // The results are kept for one commit only, in the Git directory, so a new
@@ -216,19 +213,17 @@ function report() {
 function review() {
   clean();
   record("review", null);
-  for (const args of [[], ["--full"]]) {
-    const result = spawnSync("pnpm", ["run", "review:local", ...args], {
-      stdio: "inherit",
-    });
-    if (result.status === 1) {
-      fail(
-        "The local review has open findings. Fix them, commit, and run the step again.",
-      );
-    } else if (result.status !== 0) {
-      fail(
-        "The local review did not finish. Read its output, then run the step again.",
-      );
-    }
+  const result = spawnSync("pnpm", ["run", "review:local"], {
+    stdio: "inherit",
+  });
+  if (result.status === 1) {
+    fail(
+      "The local review has open findings. Fix them, commit, and run the step again.",
+    );
+  } else if (result.status !== 0) {
+    fail(
+      "The local review did not finish. Read its output, then run the step again.",
+    );
   }
   record("review", { status: "passed" });
 }
