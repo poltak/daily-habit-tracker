@@ -1,6 +1,6 @@
 // The checks before a pull request, as AGENTS.md ("Checks") requires them:
 //
-//   pnpm run pr:ready [merge|check|browser|report|all]
+//   pnpm run pr:ready [merge|check|browser|report|all|review|ship|ship-all]
 //   pnpm run pr:ship
 //
 // With no step, `pr:ready` runs merge, check, browser, and report in order.

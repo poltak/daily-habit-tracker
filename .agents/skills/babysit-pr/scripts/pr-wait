@@ -91,7 +91,8 @@ class Watcher:
         self.owner, self.name = repo.split("/")
         self.path = STATE_DIR / f"{repo.replace('/', '__')}__{pr}.json"
         state = self.load()
-        # First run for this PR: record what exists and report nothing.
+        # The first run of a PR reports nothing, so that old comments and checks
+        # do not look like new events.
         self.baseline = state is None
         self.state: Json = state or {"reported": [], "summaries": {}, "base_oid": None, "merge_state": None}
         self.reported: set[str] = set(self.state["reported"])
@@ -201,8 +202,6 @@ class Watcher:
         threads = pr["reviewThreads"]["nodes"]
         self.events = 0
 
-        # Required checks. With no required checks configured, every CI check
-        # gates except the review bots' own checks.
         gate = self.required or {name for name in checks if not bot_name(name)}
         label = "required check" if self.required else "check"
 
@@ -252,9 +251,6 @@ class Watcher:
                 kind = "new thread" if index == 0 else "thread reply"
                 self.emit(f"c:{comment['id']}", f"{kind} from {login} on {where}: {snippet(comment['body'])} {comment['url']}")
 
-        # Review bots on the current head. A bot with checks is done when they
-        # finish. Otherwise it is done once it reviews the head commit or its
-        # summary names the head.
         bot_status: dict[str, str] = {}
         reviewed: list[str] = []
         for bot in GATING_BOTS + ADVISORY_BOTS:

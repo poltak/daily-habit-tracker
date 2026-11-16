@@ -119,7 +119,7 @@ wait for it and never hold a merge for it.
 If a review bot leaves feedback you believe is not worth addressing, reply with
 a written reason and resolve the comment. A finding of the "Agent review"
 check is different: leave its line conversation open until a later review
-verifies the fix or a maintainer approves the finding, as AGENTS.md says. Use
+verifies the fix or records the approval of a maintainer, as AGENTS.md says. Use
 the `leaving-pr-comments` skill for every comment posted on the user's behalf.
 
 Screenshots and videos help as well, when you have a way to upload them.

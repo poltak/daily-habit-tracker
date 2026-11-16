@@ -210,10 +210,6 @@ async function review(): Promise<number> {
 
   const file = stateFile(branch);
   const saved = readState(file);
-  if (full && saved?.fullHead === head) {
-    console.log(`A full review already passed at ${head.slice(0, 12)}.`);
-    return 0;
-  }
   const earlier: EarlierReview | undefined = saved && {
     head: saved.head,
     comment: 0,
@@ -224,6 +220,15 @@ async function review(): Promise<number> {
     base: full ? undefined : saved.base,
   };
   const descriptionHash = hashOf(title, body);
+  // A new title or description needs a new review, also after a full pass.
+  if (
+    full &&
+    saved?.fullHead === head &&
+    saved.descriptionHash === descriptionHash
+  ) {
+    console.log(`A full review already passed at ${head.slice(0, 12)}.`);
+    return 0;
+  }
   const settings = workflowSettings();
   if (full) {
     console.log("A full review, because --full was given.");

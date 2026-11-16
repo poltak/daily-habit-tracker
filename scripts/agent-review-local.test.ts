@@ -325,6 +325,15 @@ test("--full calls no model after a full-scope pass at the same head", async (co
   assert.equal(full.status, 0, full.output);
   assert.match(full.output, /A full review already passed at /);
   assert.equal(modelCalls(full).length, 0);
+
+  const edited = await localReview({
+    repo,
+    args: ["--full"],
+    body: "A new description.",
+  });
+  assert.equal(edited.status, 0, edited.output);
+  assert.doesNotMatch(edited.output, /A full review already passed at /);
+  assert.ok(modelCalls(edited).length > 0);
 });
 
 test("an unknown argument exits with 2 and calls no model", async (context) => {
