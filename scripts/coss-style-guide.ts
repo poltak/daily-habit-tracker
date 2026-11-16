@@ -92,7 +92,72 @@ function classify(classes: string[]): Map<string, string[]> {
   );
 }
 
-const classString = /"([^"\n]*)"/g;
+// The index after the bracket that closes the one at start. Brackets inside
+// quoted strings do not count.
+function close(source: string, start: number): number {
+  const pairs: Record<string, string> = { "{": "}", "(": ")" };
+  const want = pairs[source[start]!]!;
+  let depth = 0;
+  for (let index = start; index < source.length; index++) {
+    const char = source[index]!;
+    if (char === '"' || char === "'" || char === "`") {
+      index = source.indexOf(char, index + 1);
+      continue;
+    }
+    if (char === source[start]) {
+      depth++;
+    } else if (char === want && --depth === 0) {
+      return index + 1;
+    }
+  }
+  return source.length;
+}
+
+// The end of the JSX opening tag that starts at start: the first ">" outside
+// strings and braces.
+function tagEnd(source: string, start: number): number {
+  for (let index = start; index < source.length; index++) {
+    const char = source[index]!;
+    if (char === '"' || char === "'") {
+      index = source.indexOf(char, index + 1);
+    } else if (char === "{") {
+      index = close(source, index) - 1;
+    } else if (char === ">") {
+      return index + 1;
+    }
+  }
+  return source.length;
+}
+
+// Only strings that the element passes as its classes: a className string,
+// or the strings inside its cn() call.
+function elementClasses(element: string): string[] {
+  const strings: string[] = [];
+  for (const m of element.matchAll(/className[=:]\s*\{?\s*"([^"]*)"/g)) {
+    strings.push(m[1]!);
+  }
+  // Only the direct arguments of cn() are classes. A nested call, such as
+  // buttonVariants({ variant: "outline" }), passes option names.
+  for (const m of element.matchAll(/\bcn\(/g)) {
+    const end = close(element, m.index + 2);
+    let depth = 0;
+    for (let index = m.index + 3; index < end - 1; index++) {
+      const char = element[index]!;
+      if (char === '"') {
+        const stop = element.indexOf('"', index + 1);
+        if (depth === 0) {
+          strings.push(element.slice(index + 1, stop));
+        }
+        index = stop;
+      } else if ("({[".includes(char)) {
+        depth++;
+      } else if (")}]".includes(char)) {
+        depth--;
+      }
+    }
+  }
+  return strings.flatMap((s) => s.split(/\s+/));
+}
 
 type Slot = { name: string; classes: string[] };
 
@@ -128,21 +193,42 @@ function slots(source: string): Slot[] {
       }
     }
   }
-  // coss writes the classes of an element just before its "data-slot", so
-  // the classes of a slot are the strings between it and the slot before it.
-  const functions = source.split(/\n(?=(?:export )?function )/);
-  for (const chunk of functions) {
-    let from = 0;
-    for (const slot of chunk.matchAll(/"?data-slot"?[=:]\s*"([\w-]+)"/g)) {
-      const segment = chunk.slice(from, slot.index);
-      from = slot.index + slot[0].length;
-      const classes = [...segment.matchAll(classString)].flatMap((m) =>
-        m[1]!.split(/\s+/),
-      );
-      if (classes.length) {
-        result.push({ name: slot[1]!, classes });
+  // An element is a JSX opening tag or a props object. Its classes belong to
+  // its own data-slot. An element without a data-slot is left out.
+  const elements: string[] = [];
+  for (const m of source.matchAll(/<[A-Za-z][\w.]*/g)) {
+    elements.push(source.slice(m.index, tagEnd(source, m.index)));
+  }
+  for (const m of source.matchAll(/"data-slot":/g)) {
+    let depth = 0;
+    let open = m.index;
+    for (; open > 0; open--) {
+      if (source[open] === "}") {
+        depth++;
+      } else if (source[open] === "{" && depth-- === 0) {
+        break;
       }
     }
+    elements.push(source.slice(open, close(source, open)));
+  }
+  const bySlot = new Map<string, Set<string>>();
+  for (const element of elements) {
+    const slot =
+      element.match(/^[^{]*?"?data-slot"?\s*[=:]\s*"([\w-]+)"/s) ??
+      element.match(/"?data-slot"?\s*[=:]\s*"([\w-]+)"/);
+    const classes = elementClasses(element);
+    if (!slot || !classes.length) {
+      continue;
+    }
+    if (!bySlot.has(slot[1]!)) {
+      bySlot.set(slot[1]!, new Set());
+    }
+    for (const token of classes) {
+      bySlot.get(slot[1]!)!.add(token);
+    }
+  }
+  for (const [name, classes] of bySlot) {
+    result.push({ name, classes: [...classes] });
   }
   return result;
 }

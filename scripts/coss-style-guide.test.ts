@@ -47,6 +47,25 @@ const checkbox = `export function Checkbox() {
   );
 }
 
+export function PaginationLink() {
+  return {
+    className: cn(buttonVariants({ variant: isActive ? "outline" : "ghost" }), "gap-1"),
+    "data-slot": "pagination-link",
+  };
+}
+
+export function Toast() {
+  return (
+    <Root className="rounded-lg border px-3.5">
+      <Icon className="size-4" data-slot="toast-icon" />
+    </Root>
+  );
+}
+
+export function ComposerFrame() {
+  return { "data-slot": "composer", className: cn("min-w-0 border") };
+}
+
 export function AlertTitle() {
   return { className: cn("font-medium [svg~&]:col-start-2"), "data-slot": "alert-title" };
 }
@@ -92,7 +111,7 @@ test("the guide lists each cva variant under its key", async (context) => {
   assert.match(text, /- \*\*buttonVariants size=icon-sm\*\*<br>Size: `size-8`/);
 });
 
-test("each element gets only the classes written before its own slot", async (context) => {
+test("each element gets only its own classes, in any order", async (context) => {
   const text = await render(await fixture(context));
   assert.match(
     text,
@@ -103,6 +122,12 @@ test("each element gets only the classes written before its own slot", async (co
     /- \*\*checkbox-indicator\*\*<br>Text color: `text-primary-foreground`/,
   );
   assert.match(text, /- \*\*alert-title\*\*<br>Text: `font-medium`/);
+  assert.match(text, /- \*\*pagination-link\*\*<br>Gap: `gap-1`\n/);
+  assert.match(text, /- \*\*toast-icon\*\*<br>Size: `size-4`\n/);
+  assert.match(
+    text,
+    /- \*\*composer\*\*<br>Border: `border`<br>Size: `min-w-0`\n/,
+  );
 });
 
 test("the check fails when the guide does not match the parts", async (context) => {
