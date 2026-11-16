@@ -35,10 +35,11 @@ an agent without Swamp runs the same commands, and the result is the same.
   `merge`, `review`, `check`, `browser`, and `report`, then `ship`. `review`
   runs `pnpm run review:local`, then `pnpm run review:local --full`. A model
   reports only some instances of a rule in each run, and CI reads each change
-  of a newly ready PR, so the step ends with a full-scope review. `ship` runs
-  no check. It needs a pass of `review`, `check`, and `browser` for the
-  current commit, and it pushes by full ref, so CI runs once on a ready PR. It
-  marks the PR ready only when it is a draft.
+  of a newly ready PR, so the step ends with a full-scope review, only until
+  one passes. Later rounds read only new commits. `ship` runs no check. It
+  needs a pass of `review`, `check`, and `browser` for the current commit, and
+  it pushes by full ref, so CI runs once on a ready PR. It marks the PR ready
+  only when it is a draft.
 - **`pr:ready` keeps its results for one commit.** The results are in the Git
   directory, not in the working tree. A new commit makes `report` fail until
   the checks run again, so a pull request cannot show the results of an older

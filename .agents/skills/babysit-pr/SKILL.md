@@ -22,10 +22,13 @@ them, and a report. When each step passes on the head, it pushes the branch,
 marks the PR ready, and prints the PR URL.
 
 - Failure of the `review` step: verify each open finding against the source.
-  Fix the real ones, commit, and run `pnpm run pr:ship` again. The next local
-  review reads only the new commits, and checks the open findings. When a
-  finding is wrong, or its resolution permits approval and you think the text
-  is right, stop and ask the user. CI would fail on the same finding.
+  Fix the real ones, commit, and run `pnpm run pr:ship` again. The next run of
+  the `review` step first reads only the new commits, and checks the open
+  findings. It reads each change again only when no full-scope review has
+  passed yet, after a full-scope run that did not pass, or after a change of
+  the base or of the description. When a finding is wrong, or its resolution
+  permits approval and you think the text is right, stop and ask the user. CI
+  would fail on the same finding.
 - Failure of `merge`, `check`, or `browser`: fix, commit, and run it again.
 - Failure because the local review did not finish: run it again one time. If
   it fails again, stop and report the output.

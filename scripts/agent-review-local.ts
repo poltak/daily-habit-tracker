@@ -47,7 +47,8 @@ interface LocalState extends ReviewState {
   base?: string | undefined;
   reviewed?: string | undefined;
   descriptionHash: string;
-  fullHead?: string | undefined;
+  fullBase?: string | undefined;
+  passedHead?: string | undefined;
 }
 
 interface PullInfo {
@@ -220,13 +221,18 @@ async function review(): Promise<number> {
     base: full ? undefined : saved.base,
   };
   const descriptionHash = hashOf(title, body);
-  // A new title or description needs a new review, also after a full pass.
+  // A full pass stays valid for later passing runs on the same merge base, so
+  // a new commit needs no second read of each change. A new title, description,
+  // or merge base needs a new review.
   if (
     full &&
-    saved?.fullHead === head &&
+    saved?.fullBase === git("merge-base", baseSha, head) &&
+    saved.passedHead === head &&
     saved.descriptionHash === descriptionHash
   ) {
-    console.log(`A full review already passed at ${head.slice(0, 12)}.`);
+    console.log(
+      `A full review already passed at ${saved.fullBase.slice(0, 12)}, and each later commit passed the review.`,
+    );
     return 0;
   }
   const settings = workflowSettings();
@@ -320,11 +326,13 @@ async function review(): Promise<number> {
     // see the new description as an edit and read each change again.
     descriptionHash:
       failed.length > 0 && saved ? saved.descriptionHash : descriptionHash,
-    fullHead:
-      passed && scope.from === scope.base
-        ? head
-        : passed && saved?.fullHead === head
-          ? saved.fullHead
+    passedHead: passed ? head : undefined,
+    fullBase: !passed
+      ? undefined
+      : scope.from === scope.base
+        ? range.base
+        : saved?.fullBase === range.base
+          ? saved.fullBase
           : undefined,
   };
   mkdirSync(path.dirname(file), { recursive: true });
