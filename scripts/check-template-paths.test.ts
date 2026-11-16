@@ -77,3 +77,18 @@ test("does not classify consumer additions as template files", async (context) =
   stage(root);
   assert.doesNotThrow(() => checkTemplatePaths(root));
 });
+
+test("glob entries classify matching files and leave other files separate", async (context) => {
+  const root = await fixture(context, {
+    sharedStarter: ["error*.ts"],
+    projectOwned: ["project-control.ts"],
+  });
+  await writeFile(path.join(root, "errors-logic.ts"), "export {};\n");
+  await writeFile(path.join(root, "error-history.ts"), "export {};\n");
+  await writeFile(path.join(root, "project-control.ts"), "export {};\n");
+  stage(root);
+  assert.doesNotThrow(() => checkTemplatePaths(root));
+  await writeFile(path.join(root, "other.ts"), "export {};\n");
+  stage(root);
+  assert.throws(() => checkTemplatePaths(root), /other.ts: undeclared/);
+});

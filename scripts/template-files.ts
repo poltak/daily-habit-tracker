@@ -47,7 +47,7 @@ const ISSUES_DIRECTORY = ".beads/";
 
 /**
  * The file with seven lists of paths. A path that ends with `/` is a
- * directory.
+ * directory. Entries can also use shell glob patterns.
  *
  * - `templateOnly`: files that only the template needs. `start-project`
  *   removes them from a new project.
@@ -116,7 +116,9 @@ export function matchesPath({
   entry: string;
   file: string;
 }): boolean {
-  return entry.endsWith("/") ? file.startsWith(entry) : file === entry;
+  return entry.endsWith("/")
+    ? file.startsWith(entry)
+    : path.posix.matchesGlob(file, entry);
 }
 
 /** True for a gate, and for a directory that has a gate in it. */
