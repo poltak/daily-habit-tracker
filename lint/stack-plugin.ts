@@ -150,17 +150,23 @@ const noComponentState: Rule<StackOptions> = {
   },
 };
 
-const isParamKey = (member: AstNode) => {
+// Only an object value marks a request. `{ param: raw }` is the parameter
+// object of a route whose path parameter is named `param`.
+const isParamObjectKey = (member: AstNode) => {
   if (member.type !== "Property") {
     return false;
   }
-  const { computed, key } = member as unknown as Property;
-  return !computed && (key.name ?? key.value) === "param";
+  const { computed, key, value } = member as unknown as Property;
+  return (
+    !computed &&
+    (key.name ?? key.value) === "param" &&
+    value?.type === "ObjectExpression"
+  );
 };
 
-const hasParamKey = (node: AstNode | null | undefined) =>
+const isRequestObject = (node: AstNode | null | undefined) =>
   node?.type === "ObjectExpression" &&
-  (node.properties ?? []).some((member) => isParamKey(member));
+  (node.properties ?? []).some((member) => isParamObjectKey(member));
 
 const encodeApiParams: Rule = {
   meta: {
@@ -213,7 +219,7 @@ const encodeApiParams: Rule = {
         if (
           node.id.type === "Identifier" &&
           node.id.name === "param" &&
-          !hasParamKey(node.init)
+          !isRequestObject(node.init)
         ) {
           check(node.init);
         }
