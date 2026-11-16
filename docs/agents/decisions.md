@@ -71,8 +71,8 @@ template. Some reasons come from what happened in it.
 - **The database uses snake_case, and TypeScript uses camelCase.** PostgreSQL
   changes a name with no quotes to lower case, so a camelCase name needs
   quotes in each SQL statement and in each database tool. One Kysely plugin,
-  `DatabaseNames`, maps the names. The auth SDK uses the same query builder,
-  so its tables get snake_case too, and the database has one style. The cost
+  `DatabaseNames`, maps the names. The auth SDK gets column maps with the
+  same snake_case names, so the database has one style. The cost
   is that a column has two names: `createdAt` in TypeScript, and `created_at`
   in a migration. The plugin leaves the keys inside a JSON value as they are,
   so a stored document comes back as it went in.

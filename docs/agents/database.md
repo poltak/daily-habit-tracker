@@ -53,8 +53,9 @@ by hand.
   each `sql` call. The test database rejects a call that holds several.
 - The database has snake_case names, and TypeScript has camelCase names.
   `DatabaseNames` in `core/database/database-names.ts` changes each name in a
-  query and in its result, also for the tables of the auth SDK. Raw SQL gets
-  no change. So a migration writes `user_id`, and the table type and each
+  query and in its result. The auth SDK gets the query builder without it,
+  and the column maps in `BetterAuthService` give the SDK the snake_case
+  names. Raw SQL gets no change. So a migration writes `user_id`, and the table type and each
   query write `userId`.
 - Put `"user"` in quotes in SQL, because `user` is a reserved word in
   PostgreSQL. Quotes around each other name are optional.
