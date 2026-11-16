@@ -85,14 +85,16 @@ Paths below start at frontend/src/features/core/ui/.
 - registry/ holds only template parts. List them in the root registry.json.
   Both paths are template-owned.
 - project-registry/ holds project parts. List them in the root
-  registry.project.json. Both paths are project-owned. A sync never writes them.
+  registry.project.json. Both paths are project-owned. A sync adds them one time
+  and does not change them after that.
 
 Use these registries for shared parts that coss does not supply, composed
 shadcn parts, and approved forks. Each list names files only in its own
 folder. Names must be unique across both lists. Show parts from both in
 /components. Run pnpm run check:registry to check and build both lists.
 For an older project, move project items out of registry.json into
-registry.project.json and move their source into project-registry/.
+registry.project.json and move their source into project-registry/. The
+template-owned files check flags project items left in registry.json.
 
 Use vendor/<registry>/ for source copied from another shadcn-format registry,
 such as vendor/audiocn/ for audio hooks. Keep each registry's LICENSE file in

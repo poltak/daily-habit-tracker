@@ -232,7 +232,7 @@ for (const [name, changes, expected] of rejections) {
     assert.equal(result.status, 1);
     assert.ok(result.stderr.includes(expected), result.stderr);
     assert.match(result.stderr, /install-coss\.ts/);
-    assert.match(result.stderr, /core\/ui\/registry/);
+    assert.match(result.stderr, /core\/ui\/project-registry/);
   });
 }
 

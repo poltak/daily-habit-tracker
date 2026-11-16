@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
 import {
   mkdir,
   mkdtemp,
@@ -147,45 +146,24 @@ test("rejects unlisted project source and source links outside its folder", asyn
   await assert.rejects(readRegistries(directory), /must not link outside/);
 });
 
-test("tells older projects to move their parts out of the template registry", async (context) => {
+test("accepts a template registry item that a sync adds", async (context) => {
   const directory = await fixture(context, [], []);
-  execFileSync("git", ["init", "--quiet"], { cwd: directory });
-  execFileSync("git", ["add", "registry.json"], { cwd: directory });
-  execFileSync(
-    "git",
-    [
-      "-c",
-      "user.name=Test",
-      "-c",
-      "user.email=test@example.com",
-      "-c",
-      "commit.gpgsign=false",
-      "commit",
-      "--quiet",
-      "-m",
-      "Template registry",
-    ],
-    { cwd: directory },
-  );
-  const commit = execFileSync("git", ["rev-parse", "HEAD"], {
-    cwd: directory,
-    encoding: "utf8",
-  }).trim();
   await writeFile(
     path.join(directory, "template-version.json"),
-    JSON.stringify({ commit }),
+    JSON.stringify({ commit: "0000000000000000000000000000000000000000" }),
   );
   await mkdir(path.join(directory, ui, "registry"), { recursive: true });
   await writeFile(
-    path.join(directory, ui, "registry/legacy.tsx"),
+    path.join(directory, ui, "registry/added.tsx"),
     "export {};\n",
   );
   await writeFile(
     path.join(directory, "registry.json"),
-    JSON.stringify({ items: [item("legacy", "registry")] }),
+    JSON.stringify({ items: [item("added", "registry")] }),
   );
-  await assert.rejects(
-    readRegistries(directory),
-    /Move project item legacy to registry.project.json/,
+  const registries = await readRegistries(directory);
+  assert.deepEqual(
+    registries[0]!.items.map((entry) => entry.name),
+    ["added"],
   );
 });

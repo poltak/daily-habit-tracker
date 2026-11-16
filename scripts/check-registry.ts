@@ -1,4 +1,4 @@
-import { execFileSync, spawnSync } from "node:child_process";
+import { execFileSync } from "node:child_process";
 import { readFile, readdir, realpath } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -66,36 +66,6 @@ export async function readRegistries(root: string) {
       }
     }
     registries.push({ filename, ...registry });
-  }
-  const version = await readFile(
-    path.join(root, "template-version.json"),
-    "utf8",
-  ).catch((error: NodeJS.ErrnoException) => {
-    if (error.code === "ENOENT") {
-      return undefined;
-    }
-    throw error;
-  });
-  if (version) {
-    const { commit } = JSON.parse(version) as { commit: string };
-    const baseline = spawnSync("git", ["show", `${commit}:registry.json`], {
-      cwd: root,
-      encoding: "utf8",
-    });
-    if (baseline.status !== 0) {
-      throw new Error(
-        "Cannot read the template registry at template-version.json's commit. Fetch the template history before checking registries.",
-      );
-    }
-    const template = JSON.parse(baseline.stdout) as { items: RegistryItem[] };
-    const templateNames = new Set(template.items.map((item) => item.name));
-    for (const item of registries[0]!.items) {
-      if (!templateNames.has(item.name)) {
-        throw new Error(
-          `registry.json: Move project item ${item.name} to registry.project.json and its files to project-registry/. The template registry is template-owned.`,
-        );
-      }
-    }
   }
   return registries;
 }
