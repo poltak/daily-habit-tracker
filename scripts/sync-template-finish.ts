@@ -20,6 +20,7 @@ import type {
   TemplatePaths,
 } from "./sync-template-common.ts";
 import { loadPlan, requireApplied } from "./sync-template-plan.ts";
+import { checkSharedStarter } from "./check-starter.ts";
 
 /**
  * The template-owned files that differ from the template at the commit that
@@ -70,6 +71,7 @@ function differingOwnedFiles({
 export async function finish() {
   const plan = loadPlan({ fetch: false });
   requireApplied({ plan, command: "finish" });
+  checkSharedStarter(root, plan.tip);
 
   const changed = changedFiles();
   const other = changed.filter((file) => file !== LOCKFILE);

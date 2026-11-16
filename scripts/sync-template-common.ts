@@ -33,6 +33,7 @@ export const RULE_FILES = [
   "scripts/sync-template-finish.ts",
   "scripts/sync-template.mjs",
   "scripts/template-files.ts",
+  "scripts/check-starter.ts",
 ];
 // The commit to go back to, for an `apply` that an `apply` started.
 export const SYNC_START = "TEMPLATE_SYNC_START";

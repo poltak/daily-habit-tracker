@@ -135,6 +135,7 @@ export const SYNC_SCRIPTS = [
   "sync-template-finish.ts",
   "sync-template.mjs",
   "template-files.ts",
+  "check-starter.ts",
 ];
 
 /**

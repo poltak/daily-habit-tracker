@@ -31,6 +31,7 @@ import {
   matchesPath,
 } from "./template-files.ts";
 import type { VersionFile } from "./template-files.ts";
+import { checkPullSharedStarter } from "./check-starter.ts";
 
 interface ChangedFile {
   filename: string;
@@ -170,6 +171,7 @@ function check() {
 
   const repository = event.repository.full_name;
   const pull = event.pull_request;
+  checkPullSharedStarter(root, repository, pull.number);
   const issueRoute = `repos/${repository}/issues/${pull.number}`;
 
   const changed = new Set(

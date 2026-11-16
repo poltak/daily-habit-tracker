@@ -48,6 +48,8 @@
     ".agents/project-hooks/"
   ],
   "templateOwned": [
+    "docs/agents/decisions/",
+    "docs/agents/sync.md",
     "frontend/src/features/core/tests/browser/audio-rendering.spec.ts",
     "AGENTS.md",
     ".gitattributes",
@@ -171,6 +173,8 @@
     "registry.json",
     "scripts/registry.test.ts",
     "scripts/check-registry.ts",
+    "scripts/check-starter.ts",
+    "scripts/check-starter.test.ts",
     "scripts/ui-entry-points.test.ts",
     "scripts/check-coss.ts",
     "scripts/check-vendor-source.ts",

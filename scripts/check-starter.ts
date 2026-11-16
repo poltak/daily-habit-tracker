@@ -1,0 +1,231 @@
+import { execFileSync } from "node:child_process";
+import { existsSync, readFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { parseArgs } from "node:util";
+import { matchesPath, PATHS_FILE, VERSION_FILE } from "./template-files.ts";
+import type { VersionFile } from "./template-files.ts";
+
+export const STARTER_REASONS = "docs/agents/project/template-changes.json";
+
+function git(root: string, ...args: string[]) {
+  return execFileSync("git", args, {
+    cwd: root,
+    encoding: "utf8",
+    maxBuffer: 32 * 1024 * 1024,
+  });
+}
+
+function starterPaths(root: string): string[] {
+  return (
+    (
+      JSON.parse(readFileSync(path.join(root, PATHS_FILE), "utf8")) as {
+        sharedStarter?: string[];
+      }
+    ).sharedStarter ?? []
+  );
+}
+
+function api(route: string) {
+  return JSON.parse(
+    execFileSync("gh", ["api", route], {
+      encoding: "utf8",
+      maxBuffer: 32 * 1024 * 1024,
+    }),
+  );
+}
+
+function templateTree(root: string, version: VersionFile): Map<string, string> {
+  if (!/^[a-f0-9]{40}$/.test(version.commit)) {
+    throw new Error(
+      `${VERSION_FILE}: commit must be a full template commit hash.`,
+    );
+  }
+  try {
+    git(root, "cat-file", "-e", `${version.commit}^{commit}`);
+  } catch {
+    if (!version.template || version.template.startsWith("-")) {
+      throw new Error(
+        `${VERSION_FILE}: template must name the template repository.`,
+      );
+    }
+    git(root, "fetch", "--no-tags", version.template, version.commit);
+  }
+  return new Map(
+    git(root, "ls-tree", "-r", "-z", version.commit)
+      .split("\0")
+      .filter(Boolean)
+      .map((entry) => {
+        const [metadata, filename] = entry.split("\t");
+        const [mode, , sha] = metadata!.split(" ");
+        return [filename!, `${mode} ${sha}`];
+      }),
+  );
+}
+
+function validateReasons(
+  shipped: Set<string>,
+  changed: Set<string>,
+  text: string | undefined,
+) {
+  const reasons: unknown = JSON.parse(text ?? "{}");
+  if (!reasons || typeof reasons !== "object" || Array.isArray(reasons)) {
+    throw new Error(
+      `${STARTER_REASONS} must map each changed sharedStarter file to a short reason.`,
+    );
+  }
+  const problems: string[] = [];
+  for (const [file, reason] of Object.entries(reasons)) {
+    if (!shipped.has(file)) {
+      problems.push(
+        `${file}: This is not a sharedStarter file at the recorded template commit. Remove its reason entry.`,
+      );
+    } else if (!changed.has(file)) {
+      problems.push(`${file}: The file is unchanged. Remove its reason entry.`);
+    } else if (typeof reason !== "string" || !reason.trim()) {
+      problems.push(`${file}: Give a short reason for the project change.`);
+    }
+  }
+  for (const file of changed) {
+    if (!Object.hasOwn(reasons, file)) {
+      problems.push(
+        `${file}: Record why the project changes this sharedStarter file in ${STARTER_REASONS}.`,
+      );
+    }
+  }
+  if (problems.length) {
+    throw new Error(
+      `Shared starter reasons do not match the project changes:\n${problems.map((problem) => `  ${problem}`).join("\n")}`,
+    );
+  }
+  return changed.size;
+}
+
+export function checkSharedStarter(root: string, templateCommit?: string) {
+  const versionFile = path.join(root, VERSION_FILE);
+  if (!existsSync(versionFile)) {
+    return 0;
+  }
+  const version = JSON.parse(readFileSync(versionFile, "utf8")) as VersionFile;
+  if (templateCommit) {
+    version.commit = templateCommit;
+  }
+  const paths = starterPaths(root);
+  const shipped = new Set(
+    [...templateTree(root, version).keys()].filter(
+      (file) =>
+        paths.some((entry) => matchesPath({ entry, file })) &&
+        !version.ownPaths?.some(({ path: entry }) =>
+          matchesPath({ entry, file }),
+        ),
+    ),
+  );
+  const changed = new Set(
+    shipped.size
+      ? git(
+          root,
+          "diff",
+          "--no-renames",
+          "--name-only",
+          "-z",
+          version.commit,
+          "--",
+          ...shipped,
+        )
+          .split("\0")
+          .filter(Boolean)
+      : [],
+  );
+  const record = path.join(root, STARTER_REASONS);
+  return validateReasons(
+    shipped,
+    changed,
+    existsSync(record) ? readFileSync(record, "utf8") : undefined,
+  );
+}
+
+interface GitHubTree {
+  truncated?: boolean;
+  tree: { path: string; mode: string; sha: string; type: string }[];
+}
+
+export function checkPullSharedStarter(
+  root: string,
+  repository: string,
+  number: number,
+) {
+  if (!starterPaths(root).length) {
+    return 0;
+  }
+  const pull = api(`repos/${repository}/pulls/${number}`) as {
+    head: { sha: string };
+  };
+  const tree = api(
+    `repos/${repository}/git/trees/${pull.head.sha}?recursive=1`,
+  ) as GitHubTree;
+  if (tree.truncated) {
+    throw new Error(
+      "GitHub truncated the pull request tree. Shared starter reasons cannot be checked.",
+    );
+  }
+  const read = (filename: string): string | undefined => {
+    const item = tree.tree.find(
+      (entry) => entry.path === filename && entry.type === "blob",
+    );
+    if (!item) {
+      return undefined;
+    }
+    const blob = api(`repos/${repository}/git/blobs/${item.sha}`) as {
+      content: string;
+      encoding: string;
+    };
+    if (blob.encoding !== "base64") {
+      throw new Error(
+        `GitHub returned an unsupported encoding for ${filename}.`,
+      );
+    }
+    return Buffer.from(blob.content, "base64").toString("utf8");
+  };
+  const versionText = read(VERSION_FILE);
+  if (!versionText) {
+    throw new Error(`The project pull request must keep ${VERSION_FILE}.`);
+  }
+  const version = JSON.parse(versionText) as VersionFile;
+  const baseline = templateTree(root, version);
+  const paths = starterPaths(root);
+  const shipped = new Set(
+    [...baseline.keys()].filter(
+      (file) =>
+        paths.some((entry) => matchesPath({ entry, file })) &&
+        !version.ownPaths?.some(({ path: entry }) =>
+          matchesPath({ entry, file }),
+        ),
+    ),
+  );
+  const current = new Map(
+    tree.tree.map((entry) => [entry.path, `${entry.mode} ${entry.sha}`]),
+  );
+  const changed = new Set(
+    [...shipped].filter((file) => baseline.get(file) !== current.get(file)),
+  );
+  return validateReasons(shipped, changed, read(STARTER_REASONS));
+}
+
+if (
+  process.argv[1] &&
+  path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)
+) {
+  const { values } = parseArgs({ options: { root: { type: "string" } } });
+  try {
+    const count = checkSharedStarter(
+      path.resolve(
+        values.root ?? fileURLToPath(new URL("..", import.meta.url)),
+      ),
+      process.env.TEMPLATE_SYNC_VERIFY_COMMIT,
+    );
+    console.log(`Checked reasons for ${count} changed shared starter files.`);
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : String(error));
+    process.exitCode = 1;
+  }
+}

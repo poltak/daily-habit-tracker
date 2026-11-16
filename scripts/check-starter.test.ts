@@ -1,0 +1,168 @@
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { chmod, cp, rm } from "node:fs/promises";
+import path from "node:path";
+import test from "node:test";
+import { checkSharedStarter, STARTER_REASONS } from "./check-starter.ts";
+import {
+  createProject,
+  git,
+  json,
+  write,
+  TEMPLATE_PATHS,
+  GIT_ENVIRONMENT,
+} from "./sync-template-fixtures.ts";
+
+test("the template needs no project record", async (context) => {
+  const { template } = await createProject(context);
+  assert.equal(checkSharedStarter(template), 0);
+});
+
+test("reasons match changes to shipped starter files, including deletions", async (context) => {
+  const { project } = await createProject(context);
+  await write(project, {
+    "scripts/template-paths.json": json({
+      ...TEMPLATE_PATHS,
+      sharedStarter: ["src/"],
+    }),
+  });
+  assert.equal(checkSharedStarter(project), 0);
+  await write(project, {
+    "src/app.txt": "project change\n",
+    "src/project-only.txt": "new\n",
+  });
+  assert.throws(() => checkSharedStarter(project), /src\/app.txt: Record why/);
+  await write(project, {
+    [STARTER_REASONS]: json({
+      "src/app.txt": "Use the project's entry point.",
+    }),
+  });
+  assert.equal(checkSharedStarter(project), 1);
+  await rm(path.join(project, "src/app.txt"));
+  assert.equal(checkSharedStarter(project), 1);
+  git(project, "restore", "src/app.txt");
+  assert.throws(() => checkSharedStarter(project), /file is unchanged/);
+});
+
+test("invalid, empty and non-starter reasons fail", async (context) => {
+  const { project } = await createProject(context);
+  await write(project, {
+    "scripts/template-paths.json": json({
+      ...TEMPLATE_PATHS,
+      sharedStarter: ["src/"],
+    }),
+    "src/app.txt": "changed",
+  });
+  for (const record of [
+    [],
+    { "src/app.txt": " " },
+    { "README.md": "Our title." },
+    { "src/new.txt": "New file." },
+  ]) {
+    await write(project, { [STARTER_REASONS]: json(record) });
+    assert.throws(
+      () => checkSharedStarter(project),
+      /must map|short reason|not a sharedStarter/,
+    );
+  }
+});
+
+test("ownPaths retain their existing reason instead of a starter reason", async (context) => {
+  const { project, start, template } = await createProject(context);
+  await write(project, {
+    "scripts/template-paths.json": json({
+      ...TEMPLATE_PATHS,
+      sharedStarter: ["src/"],
+    }),
+    "src/app.txt": "changed",
+    "template-version.json": json({
+      template,
+      commit: start,
+      skipped: [],
+      ownPaths: [{ path: "src/app.txt", reason: "A separate entry point." }],
+    }),
+  });
+  assert.equal(checkSharedStarter(project), 0);
+});
+
+const makeBlob = (content: unknown) => ({
+  encoding: "base64",
+  content: Buffer.from(json(content)).toString("base64"),
+});
+
+test("protected CI checks reasons even for a maintainer's pull request", async (context) => {
+  const { project, start, template } = await createProject(context);
+  const repository = "example/project";
+  const routes = `repos/${repository}`;
+  const version = { template, commit: start, skipped: [] };
+  const answers: Record<string, unknown> = {
+    [`${routes}/pulls/7/files?per_page=100`]: [],
+    [`${routes}/pulls/7`]: { head: { sha: "head" } },
+    [`${routes}/git/trees/head?recursive=1`]: {
+      tree: [
+        {
+          path: "template-version.json",
+          mode: "100644",
+          sha: "version",
+          type: "blob",
+        },
+        { path: "src/app.txt", mode: "100644", sha: "changed", type: "blob" },
+      ],
+    },
+    [`${routes}/git/blobs/version`]: makeBlob(version),
+  };
+  await write(project, {
+    "scripts/template-paths.json": json({
+      ...TEMPLATE_PATHS,
+      sharedStarter: ["src/"],
+    }),
+    "event.json": json({
+      repository: { full_name: repository },
+      pull_request: { number: 7, user: { login: "Owner" }, labels: [] },
+    }),
+    "answers.json": json(answers),
+    "bin/gh": `#!/usr/bin/env node\nconst fs = require("node:fs"); const answers = JSON.parse(fs.readFileSync(process.env.ANSWERS, "utf8")); const answer = answers[process.argv.at(-1)]; if (!answer) process.exit(2); console.log(JSON.stringify(process.argv.includes("--slurp") ? [answer] : answer));\n`,
+  });
+  await chmod(path.join(project, "bin/gh"), 0o755);
+  const script = new URL("./check-template-owned-files.ts", import.meta.url);
+  await cp(script, path.join(project, "scripts/check-template-owned-files.ts"));
+  const run = () =>
+    spawnSync(process.execPath, ["scripts/check-template-owned-files.ts"], {
+      cwd: project,
+      encoding: "utf8",
+      env: {
+        ...GIT_ENVIRONMENT,
+        PATH: `${path.join(project, "bin")}${path.delimiter}${process.env.PATH}`,
+        ANSWERS: path.join(project, "answers.json"),
+        GITHUB_EVENT_PATH: path.join(project, "event.json"),
+        TEMPLATE_MAINTAINERS: "Owner",
+      },
+    });
+  const missing = run();
+  assert.equal(missing.status, 1, missing.stdout + missing.stderr);
+  assert.match(missing.stderr, /src\/app.txt: Record why/);
+  const tree = answers[`${routes}/git/trees/head?recursive=1`] as {
+    tree: { path: string; mode: string; sha: string; type: string }[];
+  };
+  tree.tree.push({
+    path: STARTER_REASONS,
+    mode: "100644",
+    sha: "reasons",
+    type: "blob",
+  });
+  answers[`${routes}/git/blobs/reasons`] = makeBlob({
+    "src/app.txt": "Use the project's entry point.",
+  });
+  await write(project, { "answers.json": json(answers) });
+  const recorded = run();
+  assert.equal(recorded.status, 0, recorded.stdout + recorded.stderr);
+  tree.tree.find(({ path: filename }) => filename === "src/app.txt")!.sha = git(
+    project,
+    "rev-parse",
+    `${start}:src/app.txt`,
+  );
+  await write(project, { "answers.json": json(answers) });
+  const stale = run();
+  assert.equal(stale.status, 1, stale.stdout + stale.stderr);
+  assert.match(stale.stderr, /file is unchanged/);
+});

@@ -45,16 +45,54 @@ is a conflict that no rule of the script resolves.
    the failed step.
    `finish` is also a check. It compares each file in `templateOwned` with the
    template, and it stops at a difference. Read the files that it names. A
-   file of the project must be the same as the template's file, so run
+   file owned by the template must be the same as the template's file. First
+   move project code as the next section describes. Then run
    `git checkout <commit> -- <path>` with the commit that `finish` prints,
-   commit the result, and run `finish` again. When the project must keep its
-   file, ask the person to take the path over with `own`.
+   commit the result, and run `finish` again. Use `own` only when no template
+   input fits and the person agrees.
 6. Show the person the new commits. Push only when the person asks for it.
+
+## Move project code out of newly owned files
+
+When `finish` reports differences in files that the template now owns, move
+project code to the matching input before you restore the template file:
+
+- List project parts in root `registry.project.json` and put their source in
+  `frontend/src/features/core/ui/project-registry/`.
+- Put project theme rules in `frontend/src/features/core/ui/project.css`.
+- Pass project gallery examples through `ComponentLibraryPage`'s `sections`
+  input. Pass a project header through `header`, or `null` for no header.
+- Put project documentation in `docs/agents/project/`.
+
+Keep the project's behavior. Use `own` only when none of these inputs fits,
+after the person agrees. Do not take a path over only to pass `finish`.
+
+## Template versions
+
+Older versions can have a project registry at `frontend/registry.json`, or
+project parts mixed into root `registry.json` and `core/ui/registry/`.
+Move project items to root `registry.project.json` in the same registry
+format. Move their source from
+`frontend/src/features/core/ui/registry/<group>/` to
+`frontend/src/features/core/ui/project-registry/<group>/`. Update each
+`files[].path`, each explicit `files[].target`, and source imports. Remove
+`frontend/registry.json` after the move. Keep template items and source in
+root `registry.json` and `core/ui/registry/`. Run `pnpm run check:registry`.
+The checker rejects the old layout. It does not load arbitrary registry paths.
 
 ## Resolve a conflict
 
 `apply` names the template commit and the files. `git show <commit>` shows
 what the template changed, and its message gives the reason.
+
+For a `sharedStarter` file, read its reason in
+`docs/agents/project/template-changes.json` before resolving the conflict.
+Preserve the need stated there. Update the reason after the sync. Remove an
+entry when the file now matches the template. Run `pnpm run check:starter-reasons`
+after `finish`, against the newly recorded commit.
+During `verify`, the checker compares with the sync's target commit so an
+upstream change needs no project reason. `finish` checks that target again
+before it records the version.
 
 - Resolve each file in favor of the project's own code, and then apply what
   the template commit intended.

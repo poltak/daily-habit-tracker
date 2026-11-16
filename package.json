@@ -24,6 +24,7 @@
     "check:style-guide": "node scripts/coss-style-guide.ts --check",
     "check:template-paths": "node scripts/check-template-paths.ts",
     "check:registry": "node scripts/check-registry.ts",
+    "check:starter-reasons": "node scripts/check-starter.ts",
     "node-version:check": "node scripts/check-node-version.ts",
     "build": "pnpm --filter backend... run build && VITE_API_BASE_URL= pnpm --filter frontend run build",
     "dev": "pnpm --filter backend... run build && node scripts/dev.mjs",
