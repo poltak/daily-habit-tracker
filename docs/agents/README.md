@@ -17,6 +17,9 @@ then local parts. Shadcn needs the person's approval.
   before writing or changing a test.
 - [UI components](ui-components.md): the shared components, the theme, and the
   rules for UI. Read before writing or changing UI in `frontend`.
+- [UI style guide](ui-style-guide.md): the tokens and classes that each coss
+  part uses, generated from coss. Read before writing markup that coss does
+  not supply.
 - [UI screens](ui-screens.md): the screenshots and measurements of each page
   on fake data. Read before adding a route, or before a UI review.
 - [UI review skill](../../.agents/skills/ui-review/SKILL.md): a fresh subagent

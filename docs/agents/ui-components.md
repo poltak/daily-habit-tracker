@@ -4,22 +4,44 @@ Use stock coss UI on Base UI. Pages import its defining files directly, with
 stock props, variants, and sizes. Do not add a wrapper layer or edit generated
 files. Use plain Tailwind markup for page layout. /components shows the parts.
 
+## Foundation
+
+- Each UI component uses only Base UI as its foundation. A part from any
+  registry, and each package it needs, must build on Base UI. Do not add a
+  part that brings another primitive library.
+- Style only with Tailwind utility classes. Do not add a CSS file, a CSS
+  module, or CSS-in-JS. A computed value can go in the style attribute as a
+  CSS variable that a Tailwind class reads.
+- An own part looks like coss. Use the token and the class that coss uses for
+  the same role: surfaces, borders, radius, text, control sizes, spacing,
+  focus ring, hover, disabled, and icon sizes. Invent no color, size, radius,
+  shadow, or spacing. [The UI style guide](ui-style-guide.md) lists them.
+- When an outside library's look does not fit, install only its logic, such
+  as hooks, untouched. Build its visual part as an own part with coss parts
+  and coss tokens, and keep its license.
+
 ## Lookup order
 
 1. A coss part at https://coss.com/ui.
 2. A coss particle at https://coss.com/ui/particles, named @coss/p-<part>-<n>.
-3. A WorldBrain core part.
-4. A project part.
-5. A local part.
+3. A shadcn component, block, or chart at https://ui.shadcn.com/docs/components,
+   https://ui.shadcn.com/blocks, or https://ui.shadcn.com/charts, in its Base UI
+   version. Use one only when coss has no part or particle for the need.
+4. A WorldBrain core part.
+5. A project part.
+6. A local part.
 
-Shadcn parts need the person's approval. None are installed. Read registry JSON
-and package requirements before installation. A new package needs approval.
+Read registry JSON and package requirements before installation. A new
+package needs approval.
 Use a stock prop or variant before writing a part. Do not rename coss props.
 Product behavior belongs in UI Logic, not a control wrapper or React state.
 
 Read https://coss.com/ui/r/p-<name>.json and copy the particle markup into the
 page. Keep its classes and structure. Change only text, data, and handlers.
-Do not install particles into coss/.
+Do not install particles into coss/. Copy a shadcn block or chart the same
+way: keep its composition, and use coss parts and coss tokens for its parts.
+Copy a shadcn component that pages share into registry/, keep its license,
+and list it in registry.json. Do not run shadcn add.
 
 ## Generated source
 
@@ -28,7 +50,8 @@ Paths below start at frontend/src/features/core/ui/.
 - coss/ contains CLI output and the upstream MIT LICENSE.
 - components/ contains project parts. A template sync keeps them.
 - core/ is empty by design. There are no WorldBrain wrapper parts.
-- registry/ is for a fork or new control that the person approved.
+- registry/ holds shared parts that coss does not supply: a copied shadcn
+  component, or a fork or new control that the person approved.
 
 Run pnpm exec node scripts/install-coss.ts <name> to install or refresh.
 Template names go in scripts/coss-components.json. Project additions go in
@@ -114,6 +137,10 @@ and checks the LICENSE hash. Only a leading use client directive is ignored.
 The check needs the live registry. It does not check adapted particles, project
 CSS, font assets, behavior, or appearance. Run app tests, browser tests, and
 ui:screens. Inspect both widths and themes.
+
+pnpm run ui:style-guide writes ui-style-guide.md from coss.css and the
+generated parts. install-coss.ts runs it after each install. pnpm run
+check:style-guide fails when the guide does not match the parts.
 
 pnpm run check:coss-css builds the frontend and checks that its CSS defines
 each animate-* and font-* utility used by generated coss parts. pnpm run check

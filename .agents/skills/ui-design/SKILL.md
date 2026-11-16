@@ -6,14 +6,17 @@ description: Follow the design system for each UI change in frontend. Use, with 
 # UI design
 
 Read `docs/agents/ui-components.md` before you start. It owns the component
-layers, theme files, page rules, and coss references. This skill gives the
-work steps.
+layers, theme files, page rules, and coss references. Read
+`docs/agents/ui-style-guide.md` before you write markup that coss does not
+supply. It lists the tokens and classes that coss uses for each role. This
+skill gives the work steps.
 
 ## Before you write markup
 
-1. Find a fitting coss part, then a coss particle, a WorldBrain core part,
-   a project part, and only then a local part. Read the registry JSON and its
-   package requirements before installation. Shadcn needs the person's approval.
+1. Find a fitting coss part, then a coss particle, then a shadcn component,
+   block, or chart in its Base UI version, then a WorldBrain core part, a
+   project part, and only then a local part. Read the registry JSON and its
+   package requirements before installation. Each part builds on Base UI.
 2. When no component fits, look for a prop or a variant that makes one fit.
 3. When none fits, use the next layer in the lookup order in `ui-components.md`.
    Never change CLI output by hand or copy its size classes. Show a new
@@ -31,7 +34,9 @@ Use the first of these that does the job:
    Define it for both themes. Keep it out of the CLI-owned variables file.
 
 Choose a color by its role. Inside a card, use space, a heading, or a line,
-not another card.
+not another card. For own markup, take each token and class from
+`ui-style-guide.md` for the same role. Use only Tailwind classes: no CSS
+file, CSS module, or CSS-in-JS.
 
 ## Before you say that the work is done
 
@@ -40,8 +45,11 @@ Check each of these against the diff:
 - A new page uses the fitting coss parts, not handmade controls.
 - After a conversion, remove props, classes, and wrappers that only served
   the old part. Do not copy page containers or add headings to replace them.
-- Check coss parts, coss particles, WorldBrain core parts, project parts, then
-  local parts, in that order. Shadcn needs the person's approval.
+- Check coss parts, coss particles, shadcn components, blocks, and charts,
+  WorldBrain core parts, project parts, then local parts, in that order.
+- Each new part builds on Base UI and adds no other primitive library.
+- Own markup uses the tokens and classes of `ui-style-guide.md` for its role,
+  and adds no new color, size, radius, shadow, or spacing, and no CSS file.
 - Use the form, row, loading, and focus rules in `ui-components.md`.
 - A product page imports no Base UI package. Icons come from the configured
   library, currently Lucide. There are no bracket values. Gap, space, and

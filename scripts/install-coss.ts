@@ -1,6 +1,7 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { writeStyleGuide } from "./coss-style-guide.ts";
 import {
   generateRegistry,
   licenseUrl,
@@ -29,3 +30,4 @@ await writeFile(
   path.join(root, "frontend/src/features/core/ui/coss/LICENSE"),
   license,
 );
+await writeStyleGuide(root);

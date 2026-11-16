@@ -1,0 +1,94 @@
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import test from "node:test";
+import type { TestContext } from "node:test";
+import { fileURLToPath } from "node:url";
+import { render, styleGuidePath } from "./coss-style-guide.ts";
+
+const script = fileURLToPath(new URL("coss-style-guide.ts", import.meta.url));
+
+const css = `@layer base {
+  :root {
+    --card: var(--color-white);
+    --radius: 0.625rem;
+  }
+  .dark {
+    --card: var(--color-neutral-900);
+  }
+}
+`;
+
+const card = `export function Card() {
+  return { className: cn("relative flex rounded-2xl border bg-card p-6 shadow-xs/5 focus-visible:ring-2 before:rounded-[calc(var(--radius)-1px)]"), "data-slot": "card" };
+}
+`;
+
+const button = `export const buttonVariants = cva(
+  "inline-flex gap-2 rounded-lg text-base",
+  {
+    variants: {
+      size: {
+        default: "h-9 sm:h-8",
+        "icon-sm": "size-8",
+      },
+    },
+  },
+);
+`;
+
+async function fixture(context: TestContext): Promise<string> {
+  const root = await mkdtemp(path.join(os.tmpdir(), "style-guide-"));
+  context.after(() => rm(root, { recursive: true, force: true }));
+  const ui = path.join(root, "frontend/src/features/core/ui");
+  await mkdir(path.join(ui, "coss"), { recursive: true });
+  await mkdir(path.join(root, "docs/agents"), { recursive: true });
+  await writeFile(path.join(ui, "coss.css"), css);
+  await writeFile(path.join(ui, "coss/card.tsx"), card);
+  await writeFile(path.join(ui, "coss/button.tsx"), button);
+  return root;
+}
+
+test("the guide lists each token with its light and dark value", async (context) => {
+  const text = await render(await fixture(context));
+  assert.match(
+    text,
+    /\| `--card` \| `var\(--color-white\)` \| `var\(--color-neutral-900\)` \|/,
+  );
+  assert.match(text, /\| `--radius` \| `0.625rem` \| `0.625rem` \|/);
+});
+
+test("the guide lists the classes of a slot by role and leaves out bracket values", async (context) => {
+  const text = await render(await fixture(context));
+  assert.match(
+    text,
+    /- \*\*card\*\*<br>Surface: `bg-card`<br>Border: `border`<br>Radius: `rounded-2xl`<br>Shadow: `shadow-xs\/5`<br>Padding: `p-6`<br>Focus: `focus-visible:ring-2`/,
+  );
+  assert.doesNotMatch(text, /calc\(/);
+});
+
+test("the guide lists each cva variant under its key", async (context) => {
+  const text = await render(await fixture(context));
+  assert.match(
+    text,
+    /- \*\*buttonVariants size=default\*\*<br>Size: `h-9` `sm:h-8`/,
+  );
+  assert.match(text, /- \*\*buttonVariants size=icon-sm\*\*<br>Size: `size-8`/);
+});
+
+test("the check fails when the guide does not match the parts", async (context) => {
+  const root = await fixture(context);
+  const run = (...args: string[]) =>
+    spawnSync(process.execPath, [script, "--root", root, ...args], {
+      encoding: "utf8",
+    });
+  assert.equal(run("--check").status, 1);
+  assert.equal(run().status, 0);
+  assert.equal(run("--check").status, 0);
+  await writeFile(path.join(root, styleGuidePath), "# Changed by hand\n");
+  const failed = run("--check");
+  assert.equal(failed.status, 1);
+  assert.match(failed.stderr, /pnpm run ui:style-guide/);
+});
