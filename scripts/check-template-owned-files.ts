@@ -4,8 +4,10 @@
 //
 //   node scripts/check-template-owned-files.ts
 //
-// It passes when the pull request changes no file in `templateOwned` or
-// `personOnly` of `scripts/template-paths.json`, when a maintainer opened it,
+// Shared starter reasons must match the changes, regardless of approval.
+// After that check, it passes when the pull request changes no file in
+// `templateOwned` or `personOnly` of `scripts/template-paths.json`, when a
+// maintainer opened it,
 // or when a maintainer added the `template-change-approved` label. A later
 // push that changes the pull request's own change to such a file removes the
 // label, so an approval is for the version that the maintainer saw. A change
@@ -171,7 +173,6 @@ function check() {
 
   const repository = event.repository.full_name;
   const pull = event.pull_request;
-  checkPullSharedStarter(root, repository, pull.number);
   const issueRoute = `repos/${repository}/issues/${pull.number}`;
 
   const changed = new Set(
@@ -182,6 +183,7 @@ function check() {
     ).filter(isOwned),
   );
   if (changed.size === 0) {
+    checkPullSharedStarter(root, repository, pull.number);
     console.log(
       "The pull request changes no file that needs the approval of a maintainer.",
     );
@@ -220,6 +222,8 @@ function check() {
       );
     }
   }
+
+  checkPullSharedStarter(root, repository, pull.number);
 
   if (isMaintainer(pull.user.login)) {
     console.log(
@@ -264,7 +268,7 @@ function check() {
       "label to the pull request.",
       maintainers.length > 0
         ? `Maintainers: ${maintainers.join(", ")}.`
-        : "No maintainer is set. Set the TEMPLATE_MAINTAINERS variable of the repository, as docs/agents/setup.md describes.",
+        : "No maintainer is set. Set the TEMPLATE_MAINTAINERS variable of the repository, as docs/agents/sync.md describes.",
       `::error title=Template-owned files::A maintainer must approve this change with the ${LABEL} label.`,
     ].join("\n"),
   );

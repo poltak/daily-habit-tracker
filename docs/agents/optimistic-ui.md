@@ -12,7 +12,6 @@ change. Do not make the user wait for a request or background processing.
   work that the backend has completed.
 - Show each failure to the user at the place of the change. Say what failed
   and how the user can try again. Do not leave rejected async work unhandled.
-  A future template error tracking feature will receive these failures.
 - Keep failed input when the user needs it to retry. A project can add durable
   pending work through its Storage. Do not retry a refused change without a
   correction.
@@ -28,6 +27,4 @@ the list, with a retry when it is safe. If the delete succeeds but later cleanup
 fails, keep the row removed and show the cleanup error.
 
 Each action decides what it can correct. This is a pattern, not a required
-helper. The Logic base class and `useLogic` do not change. The future error
-tracking feature, with a stored history, needs a separate PR and data model
-approval.
+helper. The Logic base class and `useLogic` do not change.

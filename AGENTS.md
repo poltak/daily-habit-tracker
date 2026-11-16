@@ -41,8 +41,7 @@ Read and follow @docs/agents/project/rules.md and @docs/agents/project/reversals
 
 - For a user action, change UI state first. Run the business work asynchronously
   in `executeTask`. Keep the UI optimistic where possible. Correct state on a
-  failure and show the error at the place of the change. A future template
-  error tracking feature will receive these failures. Follow
+  failure and show the error at the place of the change. Follow
   [optimistic UI](docs/agents/optimistic-ui.md). This is a pattern, not a helper.
 
 - Avoid barrel exports. Do not add `index` files that re-export many modules.

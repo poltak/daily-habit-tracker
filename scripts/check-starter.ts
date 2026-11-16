@@ -49,7 +49,28 @@ function templateTree(root: string, version: VersionFile): Map<string, string> {
         `${VERSION_FILE}: template must name the template repository.`,
       );
     }
-    git(root, "fetch", "--no-tags", version.template, version.commit);
+    execFileSync(
+      "git",
+      [
+        "-c",
+        "credential.helper=",
+        "-c",
+        "credential.helper=!gh auth git-credential",
+        "fetch",
+        "--no-tags",
+        version.template,
+        version.commit,
+      ],
+      {
+        cwd: root,
+        stdio: "pipe",
+        env: {
+          ...process.env,
+          GH_TOKEN: process.env.TEMPLATE_READ_TOKEN || process.env.GH_TOKEN,
+          GIT_TERMINAL_PROMPT: "0",
+        },
+      },
+    );
   }
   return new Map(
     git(root, "ls-tree", "-r", "-z", version.commit)

@@ -14,10 +14,8 @@ template. Some reasons come from what happened in it.
 
 User actions change UI state before async business work. Each action decides
 how to correct state on failure. There is no required optimistic helper, and
-the Logic core does not change. Show failures at the place of the change for
-now. A future template error tracking feature will receive failures and keep
-their history. That feature needs a separate PR and data model approval.
-This change supplies documentation only. See [optimistic UI](optimistic-ui.md).
+the Logic core does not change. Show failures at the place of the change.
+See [optimistic UI](optimistic-ui.md).
 
 ## Record project reasons for shared starter changes
 
@@ -33,7 +31,8 @@ its code. A sync reads and updates each reason to preserve project behavior.
 `registry/audio/` has waveforms and a controlled player with coss controls.
 Vendor hooks and libraries stay unchanged. Pages reuse these parts instead
 of keeping separate visual implementations. Paused and off-screen live
-waveforms stop painting, and reduced motion limits paint frequency.
+waveforms stop continuous painting, but paint once when the theme changes.
+Reduced motion limits paint frequency.
 
 ## Backend
 

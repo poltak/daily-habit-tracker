@@ -5,7 +5,7 @@
  *
  * A value here adds to a list in `.oxlintrc.json`, and cannot remove one. A
  * rule that must be stricter needs no key here, because a project can run
- * oxlint a second time with its own config. docs/agents/setup.md has both.
+ * oxlint a second time with its own config. docs/agents/sync.md has both.
  */
 import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";

@@ -118,7 +118,9 @@ a conflict.
 Codex runs the hooks of a repository only after you trust them. Codex asks
 the first time, and again after each change to `.codex/hooks.json`.
 
-The "Template-owned files" check of CI fails a pull request that changes one
+The "Template-owned files" check of CI requires matching shared starter
+reasons, even when a maintainer opened or approved the pull request.
+After that check, it fails a pull request that changes one
 of those files. It passes when a maintainer opened the pull request, or when
 a maintainer added the `template-change-approved` label after a review. A
 later push that changes the pull request's own change to one of the files
@@ -254,3 +256,11 @@ a maintainer or the label for a pull request that changes it. To give a path
 back, delete its entry. Later template changes then reach the path, and the
 changes that the project left out do not, so copy the file from the template
 first.
+
+## Private template access in CI
+
+The protected workflow uses `gh auth git-credential` when it fetches a missing
+baseline commit. For a private template, set the project repository secret
+`TEMPLATE_READ_TOKEN` to a token with Contents read access to the template.
+The fetch uses that token only for Git authentication. Pull request API calls
+still use the workflow token. For a public template, no extra token is needed.

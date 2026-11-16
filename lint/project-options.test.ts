@@ -17,7 +17,7 @@ test("runs a project's stricter rule in a second run, with no default rule", asy
     file,
     'import stripe from "stripe";\ndebugger;\nexport const pay = stripe;\n',
   );
-  // The shape that docs/agents/setup.md gives for `.oxlintrc.project.json`.
+  // The shape that docs/agents/sync.md gives for `.oxlintrc.project.json`.
   const configPath = path.join(directory, ".oxlintrc.project.json");
   await writeFile(
     configPath,

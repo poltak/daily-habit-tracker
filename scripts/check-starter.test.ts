@@ -6,6 +6,7 @@ import test from "node:test";
 import { checkSharedStarter, STARTER_REASONS } from "./check-starter.ts";
 import {
   createProject,
+  templateCommit,
   git,
   json,
   write,
@@ -138,7 +139,41 @@ test("protected CI checks reasons even for a maintainer's pull request", async (
         TEMPLATE_MAINTAINERS: "Owner",
       },
     });
+  answers[`${routes}/pulls/7/files?per_page=100`] = [
+    { filename: "template-version.json" },
+  ];
+  answers[`${routes}/compare/main...before`] = {
+    files: [{ filename: "template-version.json", sha: "old" }],
+  };
+  answers[`${routes}/compare/main...after`] = {
+    files: [{ filename: "template-version.json", sha: "new" }],
+  };
+  answers[`${routes}/issues/7/labels/template-change-approved`] = {
+    removed: true,
+  };
+  await write(project, {
+    "answers.json": json(answers),
+    "event.json": json({
+      action: "synchronize",
+      before: "before",
+      after: "after",
+      repository: {
+        full_name: repository,
+        html_url: `https://github.com/${repository}`,
+      },
+      pull_request: {
+        number: 7,
+        base: { ref: "main" },
+        user: { login: "Owner" },
+        labels: [{ name: "template-change-approved" }],
+      },
+    }),
+  });
   const missing = run();
+  assert.match(
+    missing.stdout,
+    /check removed the template-change-approved label/,
+  );
   assert.equal(missing.status, 1, missing.stdout + missing.stderr);
   assert.match(missing.stderr, /src\/app.txt: Record why/);
   const tree = answers[`${routes}/git/trees/head?recursive=1`] as {
@@ -165,4 +200,23 @@ test("protected CI checks reasons even for a maintainer's pull request", async (
   const stale = run();
   assert.equal(stale.status, 1, stale.stdout + stale.stderr);
   assert.match(stale.stderr, /file is unchanged/);
+});
+
+test("fetches a missing template baseline before checking reasons", async (context) => {
+  const { project, template } = await createProject(context);
+  const baseline = await templateCommit({
+    template,
+    message: "Change the template starter",
+    files: { "src/app.txt": "new baseline\n" },
+  });
+  await write(project, {
+    "scripts/template-paths.json": json({
+      ...TEMPLATE_PATHS,
+      sharedStarter: ["src/"],
+    }),
+    "template-version.json": json({ template, commit: baseline, skipped: [] }),
+    [STARTER_REASONS]: json({ "src/app.txt": "Keep the project entry point." }),
+  });
+  assert.equal(checkSharedStarter(project), 1);
+  assert.equal(git(project, "rev-parse", `${baseline}^{commit}`), baseline);
 });

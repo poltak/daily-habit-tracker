@@ -3,7 +3,7 @@ name: Template-owned files
 # A project takes some files from the template, and changes them only with a
 # sync. This check fails a pull request that changes one of them, until a
 # maintainer approves the change. `scripts/check-template-owned-files.ts`
-# has the rules, and `docs/agents/setup.md` the setup for a project.
+# has the rules, and `docs/agents/sync.md` the setup for a project.
 #
 # The trigger is `pull_request_target`, so GitHub runs this file and the
 # script as they are on the default branch, also for a pull request to another
@@ -56,4 +56,5 @@ jobs:
         run: node scripts/check-template-owned-files.ts
         env:
           GH_TOKEN: ${{ github.token }}
+          TEMPLATE_READ_TOKEN: ${{ secrets.TEMPLATE_READ_TOKEN }}
           TEMPLATE_MAINTAINERS: ${{ vars.TEMPLATE_MAINTAINERS }}

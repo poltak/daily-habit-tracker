@@ -15,8 +15,7 @@ skill gives the work steps.
 
 For an action that changes data, follow `docs/agents/optimistic-ui.md`.
 Change state first, run business work asynchronously, correct on failure,
-and show the failure at the place of the change. A future template error
-tracking feature will receive failures. This is a pattern, not a mandatory helper.
+and show the failure at the place of the change. This is a pattern, not a mandatory helper.
 
 1. Find a fitting coss part, then a coss particle, then a shadcn component,
    block, or chart in its Base UI version, then a WorldBrain core part, a
