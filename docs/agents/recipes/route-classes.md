@@ -67,8 +67,7 @@ read. The test then lists each route with its class.
 
 ## A public page in the frontend
 
-`AppRoutes` wraps each route in `AuthProvider`, and `AuthLogic` sends a session
-request when it starts. To open a public page with no session request, move
-`AuthProvider` under a layout route that wraps `/login`, `/sign-up`, and
-`SessionGate`, and put the public page outside it. `SessionGate` needs no
-change.
+`main.tsx` puts `AuthProvider` and `ErrorTrackingProvider` above the router.
+`AuthLogic` sends a session request when it starts, including on public pages.
+A public page that needs no session request needs a separate composition
+without these providers. Keep the providers around session routes.
