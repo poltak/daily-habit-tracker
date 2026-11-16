@@ -354,8 +354,8 @@ A rendering error is a defect in a component. Two error boundaries keep it from
 blanking the page. One is around the route outlet: it leaves the header usable
 and clears on navigation. The other is around the whole app. Add a boundary
 around another part of a page only when that part can fail by itself. The
-root's error callbacks in `main.tsx` log every rendering error, so a boundary
-only shows its fallback.
+root logs rendering errors. Boundaries report through UI Logic and
+resolve them after recovery.
 
 When repeated requests write the same state, such as refetching on focus,
 polling, refresh buttons, or search-as-you-type, keep one `LatestRequest` per
