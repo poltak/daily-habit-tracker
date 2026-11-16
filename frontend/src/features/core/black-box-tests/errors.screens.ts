@@ -260,6 +260,13 @@ test("render error without a retry after navigation", async ({ page }) => {
       state: "errors-render-no-retry",
       responses: [{ url: "**/api/notes", status: 200, json: { notes: null } }],
       steps: [
+        {
+          role: "button",
+          name: "Toggle Sidebar",
+          action: "click",
+          width: "phone",
+        },
+        { role: "dialog", name: "Sidebar", action: "waitFor", width: "phone" },
         { role: "link", name: "Notes", action: "click" },
         {
           role: "heading",
