@@ -39,7 +39,7 @@ export class ErrorsPageObject {
       name: "Retry history",
       exact: true,
     });
-    await reload.click();
+    await reload.press("Enter");
     await reload.waitFor({ state: "hidden" });
     await this.open();
   }
