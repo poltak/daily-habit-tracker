@@ -14,6 +14,22 @@ export interface RegistryItem {
 
 export async function readRegistries(root: string) {
   root = await realpath(root);
+  const legacy = path.join(root, "frontend/registry.json");
+  if (
+    await readFile(legacy, "utf8").then(
+      () => true,
+      (error: NodeJS.ErrnoException) => {
+        if (error.code === "ENOENT") {
+          return false;
+        }
+        throw error;
+      },
+    )
+  ) {
+    throw new Error(
+      "Old registry layout: Move project items from frontend/registry.json to registry.project.json at the repository root. Move their source from frontend/src/features/core/ui/registry/<group>/ to frontend/src/features/core/ui/project-registry/<group>/. Update files[].path, files[].target, and imports to the new source paths, then remove frontend/registry.json. Keep template items in registry.json and registry/.",
+    );
+  }
   const names = new Set<string>();
   const registries = [];
   for (const [filename, layer] of [

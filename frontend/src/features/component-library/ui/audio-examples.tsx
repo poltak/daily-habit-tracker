@@ -1,0 +1,95 @@
+import { useLogicInstance } from "../../core/logic/use-logic.js";
+import { Button } from "../../core/ui/coss/button.js";
+import {
+  Card,
+  CardDescription,
+  CardHeader,
+  CardPanel,
+  CardTitle,
+} from "../../core/ui/coss/card.js";
+import { AudioPlayer } from "../../core/ui/registry/audio/audio-player.js";
+import { LiveWaveform } from "../../core/ui/registry/audio/live-waveform.js";
+import { Waveform } from "../../core/ui/registry/audio/waveform.js";
+import type { ComponentLibraryLogic } from "./component-library-logic.js";
+
+const BARS = Array.from(
+  { length: 96 },
+  (_, index) => 0.15 + Math.abs(Math.sin(index * 0.7)) * 0.75,
+);
+
+export function AudioExamples({ logic }: { logic: ComponentLibraryLogic }) {
+  const state = useLogicInstance(logic);
+  return (
+    <section aria-label="Audio">
+      <Card>
+        <CardHeader>
+          <CardTitle>
+            <h2>Audio</h2>
+          </CardTitle>
+          <CardDescription>
+            Waveforms and controlled playback with fake levels. No microphone or
+            audio file is used.
+          </CardDescription>
+        </CardHeader>
+        <CardPanel className="flex flex-col gap-4">
+          <div className="grid gap-2">
+            <h3 className="text-sm font-medium">Waveform</h3>
+            <Waveform
+              label="Sample waveform"
+              bars={BARS}
+              durationMs={60000}
+              positionMs={20000}
+              marks={[30000]}
+            />
+          </div>
+          <div className="grid gap-2">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-sm font-medium">Live waveform</h3>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => logic.toggleLiveAudio()}
+              >
+                {state.liveAudioPaused ? "Resume waveform" : "Pause waveform"}
+              </Button>
+            </div>
+            <LiveWaveform
+              label={
+                state.liveAudioPaused
+                  ? "Paused live waveform"
+                  : "Running live waveform"
+              }
+              paused={state.liveAudioPaused}
+              getLevel={() => logic.sampleAudioLevel()}
+            />
+          </div>
+          <div className="grid gap-2">
+            <h3 className="text-sm font-medium">Audio player</h3>
+            <AudioPlayer
+              label="Sample audio position"
+              bars={BARS}
+              durationMs={60000}
+              positionMs={state.audioPositionMs}
+              playing={state.audioPlaying}
+              onToggle={() => logic.toggleAudio()}
+              onSeek={(position) => logic.seekAudio(position)}
+            />
+          </div>
+          <div className="grid gap-2">
+            <h3 className="text-sm font-medium">Unavailable audio</h3>
+            <AudioPlayer
+              label="Unavailable audio position"
+              bars={[]}
+              durationMs={0}
+              positionMs={0}
+              playing={false}
+              disabled
+              onToggle={() => logic.toggleAudio()}
+              onSeek={(position) => logic.seekAudio(position)}
+            />
+          </div>
+        </CardPanel>
+      </Card>
+    </section>
+  );
+}

@@ -48,6 +48,7 @@
     ".agents/project-hooks/"
   ],
   "templateOwned": [
+    "frontend/src/features/core/tests/browser/audio-rendering.spec.ts",
     "AGENTS.md",
     ".gitattributes",
     ".eslintignore",

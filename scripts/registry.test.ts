@@ -203,16 +203,28 @@ test("an absent project catalog does not hide unlisted project source", async (c
   );
 });
 
-test("includes the error sidebar provider and Logic in the template install", async (context) => {
-  const sidebar = item("errors-sidebar-entry", "registry");
-  sidebar.files.push(
-    {
-      path: `${ui}/registry/errors/error-tracking-provider.tsx`,
-      type: "registry:ui",
-    },
-    { path: `${ui}/registry/errors/errors-logic.ts`, type: "registry:ui" },
+test("an older frontend registry gives exact migration paths before building", async (context) => {
+  const directory = await fixture(context);
+  await writeFile(
+    path.join(directory, "frontend/registry.json"),
+    JSON.stringify({ items: [item("old-part", "registry/audio")] }),
   );
-  const directory = await fixture(context, [sidebar], []);
-  const registries = await readRegistries(directory);
-  assert.deepEqual(registries[0]?.items[0]?.files, sidebar.files);
+  await assert.rejects(
+    buildRegistries(directory, path.join(directory, "built")),
+    (error: Error) => {
+      assert.match(
+        error.message,
+        /frontend\/registry.json to registry.project.json at the repository root/,
+      );
+      assert.match(
+        error.message,
+        /ui\/registry\/<group>\/ to frontend\/src\/features\/core\/ui\/project-registry\/<group>\//,
+      );
+      assert.match(
+        error.message,
+        /files\[\].path, files\[\].target, and imports/,
+      );
+      return true;
+    },
+  );
 });
