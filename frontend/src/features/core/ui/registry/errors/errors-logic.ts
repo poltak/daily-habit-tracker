@@ -31,6 +31,10 @@ interface ErrorsState {
   retryError: string | null;
 }
 
+function toastTitle(title: string): string {
+  return title.length > 80 ? `${title.slice(0, 80)}…` : title;
+}
+
 type PendingChange =
   | { type: "capture"; report: ErrorCapture; localId: string }
   | Extract<ErrorCaptureEvent, { type: "resolve" }>
@@ -190,7 +194,7 @@ export class ErrorsLogic extends Logic<ErrorsProps, ErrorsState> {
       this.deps.notifications.add({
         id: this.toastId(report.key),
         type: report.level,
-        title: report.title,
+        title: toastTitle(report.title),
         description: report.message,
         ...(this.retries.has(report.key)
           ? {
@@ -273,7 +277,7 @@ export class ErrorsLogic extends Logic<ErrorsProps, ErrorsState> {
             this.deps.notifications.add({
               type: "error",
               id: this.toastId(`dismiss-failure:${row?.key ?? change.id}`),
-              title: `"${row?.title ?? "Error"}" could not be dismissed`,
+              title: `"${toastTitle(row?.title ?? "Error")}" could not be dismissed`,
             });
             continue;
           }
@@ -285,7 +289,7 @@ export class ErrorsLogic extends Logic<ErrorsProps, ErrorsState> {
           this.deps.notifications.add({
             id: this.toastId("history-sync"),
             type: "error",
-            title: `"${title}" could not be saved to history`,
+            title: `"${toastTitle(title)}" could not be saved to history`,
             actionProps: {
               children: "Retry history",
               onClick: () => {

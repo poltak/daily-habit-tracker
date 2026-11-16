@@ -289,3 +289,41 @@ test("render error without a retry after navigation", async ({ page }) => {
     },
   ]);
 });
+
+test("a failed dismissal with a long title", async ({ page }) => {
+  const title = "x".repeat(200);
+  await seedThroughApi(page, "/api/errors", {
+    level: "error",
+    key: "example:long",
+    title,
+    message: "Try again later.",
+    source: "frontend",
+  });
+  await captureScreens(page, [
+    {
+      route: "/notes",
+      url: "/notes",
+      state: "errors-dismiss-failed-long",
+      responses: [
+        {
+          url: "**/api/errors/*/dismiss",
+          status: 500,
+          json: { error: { code: "UNAVAILABLE", message: "Try again later." } },
+        },
+      ],
+      steps: [
+        ...OPEN_HISTORY.map((step) =>
+          "name" in step && step.name === "Error history, 3 open"
+            ? { ...step, name: "Error history, 1 open" }
+            : step,
+        ),
+        { role: "button", name: `Dismiss ${title}`, action: "click" },
+        {
+          role: "dialog",
+          name: `"${"x".repeat(80)}…" could not be dismissed`,
+          action: "waitFor",
+        },
+      ],
+    },
+  ]);
+});
