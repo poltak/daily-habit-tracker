@@ -219,6 +219,21 @@ describe("ErrorsLogic", () => {
     expect(await readErrors(backend.db)).toMatchObject([
       { count: 2, resolvedAt: null },
     ]);
+    expect(logic.state.loadError).toEqual(null);
+    expect(logic.state.retryKey).toEqual(REPORT.key);
+    const retryKey = logic.state.retryKey;
+    if (!retryKey) {
+      throw new Error("The failed retry must keep its key");
+    }
+    const retryAgain = logic.retry(retryKey);
+    expect(logic.state.retryState).toEqual("running");
+    await retryAgain;
+    expect(logic.state.retryState).toEqual("error");
+    expect(logic.state.retryError).toEqual("Still unavailable");
+    expect(logic.state.loadError).toEqual(null);
+    expect(await readErrors(backend.db)).toMatchObject([
+      { count: 3, resolvedAt: null },
+    ]);
     await logic.retry("no-retry");
     expect(logic.state.retryState).toEqual("success");
   });

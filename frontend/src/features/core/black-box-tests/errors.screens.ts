@@ -210,27 +210,3 @@ test("retry actions", async ({ page }) => {
     },
   ]);
 });
-
-test("failed retry alert", async ({ page }) => {
-  await captureScreens(page, [
-    {
-      route: "/notes",
-      url: "/notes",
-      state: "errors-retry-failed",
-      retryFailure: true,
-      steps: [
-        {
-          role: "button",
-          name: "Toggle Sidebar",
-          action: "click",
-          width: "phone",
-        },
-        { role: "dialog", name: "Sidebar", action: "waitFor", width: "phone" },
-        { role: "button", name: "Error history, 1 open", action: "click" },
-        { role: "dialog", name: "Error history", action: "waitFor" },
-        { role: "button", name: "Retry The operation failed", action: "click" },
-        { role: "button", name: "Try again", action: "waitFor" },
-      ],
-    },
-  ]);
-});
