@@ -33,7 +33,8 @@ export function createApiClient({
     const url = new URL(input instanceof Request ? input.url : String(input));
     const method =
       init?.method ?? (input instanceof Request ? input.method : "GET");
-    const key = `request:${method}:${url.pathname}`;
+    const route = url.pathname.replace(/(\/api\/notes)\/[^/]+/, "$1/:noteId");
+    const key = `request:${method}:${route}`;
     // Never capture the history transport itself: a failed save must not report itself.
     const isHistory =
       url.pathname === historyPath ||
@@ -51,7 +52,7 @@ export function createApiClient({
         await capture?.capture({
           level: "error",
           key,
-          title: `${method} ${url.pathname} failed`,
+          title: "The request did not complete",
           message:
             error instanceof TypeError
               ? NO_CONNECTION
@@ -61,6 +62,8 @@ export function createApiClient({
           source: "frontend",
           path: url.pathname,
           details: {
+            method,
+            path: url.pathname,
             stack: error instanceof Error ? (error.stack ?? null) : null,
           },
         });
@@ -75,22 +78,24 @@ export function createApiClient({
     if (!isHistory && (await isSessionRejected(response))) {
       onSessionRejected?.();
     }
-    if (!response.ok) {
+    if (response.status >= 500) {
       const { message, code } = await readApiError(response.clone());
       await capture?.capture({
         level: "error",
         key,
-        title: `${method} ${url.pathname} failed`,
+        title: "The request did not complete",
         message,
         source: "backend",
         path: url.pathname,
         details: {
+          method,
+          path: url.pathname,
           status: response.status,
           code: code ?? null,
           requestId: response.headers.get("X-Request-Id"),
         },
       });
-    } else {
+    } else if (response.ok) {
       await capture?.resolve(key);
     }
     return response;

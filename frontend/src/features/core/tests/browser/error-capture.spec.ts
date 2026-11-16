@@ -43,11 +43,11 @@ test("captures window errors and rejected promises without an outside error serv
       exact: true,
     }),
   ).toBeVisible();
-  await expect(page.getByLabel("2 open errors", { exact: true })).toHaveText(
-    "2",
-  );
+  await expect(
+    page.getByRole("button", { name: "Error history, 2 open", exact: true }),
+  ).toHaveText("2");
   await page
-    .getByRole("button", { name: "Error history", exact: true })
+    .getByRole("button", { name: "Error history, 2 open", exact: true })
     .click();
   const history = page.getByRole("dialog", {
     name: "Error history",
@@ -58,7 +58,7 @@ test("captures window errors and rejected promises without an outside error serv
   await expect(history).toContainText("A background operation failed");
   await page.reload();
   await page
-    .getByRole("button", { name: "Error history", exact: true })
+    .getByRole("button", { name: "Error history, 2 open", exact: true })
     .click();
   await expect(history.getByRole("listitem")).toHaveCount(2);
   expect(visit.uncaughtErrors).toEqual([]);

@@ -17,29 +17,24 @@ export function ErrorsSidebarEntry() {
   const { setOpenMobile } = useSidebar();
   const count = state.errors.filter(isOpenError).length;
   return (
-    <>
-      <SidebarMenu>
-        <SidebarMenuItem>
-          <SidebarMenuButton
-            render={<Button variant="ghost" />}
-            className="w-fit"
-            aria-label="Error history"
-            tooltip="Error history"
-            onClick={() => {
-              setOpenMobile(false);
-              logic.setListOpen(true);
-            }}
-          >
-            <TriangleAlertIcon aria-hidden="true" />
-            <span className="sr-only">Error history</span>
-            {count > 0 && (
-              <Badge variant="warning" aria-label={`${count} open errors`}>
-                {count}
-              </Badge>
-            )}
-          </SidebarMenuButton>
-        </SidebarMenuItem>
-      </SidebarMenu>
-    </>
+    <SidebarMenu>
+      <SidebarMenuItem>
+        <SidebarMenuButton
+          render={<Button variant="ghost" />}
+          className="justify-start"
+          aria-label={
+            count > 0 ? `Error history, ${count} open` : "Error history"
+          }
+          tooltip="Error history"
+          onClick={() => {
+            setOpenMobile(false);
+            logic.setListOpen(true);
+          }}
+        >
+          <TriangleAlertIcon aria-hidden="true" />
+          {count > 0 && <Badge variant="warning">{count}</Badge>}
+        </SidebarMenuButton>
+      </SidebarMenuItem>
+    </SidebarMenu>
   );
 }

@@ -45,6 +45,14 @@
         {
           "path": "frontend/src/features/core/ui/registry/errors/error-history-sheet.tsx",
           "type": "registry:ui"
+        },
+        {
+          "path": "frontend/src/features/core/ui/error-tracking-provider.tsx",
+          "type": "registry:ui"
+        },
+        {
+          "path": "frontend/src/features/core/ui/errors-logic.ts",
+          "type": "registry:ui"
         }
       ]
     },

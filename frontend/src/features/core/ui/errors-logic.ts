@@ -17,6 +17,7 @@ interface ErrorsState {
   isReady: boolean;
   errors: TrackedErrorView[];
   retryKeys: string[];
+  retryKey: string | null;
   listOpen: boolean;
   loadState: TaskState;
   loadError: string | null;
@@ -47,6 +48,7 @@ export class ErrorsLogic extends Logic<ErrorsProps, ErrorsState> {
         isReady: false,
         errors: [],
         retryKeys: [],
+        retryKey: null,
         listOpen: false,
         loadState: "pristine",
         loadError: null,
@@ -272,6 +274,7 @@ export class ErrorsLogic extends Logic<ErrorsProps, ErrorsState> {
 
   async retry(key: string): Promise<void> {
     await this.executeTask("retry", async () => {
+      this.setState({ retryKey: key });
       const retry = this.retries.get(key);
       if (!retry) {
         return;

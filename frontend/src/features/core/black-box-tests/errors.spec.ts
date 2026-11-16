@@ -8,14 +8,14 @@ test("a failed request shows a toast and can be dismissed from stored history", 
 }) => {
   const errors = new ErrorsPageObject(page);
   const notes = new NotesNavigationPageObject(page);
-  await errors.gotoMissingNote();
+  await errors.failRequestOffline();
   await expect(errors.toast).toHaveCount(1);
   await expect(errors.openCount).toHaveText("1");
   await errors.open();
   await expect(errors.rows).toHaveCount(1);
   await errors.openDetails();
-  await expect(errors.details).toContainText('"status": 404');
-  await expect(errors.details).toContainText('"requestId":');
+  await expect(errors.details).toContainText('"method": "GET"');
+  await expect(errors.details).toContainText('"stack":');
   await errors.dismissFirst();
   await expect(errors.empty).toBeVisible();
   await errors.filter("state", "Dismissed");

@@ -25,7 +25,7 @@ export function ErrorHistorySheet({ logic }: { logic: ErrorsLogic }) {
         <SheetHeader>
           <SheetTitle>Error history</SheetTitle>
           <SheetDescription>
-            Review errors from your account. Debug details stay on this server.
+            Review errors from your account. Only you can see these details.
           </SheetDescription>
         </SheetHeader>
         <SheetPanel>
@@ -65,6 +65,7 @@ export function ErrorHistorySheet({ logic }: { logic: ErrorsLogic }) {
             <ErrorHistory
               errors={state.errors}
               retryKeys={state.retryKeys}
+              busyKey={state.retryState === "running" ? state.retryKey : null}
               busy={
                 state.syncState === "running" || state.retryState === "running"
               }

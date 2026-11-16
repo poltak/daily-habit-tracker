@@ -8,7 +8,7 @@ test.use({ viewport: { width: 390, height: 844 } });
 test("the phone sidebar opens error history in a sheet", async ({ page }) => {
   const errors = new ErrorsPageObject(page);
   const shell = new AppShellPageObject(page);
-  await errors.gotoMissingNote();
+  await errors.failRequestOffline();
   await shell.openNavigation();
   await expect(errors.openCount).toHaveText("1");
   await errors.open();

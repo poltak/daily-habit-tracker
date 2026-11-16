@@ -35,6 +35,13 @@ export async function readRegistries(root: string) {
       throw new Error(`${filename}: items must be an array.`);
     }
     const directory = `frontend/src/features/core/ui/${layer}/`;
+    const supportFiles =
+      filename === "registry.json"
+        ? new Set([
+            "frontend/src/features/core/ui/error-tracking-provider.tsx",
+            "frontend/src/features/core/ui/errors-logic.ts",
+          ])
+        : new Set<string>();
     const sources = new Set<string>();
     for (const item of registry.items) {
       if (names.has(item.name)) {
@@ -45,7 +52,7 @@ export async function readRegistries(root: string) {
       names.add(item.name);
       for (const file of item.files) {
         if (
-          !file.path.startsWith(directory) ||
+          (!file.path.startsWith(directory) && !supportFiles.has(file.path)) ||
           path.posix.normalize(file.path) !== file.path ||
           file.path.includes("\\")
         ) {
@@ -54,7 +61,10 @@ export async function readRegistries(root: string) {
           );
         }
         const resolved = await realpath(path.join(root, file.path));
-        if (!resolved.startsWith(path.resolve(root, directory) + path.sep)) {
+        const allowedDirectory = supportFiles.has(file.path)
+          ? path.dirname(path.join(root, file.path))
+          : path.resolve(root, directory);
+        if (!resolved.startsWith(allowedDirectory + path.sep)) {
           throw new Error(
             `${filename}: ${file.path} must not link outside ${directory}.`,
           );

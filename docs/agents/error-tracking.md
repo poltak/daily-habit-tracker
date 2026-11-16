@@ -41,8 +41,9 @@ send does not throw into the caller or produce another report.
 
 ## Automatic capture
 
-- The first-party API client captures unsuccessful responses and connection
-  failures. A successful request resolves the key for its method and path.
+Automatic request captures cover network failures and 5xx responses. They use a title in plain words and put the method and path in `details`. A 4xx response does not make an automatic capture; the Logic that expects no 4xx calls capture itself.
+
+- A successful request resolves the key for its method and route pattern.
   Aborted requests do not create reports. The history routes never capture
   their own failures, which prevents a send loop.
 - `ErrorBoundary` captures rendering failures, including the stack and the

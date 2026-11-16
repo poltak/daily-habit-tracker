@@ -8,7 +8,7 @@ import {
 const OPEN_HISTORY: NonNullable<Screen["steps"]> = [
   { role: "button", name: "Toggle Sidebar", action: "click", width: "phone" },
   { role: "dialog", name: "Sidebar", action: "waitFor", width: "phone" },
-  { role: "button", name: "Error history", action: "click" },
+  { role: "button", name: "Error history, 3 open", action: "click" },
   { role: "dialog", name: "Error history", action: "waitFor" },
 ];
 
@@ -18,7 +18,11 @@ test("error history states", async ({ page }) => {
       route: "/notes",
       url: "/notes",
       state: "errors-empty",
-      steps: OPEN_HISTORY,
+      steps: OPEN_HISTORY.map((step) =>
+        "name" in step && step.name === "Error history, 3 open"
+          ? { ...step, name: "Error history" }
+          : step,
+      ),
     },
   ]);
   for (const level of ["info", "warning", "error"]) {
@@ -26,10 +30,20 @@ test("error history states", async ({ page }) => {
       level,
       key: `example:${level}`,
       title: `${level} example`,
-      message: "The server did not complete the request.",
+      message:
+        level === "error"
+          ? "x".repeat(300)
+          : "The server did not complete the request.",
       source: "backend",
       path: "/notes",
-      details: { requestId: `example-${level}`, status: 503 },
+      details: {
+        requestId: `example-${level}`,
+        status: 503,
+        stack: Array.from(
+          { length: 40 },
+          (_, index) => `at operation${index} (example.ts:${index + 1})`,
+        ).join("\n"),
+      },
     });
   }
   await captureScreens(page, [
@@ -45,7 +59,7 @@ test("error history states", async ({ page }) => {
           width: "phone",
         },
         { role: "dialog", name: "Sidebar", action: "waitFor", width: "phone" },
-        { label: "3 open errors", action: "waitFor" },
+        { role: "button", name: "Error history, 3 open", action: "waitFor" },
       ],
     },
     {
@@ -67,11 +81,77 @@ test("error history states", async ({ page }) => {
       ],
     },
     {
+      route: "/notes",
+      url: "/notes",
+      state: "errors-long-details",
+      steps: [
+        ...OPEN_HISTORY,
+        { role: "combobox", name: "Error level", action: "click" },
+        { role: "option", name: "Error", action: "click" },
+        { role: "button", name: "Debug details", action: "click" },
+        { label: "Debug details for error example", action: "waitFor" },
+      ],
+    },
+    {
+      route: "/notes",
+      url: "/notes",
+      state: "errors-details-focused",
+      steps: [
+        ...OPEN_HISTORY,
+        { role: "combobox", name: "Error level", action: "click" },
+        { role: "option", name: "Error", action: "click" },
+        { role: "button", name: "Debug details", action: "focus" },
+      ],
+    },
+    {
       route: "/notes/:noteId",
       url: "/notes/00000000-0000-4000-8000-000000000000",
-      state: "error-toast",
+      state: "missing-note-no-toast",
       steps: [
         { role: "heading", name: "Unable to open the note", action: "waitFor" },
+      ],
+    },
+  ]);
+});
+
+test("retry actions", async ({ page }) => {
+  const responses = [
+    {
+      url: "**/api/notes",
+      status: 200,
+      json: { notes: [{ id: "broken", title: { invalid: true }, body: "" }] },
+    },
+  ];
+  await captureScreens(page, [
+    {
+      route: "/notes",
+      url: "/notes",
+      state: "errors-retry-toast",
+      responses,
+      steps: [
+        { role: "dialog", name: "A page could not render", action: "waitFor" },
+      ],
+    },
+    {
+      route: "/notes",
+      url: "/notes",
+      state: "errors-retry-row",
+      responses,
+      steps: [
+        {
+          role: "button",
+          name: "Toggle Sidebar",
+          action: "click",
+          width: "phone",
+        },
+        { role: "dialog", name: "Sidebar", action: "waitFor", width: "phone" },
+        { role: "button", name: "Error history, 1 open", action: "click" },
+        { role: "dialog", name: "Error history", action: "waitFor" },
+        {
+          role: "button",
+          name: "Retry A page could not render",
+          action: "waitFor",
+        },
       ],
     },
   ]);

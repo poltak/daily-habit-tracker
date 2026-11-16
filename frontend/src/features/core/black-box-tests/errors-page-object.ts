@@ -1,3 +1,4 @@
+import { NotesNavigationPageObject } from "../../notes/black-box-tests/notes-navigation-page-object.js";
 import type { Locator, Page } from "@playwright/test";
 
 export class ErrorsPageObject {
@@ -5,6 +6,16 @@ export class ErrorsPageObject {
 
   async gotoMissingNote(): Promise<void> {
     await this.page.goto("/notes/00000000-0000-4000-8000-000000000000");
+  }
+
+  async failRequestOffline(): Promise<void> {
+    const notes = new NotesNavigationPageObject(this.page);
+    await notes.goto("/notes");
+    await notes.addNote("Offline example");
+    await this.page.context().setOffline(true);
+    await notes.editNote("Offline example");
+    await this.toast.waitFor();
+    await this.page.context().setOffline(false);
   }
 
   async gotoGallery(): Promise<void> {
@@ -17,7 +28,7 @@ export class ErrorsPageObject {
 
   async open(): Promise<void> {
     await this.page
-      .getByRole("button", { name: "Error history", exact: true })
+      .getByRole("button", { name: /^Error history(?:, \d+ open)?$/ })
       .click();
     await this.dialog.waitFor();
   }
@@ -44,11 +55,14 @@ export class ErrorsPageObject {
   }
 
   get openCount(): Locator {
-    return this.page.getByLabel(/^\d+ open errors$/);
+    return this.page.getByRole("button", { name: /^Error history, \d+ open$/ });
   }
 
   get toast(): Locator {
-    return this.page.getByRole("dialog", { name: /^(GET|PUT) .* failed$/ });
+    return this.page.getByRole("dialog", {
+      name: "The request did not complete",
+      exact: true,
+    });
   }
 
   get rows(): Locator {

@@ -102,7 +102,8 @@ Paths below start at frontend/src/features/core/ui/.
 
 Use these registries for shared parts that coss does not supply, composed
 shadcn parts, and approved forks. Each list names files only in its own
-folder. Names must be unique across both lists. Show parts from both in
+folder. The template error sidebar also lists its provider and ErrorsLogic
+from core/ui so that its imports are included in an install. Names must be unique across both lists. Show parts from both in
 /components. Run pnpm run check:registry to check and build both lists.
 For an older project, move project items out of registry.json into
 registry.project.json and move their source into project-registry/. The
@@ -199,7 +200,7 @@ Do not add gallery providers or disable the stock toast timeout.
 
 Use Button loading for busy actions, also through a render prop. Sidebar Buttons
 use variant="ghost" and justify-start to match the other rows. Keep the
-button text and set aria-label to its action name. Coss hides the text by
+button text and set aria-label to its action name. When the row shows a count or a state, put it in the aria-label too. Coss hides the text by
 color. Its spinner adds "Loading" to a name without aria-label. Do not add
 a spinner or aria-busy. Set dialog initialFocus to a ref on an owned action,
 not a selector of generated markup.

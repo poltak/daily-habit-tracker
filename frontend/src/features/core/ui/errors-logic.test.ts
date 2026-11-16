@@ -119,21 +119,16 @@ describe("ErrorsLogic", () => {
       json: { email: "not-an-address", password: "" },
     });
     expect(refused.status).toEqual(400);
-    expect(logic.state.errors).toMatchObject([
-      {
-        source: "backend",
-        details: {
-          status: 400,
-          requestId: refused.headers.get("X-Request-Id"),
-        },
-      },
-    ]);
+    expect(logic.state.errors).toEqual([]);
+    expect(await readErrors(backend.db)).toEqual([]);
     transport.failNextRequestAtGateway(503);
     await frontend.api.me.$get();
     const requestKey = "request:GET:/api/me";
     expect(
       logic.state.errors.find((error) => error.key === requestKey),
     ).toMatchObject({
+      title: "The request did not complete",
+      details: { method: "GET", path: "/api/me", status: 503 },
       message: "Request failed with status 503",
       resolvedAt: null,
     });
@@ -201,6 +196,7 @@ describe("ErrorsLogic", () => {
     });
     const retry = logic.retry(REPORT.key);
     expect(logic.state.retryState).toEqual("running");
+    expect(logic.state.retryKey).toEqual(REPORT.key);
     await retry;
     expect(logic.state.retryState).toEqual("error");
     expect(logic.state.retryError).toEqual("Still unavailable");

@@ -44,6 +44,7 @@ const TIMES = [
   { value: "day", label: "Last 24 hours" },
   { value: "week", label: "Last 7 days" },
 ] as const;
+const LEVEL_LABELS = { info: "Info", warning: "Warning", error: "Error" };
 const LEVEL_VARIANTS = {
   info: "success",
   warning: "warning",
@@ -54,6 +55,7 @@ interface ErrorHistoryProps {
   errors: readonly TrackedErrorView[];
   retryKeys?: readonly string[];
   busy?: boolean;
+  busyKey?: string | null;
   onDismiss?: (id: string) => void;
   onRetry?: (key: string) => void;
 }
@@ -62,6 +64,7 @@ export function ErrorHistory({
   errors,
   retryKeys = [],
   busy = false,
+  busyKey = null,
   onDismiss,
   onRetry,
 }: ErrorHistoryProps) {
@@ -145,9 +148,15 @@ export function ErrorHistory({
                 <EmptyMedia variant="icon">
                   <CircleCheckIcon aria-hidden="true" />
                 </EmptyMedia>
-                <EmptyTitle>No errors match these filters</EmptyTitle>
+                <EmptyTitle>
+                  {errors.length === 0
+                    ? "No errors"
+                    : "No errors match these filters"}
+                </EmptyTitle>
                 <EmptyDescription>
-                  Change a filter to see other errors.
+                  {errors.length === 0
+                    ? "Errors that occur show here."
+                    : "Change a filter to see other errors."}
                 </EmptyDescription>
               </EmptyHeader>
             </Empty>
@@ -168,7 +177,7 @@ export function ErrorHistory({
                     </h3>
                     <div className="flex flex-wrap gap-1">
                       <Badge variant={LEVEL_VARIANTS[error.level]}>
-                        {error.level}
+                        {LEVEL_LABELS[error.level]}
                       </Badge>
                       <Badge variant="outline">
                         {error.dismissedAt
@@ -219,7 +228,11 @@ export function ErrorHistory({
                       <CollapsibleTrigger
                         render={<Button size="sm" variant="ghost" />}
                       >
-                        <ChevronDownIcon aria-hidden="true" /> Debug details
+                        <ChevronDownIcon
+                          aria-hidden="true"
+                          className="transition-transform in-data-panel-open:rotate-180"
+                        />{" "}
+                        Debug details
                       </CollapsibleTrigger>
                       {isOpenError(error) &&
                         onRetry &&
@@ -227,7 +240,8 @@ export function ErrorHistory({
                           <Button
                             size="sm"
                             variant="outline"
-                            loading={busy}
+                            loading={busyKey === error.key}
+                            disabled={busy}
                             aria-label={`Retry ${error.title}`}
                             onClick={() => onRetry(error.key)}
                           >
@@ -248,7 +262,7 @@ export function ErrorHistory({
                     </div>
                     <CollapsiblePanel>
                       <pre
-                        className="mt-3 overflow-x-auto rounded-lg bg-muted p-3 font-mono text-xs whitespace-pre-wrap wrap-anywhere"
+                        className="mt-3 rounded-lg bg-muted p-3 font-mono text-xs whitespace-pre-wrap wrap-anywhere"
                         aria-label={`Debug details for ${error.title}`}
                       >
                         {JSON.stringify(
