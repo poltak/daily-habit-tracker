@@ -18,6 +18,7 @@ test("a failed request shows a toast and can be dismissed from stored history", 
   await expect(errors.details).toContainText("stack");
   await errors.dismissFirst();
   await expect(errors.empty).toBeVisible();
+  await expect(errors.empty).toBeFocused();
   await errors.filter("state", "Dismissed");
   await expect(errors.rows).toHaveCount(1);
   await expect(errors.dismissedBadge).toBeVisible();

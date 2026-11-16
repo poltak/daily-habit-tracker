@@ -8,6 +8,8 @@ describe("ErrorHistoryLogic", () => {
       {},
       (app) => new ErrorHistoryLogic(app.frontend),
     );
+    logic.announceDismissal("Example");
+    expect(logic.state.dismissedTitle).toEqual("Example");
     for (const level of ["info", "warning", "error"] as const) {
       await frontend.api.errors.$post({
         json: {

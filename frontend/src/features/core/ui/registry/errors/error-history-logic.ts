@@ -7,6 +7,7 @@ type ErrorStateFilter = "all" | "open" | "resolved" | "dismissed";
 type ErrorTimeFilter = "all" | "day" | "week";
 
 interface ErrorHistoryState {
+  dismissedTitle: string;
   level: ErrorLevel | "all";
   status: ErrorStateFilter;
   time: ErrorTimeFilter;
@@ -19,8 +20,17 @@ export class ErrorHistoryLogic extends Logic<
   constructor(deps: FrontendLogicProps) {
     super({
       deps,
-      initialState: { level: "all", status: "open", time: "all" },
+      initialState: {
+        dismissedTitle: "",
+        level: "all",
+        status: "open",
+        time: "all",
+      },
     });
+  }
+
+  announceDismissal(title: string): void {
+    this.setState({ dismissedTitle: title });
   }
 
   setLevel(level: ErrorHistoryState["level"]): void {

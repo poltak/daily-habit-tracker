@@ -75,7 +75,10 @@ export function ErrorHistory({
   });
   const visible = logic.visibleErrors(errors);
   return (
-    <div className="flex min-w-0 flex-col gap-4">
+    <div data-error-history className="flex min-w-0 flex-col gap-4">
+      <div className="sr-only" aria-live="polite" aria-atomic="true">
+        {state.dismissedTitle && `Dismissed ${state.dismissedTitle}`}
+      </div>
       <fieldset
         className="grid gap-2 sm:grid-cols-3"
         aria-label="Error filters"
@@ -149,7 +152,7 @@ export function ErrorHistory({
                 <EmptyMedia variant="icon">
                   <CircleCheckIcon aria-hidden="true" />
                 </EmptyMedia>
-                <EmptyTitle>
+                <EmptyTitle tabIndex={-1}>
                   {errors.length === 0
                     ? "No errors"
                     : "No errors match these filters"}
@@ -255,8 +258,34 @@ export function ErrorHistory({
                             size="sm"
                             variant="ghost"
                             disabled={busy}
+                            data-dismiss-error
                             aria-label={`Dismiss ${error.title}`}
-                            onClick={() => onDismiss(error.id)}
+                            onClick={(event) => {
+                              const button = event.currentTarget;
+                              const root = button.closest(
+                                "[data-error-history]",
+                              );
+                              const buttons = [
+                                ...(root?.querySelectorAll<HTMLButtonElement>(
+                                  "button[data-dismiss-error]",
+                                ) ?? []),
+                              ];
+                              const index = buttons.indexOf(button);
+                              const target =
+                                buttons[index + 1] ?? buttons[index - 1];
+                              onDismiss(error.id);
+                              logic.announceDismissal(error.title);
+                              requestAnimationFrame(() => {
+                                if (button.isConnected) return;
+                                if (target?.isConnected) target.focus();
+                                else
+                                  root
+                                    ?.querySelector<HTMLElement>(
+                                      '[data-slot="empty-title"]',
+                                    )
+                                    ?.focus();
+                              });
+                            }}
                           >
                             Dismiss
                           </Button>

@@ -267,3 +267,6 @@ names that dnd-kit needs, as aliases to React's JSX types. Type checking of
 dependency declarations stays on.
 
 An icon-only sidebar entry has a tooltip with its name and an aria-label with its name and state.
+
+When an action removes the focused control from a list, move focus to the same
+control in the next row, else the previous row, else the empty state.
