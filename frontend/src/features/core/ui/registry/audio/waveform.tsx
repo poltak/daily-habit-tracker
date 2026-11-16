@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useLayoutEffect, useRef } from "react";
 import { resampleLevels } from "../../vendor/audiocn/lib/audio/bands.js";
 import { clamp } from "../../vendor/audiocn/lib/audio/decibels.js";
 
@@ -19,7 +19,7 @@ export function Waveform({
 }: WaveformProps) {
   const svgRef = useRef<SVGSVGElement>(null);
   const barsRef = useRef<SVGGElement>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const paint = () => {
       const svg = svgRef.current;
       const group = barsRef.current;
