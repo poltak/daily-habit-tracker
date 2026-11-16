@@ -79,10 +79,8 @@ its upstream LICENSE, which the installer checks by SHA-256.
 
 ## Composition inputs
 
-The shared `AppRoutes` accepts `publicRoutes`, `protectedRoutes`, and
-`layout` props. A project supplies its route elements and signed-in layout
-from its app entry. The session gate still wraps protected routes. Without
-these props, the template uses its login, component library, and notes routes.
+`routes.tsx` is editable app wiring in `sharedStarter`. A project changes its
+routes and signed-in layout there. The session gate wraps protected routes.
 `ComponentLibraryPage` accepts `sections` for a project gallery. Its own
 examples and Logic stay shared. The frontend app types and live and test
 composition remain editable starter files.
@@ -229,10 +227,14 @@ the typing indicator. Markdown is not installed. react-markdown and remark-gfm
 need approval.
 
 Use registry/sortable/sortable-list.tsx for a vertical sortable list. Supply
-items, getId, renderItem, and onReorder. IDs must be unique and stable. The
+items, getId, getLabel, renderItem, and onReorder. IDs must be unique and stable.
+getLabel supplies the readable name for the handle and all announcements. The
 optional label names the list. onReorder returns a new array; the caller's UI
 Logic owns it. The part has a stock coss ghost icon Button as its handle,
-pointer and touch sensors, keyboard movement, and screen reader announcements.
+one pointer sensor for mouse, pen, and touch, keyboard movement, and screen reader
+announcements. A pointer moves six pixels to start a drag. The handle prevents
+touch scrolling; the rest of the list allows it. A solid, full-opacity overlay
+follows the pointer while a faded placeholder keeps the item's position.
 Space picks up and drops an item. Arrow keys move it. Escape cancels the move.
 
 For another drag layout, use the same dnd-kit pattern as shadcn dashboard-01:

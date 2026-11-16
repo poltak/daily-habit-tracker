@@ -46,7 +46,7 @@ export const GUARDED_FILES: string[] = [VERSION_FILE];
 const ISSUES_DIRECTORY = ".beads/";
 
 /**
- * The file with six lists of paths. A path that ends with `/` is a
+ * The file with seven lists of paths. A path that ends with `/` is a
  * directory.
  *
  * - `templateOnly`: files that only the template needs. `start-project`

@@ -220,11 +220,11 @@
           {
             "packages": ["react", "react-dom", "react-router"],
             "allowedIn": [
-              "^features/[^/]+/ui/.*\\.tsx$",
+              "^features/[^/]+/ui/.*\\.(tsx|d\\.ts)$",
               "^features/core/logic/",
               "^main\\.tsx$"
             ],
-            "where": "UI components, core/logic hooks, and main.tsx"
+            "where": "UI components and declarations, core/logic hooks, and main.tsx"
           }
         ]
       }

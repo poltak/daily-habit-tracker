@@ -6,7 +6,7 @@ import { captureScreens, type Screen } from "./screens.js";
 
 const REQUEST_FILE = path.resolve(".browser-test/screens/request.json");
 const DRAG_PAGE = `<!doctype html>
-<main>
+<main style="min-height:2000px">
   <h1>Ready</h1>
   <button aria-label="Move note" style="touch-action:none">Note</button>
   <section aria-label="Drop target" style="margin-top:80px;height:100px">Drop here</section>
@@ -27,6 +27,12 @@ const DRAG_PAGE = `<!doctype html>
   document.addEventListener('pointerup', () => {
     if (held) heading.textContent = 'Dropped';
     held = false;
+  });
+  window.addEventListener('resize', () => {
+    if (held) {
+      heading.textContent = 'Cancelled';
+      held = false;
+    }
   });
 </script>`;
 
@@ -69,7 +75,11 @@ for (const hold of [true, false]) {
       ) as {
         results: {
           file: string;
-          measurements: { headings: { text: string }[] };
+          measurements: {
+            headings: { text: string }[];
+            viewport: { height: number };
+            document: { height: number };
+          };
         }[];
       };
       expect(capture.results).toHaveLength(4);
@@ -77,11 +87,13 @@ for (const hold of [true, false]) {
         expect(result.measurements.headings[0]?.text).toBe(
           hold ? "Dragging" : "Dropped",
         );
-        expect(
-          (await readFile(path.join(outputDirectory, result.file)))
-            .subarray(1, 4)
-            .toString(),
-        ).toBe("PNG");
+        const png = await readFile(path.join(outputDirectory, result.file));
+        expect(png.subarray(1, 4).toString()).toBe("PNG");
+        expect(png.readUInt32BE(20)).toBe(
+          hold
+            ? result.measurements.viewport.height
+            : result.measurements.document.height,
+        );
       }
       await expect(page.getByRole("heading")).toHaveText("Dropped");
       page.screenshot = async () => {

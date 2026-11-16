@@ -61,6 +61,8 @@ test("confines vendor packages to the layer that wraps them", async (context) =>
       'import { useMemo } from "react";\nimport type { InferResponseType } from "hono/client";\nexport class NotesLogic extends Logic {\n  uses?: [typeof useMemo, InferResponseType<never>];\n}\n',
     "frontend/src/features/notes/ui/notes-page.tsx":
       'import { useMemo } from "react";\nexport const NotesPage = () => useMemo(() => 0, []);\n',
+    "frontend/src/features/core/ui/registry/sortable/dnd-kit.d.ts":
+      'import type { JSX } from "react";\nexport type Element = JSX.Element;\n',
     "frontend/src/features/notes/ui/notes-logic.test.ts": logicTest,
   });
 

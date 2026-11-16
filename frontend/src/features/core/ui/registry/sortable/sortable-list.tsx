@@ -1,13 +1,14 @@
 import { useId } from "react";
-import type { CSSProperties, JSX as ReactJSX, ReactNode } from "react";
+import type { ReactNode } from "react";
 import {
   DndContext,
+  DragOverlay,
   closestCenter,
   KeyboardSensor,
   PointerSensor,
-  TouchSensor,
   useSensor,
   useSensors,
+  useDndContext,
 } from "@dnd-kit/core";
 import type { Announcements, UniqueIdentifier } from "@dnd-kit/core";
 import { restrictToVerticalAxis } from "@dnd-kit/modifiers";
@@ -23,16 +24,10 @@ import { GripVertical } from "lucide-react";
 import { Button } from "../../coss/button.js";
 import { cn } from "../../coss/lib/utils.js";
 
-declare global {
-  namespace JSX {
-    type Element = ReactJSX.Element;
-    type IntrinsicElements = ReactJSX.IntrinsicElements;
-  }
-}
-
 export interface SortableListProps<Item> {
   items: Item[];
   getId: (item: Item) => UniqueIdentifier;
+  getLabel: (item: Item) => string;
   renderItem: (item: Item) => ReactNode;
   onReorder: (items: Item[]) => void;
   label?: string;
@@ -41,6 +36,7 @@ export interface SortableListProps<Item> {
 export function SortableList<Item>({
   items,
   getId,
+  getLabel,
   renderItem,
   onReorder,
   label = "Sortable list",
@@ -49,27 +45,28 @@ export function SortableList<Item>({
   const ids = items.map(getId);
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
-    useSensor(TouchSensor, {
-      activationConstraint: { delay: 250, tolerance: 5 },
-    }),
     useSensor(KeyboardSensor, {
       coordinateGetter: sortableKeyboardCoordinates,
     }),
   );
   const position = (id: UniqueIdentifier) => ids.indexOf(id) + 1;
+  const itemLabel = (id: UniqueIdentifier) => {
+    const item = items.find((candidate) => getId(candidate) === id);
+    return item === undefined ? "Item" : getLabel(item);
+  };
   const announcements: Announcements = {
     onDragStart: ({ active }) =>
-      `Picked up ${active.id}, position ${position(active.id)} of ${ids.length}.`,
+      `Picked up ${itemLabel(active.id)}, position ${position(active.id)} of ${ids.length}.`,
     onDragOver: ({ active, over }) =>
       over
-        ? `${active.id} moved to position ${position(over.id)} of ${ids.length}.`
-        : `${active.id} is outside the list.`,
+        ? `${itemLabel(active.id)} moved to position ${position(over.id)} of ${ids.length}.`
+        : `${itemLabel(active.id)} is outside the list.`,
     onDragEnd: ({ active, over }) =>
       over
-        ? `Dropped ${active.id} at position ${position(over.id)} of ${ids.length}.`
-        : `Dropped ${active.id}. The order did not change.`,
+        ? `Dropped ${itemLabel(active.id)} at position ${position(over.id)} of ${ids.length}.`
+        : `Dropped ${itemLabel(active.id)}. The order did not change.`,
     onDragCancel: ({ active }) =>
-      `Cancelled moving ${active.id}. The order did not change.`,
+      `Cancelled moving ${itemLabel(active.id)}. The order did not change.`,
   };
 
   return (
@@ -99,21 +96,61 @@ export function SortableList<Item>({
       <SortableContext items={ids} strategy={verticalListSortingStrategy}>
         <ul aria-label={label} className="flex flex-col gap-2">
           {items.map((item) => (
-            <SortableListItem key={getId(item)} id={getId(item)}>
+            <SortableListItem
+              key={getId(item)}
+              id={getId(item)}
+              label={getLabel(item)}
+            >
               {renderItem(item)}
             </SortableListItem>
           ))}
         </ul>
       </SortableContext>
+      <SortableListOverlay
+        items={items}
+        getId={getId}
+        renderItem={renderItem}
+      />
     </DndContext>
+  );
+}
+
+function SortableListOverlay<Item>({
+  items,
+  getId,
+  renderItem,
+}: Pick<SortableListProps<Item>, "items" | "getId" | "renderItem">) {
+  const { active } = useDndContext();
+  const activeItem = items.find((item) => getId(item) === active?.id);
+  return (
+    <DragOverlay dropAnimation={null}>
+      {activeItem !== undefined && (
+        <div
+          aria-hidden="true"
+          className="flex items-center gap-2 rounded-lg border bg-popover p-2 text-popover-foreground text-sm shadow-md ring-1 ring-border"
+        >
+          <Button
+            variant="ghost"
+            size="icon"
+            tabIndex={-1}
+            className="text-muted-foreground"
+          >
+            <GripVertical aria-hidden="true" />
+          </Button>
+          <div className="min-w-0 flex-1">{renderItem(activeItem)}</div>
+        </div>
+      )}
+    </DragOverlay>
   );
 }
 
 function SortableListItem({
   id,
+  label,
   children,
 }: {
   id: UniqueIdentifier;
+  label: string;
   children: ReactNode;
 }) {
   const {
@@ -125,17 +162,13 @@ function SortableListItem({
     transition,
     isDragging,
   } = useSortable({ id });
-  const style = {
-    "--sortable-transform": CSS.Transform.toString(transform),
-    "--sortable-transition": transition,
-  } as CSSProperties;
   return (
     <li
       ref={setNodeRef}
-      style={style}
+      style={{ transform: CSS.Transform.toString(transform), transition }}
       className={cn(
-        "relative flex items-center gap-2 rounded-lg border bg-card p-2 text-sm transform-(--sortable-transform) transition-(--sortable-transition)",
-        isDragging && "z-10 opacity-64",
+        "relative flex items-center gap-2 rounded-lg border bg-card p-2 text-sm",
+        isDragging && "opacity-40",
       )}
     >
       <Button
@@ -145,7 +178,7 @@ function SortableListItem({
         variant="ghost"
         size="icon"
         className="touch-none text-muted-foreground"
-        aria-label={`Move ${id}`}
+        aria-label={`Move ${label}`}
       >
         <GripVertical aria-hidden="true" />
       </Button>

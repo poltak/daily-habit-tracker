@@ -20,6 +20,10 @@
         {
           "path": "frontend/src/features/core/ui/registry/sortable/sortable-list.tsx",
           "type": "registry:ui"
+        },
+        {
+          "path": "frontend/src/features/core/ui/registry/sortable/dnd-kit.d.ts",
+          "type": "registry:ui"
         }
       ]
     }

@@ -9,6 +9,7 @@ import { ChatMessage } from "../../core/ui/coss/chat/chat-message.js";
 import { ChatMessageText } from "../../core/ui/coss/chat/chat-message-text.js";
 import { ChatTypingIndicator } from "../../core/ui/coss/chat/chat-typing-indicator.js";
 import { SortableList } from "../../core/ui/registry/sortable/sortable-list.js";
+import { useLogicInstance } from "../../core/logic/use-logic.js";
 import type { ComponentLibraryLogic } from "./component-library-logic.js";
 
 export function StandardPartExamples({
@@ -16,6 +17,7 @@ export function StandardPartExamples({
 }: {
   logic: ComponentLibraryLogic;
 }) {
+  const state = useLogicInstance(logic);
   return (
     <>
       <section aria-label="Chat">
@@ -52,8 +54,9 @@ export function StandardPartExamples({
           </CardHeader>
           <CardPanel>
             <SortableList
-              items={logic.state.sortableItems}
-              getId={(item) => item}
+              items={state.sortableItems}
+              getId={(item) => item.toLowerCase()}
+              getLabel={(item) => item}
               renderItem={(item) => item}
               onReorder={(items) => logic.reorderItems(items)}
               label="Publishing steps"
