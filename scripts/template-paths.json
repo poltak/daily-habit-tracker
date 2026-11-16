@@ -173,6 +173,8 @@
     "scripts/pr-ready.ts",
     "scripts/pr-ready.test.ts",
     "workflows/workflow-pr-ready.yaml",
+    "scripts/pr-ship.test.ts",
+    "workflows/workflow-pr-ship.yaml",
     "scripts/mutate-black-box-test.ts",
     "scripts/mutate-black-box-test.test.ts",
     "workflows/workflow-black-box-mutate.yaml",

@@ -14,6 +14,7 @@ run Swamp.
 | `start-project`    | `scripts/start-project.ts`, step by step                   | The template only    |
 | `sync-template`    | `pnpm run template:sync`, step by step                     | A project            |
 | `pr-ready`         | `pnpm run pr:ready`, step by step                          | A branch before a PR |
+| `pr-ship`          | `pnpm run pr:ship`, step by step                           | A draft PR to ship   |
 | `issues-join`      | `pnpm run issues:join`                                     | The main checkout    |
 | `black-box-mutate` | `pnpm run test:browser:mutate`, with `--input spec=<path>` | Any checkout         |
 | `ui-screens`       | `pnpm run ui:screens`                                      | Any checkout         |
@@ -30,6 +31,12 @@ an agent without Swamp runs the same commands, and the result is the same.
   black box tests, and each CSS file. A run of the browser tests that is not
   necessary costs minutes. A missed run costs a failed CI run and a second
   agent review.
+- **`pr:ship` pushes only after a local pass.** It runs `pr:ready` steps
+  `merge`, `review`, `check`, `browser`, and `report`, then `ship`. `review`
+  runs `pnpm run review:local`. `ship` runs no check. It needs a pass of
+  `review`, `check`, and `browser` for the current commit, and it pushes by
+  full ref, so CI runs once on a ready PR. It marks the PR ready only when it
+  is a draft.
 - **`pr:ready` keeps its results for one commit.** The results are in the Git
   directory, not in the working tree. A new commit makes `report` fail until
   the checks run again, so a pull request cannot show the results of an older

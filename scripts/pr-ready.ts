@@ -1,13 +1,22 @@
 // The checks before a pull request, as AGENTS.md ("Checks") requires them:
 //
 //   pnpm run pr:ready [merge|check|browser|report|all]
+//   pnpm run pr:ship
 //
-// With no step, it runs all four in order. `swamp workflow run pr-ready` runs
-// the same steps. `merge` merges origin/main, `check` runs `pnpm run check`,
-// `browser` runs `pnpm run test:browser` when a changed file matches
-// `browserRules`, and `report` prints the results for the PR description.
+// With no step, `pr:ready` runs merge, check, browser, and report in order.
+// `swamp workflow run pr-ready` runs the same steps. `merge` merges
+// origin/main, `check` runs `pnpm run check`, `browser` runs
+// `pnpm run test:browser` when a changed file matches `browserRules`, and
+// `report` prints the results for the PR description.
+//
+// `review` runs `pnpm run review:local`. `ship` pushes the branch and marks
+// its draft pull request ready, only when `check`, `browser`, and `review`
+// passed at the current commit. `pr:ship` (the step `ship-all`) runs merge,
+// review, check, browser, report, and ship, and stops at the first failure.
+// `swamp workflow run pr-ship` runs the same steps.
+//
 // The results are kept for one commit only, in the Git directory, so a new
-// commit makes `report` fail until the checks run again.
+// commit makes `report` and `ship` fail until the checks run again.
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -25,6 +34,7 @@ interface CheckRecord {
   checks: {
     check?: { status: "passed" } | null;
     browser?: BrowserResult | null;
+    review?: { status: "passed" } | null;
   };
 }
 
@@ -200,12 +210,112 @@ function report() {
     `Checks at ${head().slice(0, 12)}, after a merge of origin/main (${command("rev-parse", "origin/main").stdout.slice(0, 12)}):\n- \`pnpm run check\`: passed\n- \`pnpm run test:browser\`: ${result.status === "passed" ? `passed (${files})` : "not needed (no change matches the rules in scripts/pr-ready.ts)"}`,
   );
 }
+function review() {
+  clean();
+  record("review", null);
+  const result = spawnSync("pnpm", ["run", "review:local"], {
+    stdio: "inherit",
+  });
+  if (result.status === 0) {
+    record("review", { status: "passed" });
+  } else if (result.status === 1) {
+    fail(
+      "The local review has open findings. Fix them, commit, and run the step again.",
+    );
+  } else {
+    fail(
+      "The local review did not finish. Read its output, then run the step again.",
+    );
+  }
+}
+// The remote URL is read from the config, because `git remote get-url`
+// applies insteadOf rules and can return a URL that is not on GitHub.
+function repository() {
+  const url = command("config", "--get", "remote.origin.url").stdout;
+  const match = url.match(
+    /^(?:git@github\.com:|https:\/\/github\.com\/)([^/]+)\/([^/]+?)(?:\.git)?$/,
+  );
+  if (!match) {
+    fail(`The origin remote is not a GitHub repository: ${url}`);
+  }
+  return { owner: match[1]!, name: match[2]! };
+}
+function ship() {
+  clean();
+  const branch = command("branch", "--show-current").stdout;
+  if (!branch || branch === "main") {
+    fail("Use a feature branch. HEAD must not be detached or on main.");
+  }
+  if (!containsMain()) {
+    fail("Run the merge step first. The branch does not contain origin/main.");
+  }
+  const file = command("rev-parse", "--git-path", "pr-ready.json").stdout;
+  if (!existsSync(file)) {
+    fail("Run the review, check, and browser steps first. No record exists.");
+  }
+  const value = JSON.parse(readFileSync(file, "utf8")) as CheckRecord;
+  if (value.head !== head()) {
+    fail("HEAD changed. Run the review, check, and browser steps again.");
+  }
+  for (const name of ["review", "check", "browser"] as const) {
+    if (!value.checks[name]) {
+      fail(`Run the ${name} step first. It has no pass for this commit.`);
+    }
+  }
+  const { owner, name } = repository();
+  const found = spawnSync(
+    "gh",
+    [
+      "api",
+      `repos/${owner}/${name}/pulls?head=${owner}:${encodeURIComponent(branch)}&state=open`,
+    ],
+    { encoding: "utf8" },
+  );
+  if (found.error || found.status !== 0) {
+    fail(`gh could not list the pull requests. ${found.stderr ?? ""}`);
+  }
+  const [pull] = JSON.parse(found.stdout) as {
+    number: number;
+    draft: boolean;
+    html_url: string;
+  }[];
+  if (!pull) {
+    fail("Open a draft pull request first.");
+  }
+  // A full ref, with no -u, so that push.default cannot send the commits to
+  // another branch.
+  const pushed = spawnSync(
+    "git",
+    ["push", "origin", `HEAD:refs/heads/${branch}`],
+    { stdio: "inherit" },
+  );
+  if (pushed.error || pushed.status !== 0) {
+    fail("The push failed. Read its output, then run the step again.");
+  }
+  if (pull.draft) {
+    const ready = spawnSync(
+      "gh",
+      ["pr", "ready", String(pull.number), "--repo", `${owner}/${name}`],
+      { stdio: "inherit" },
+    );
+    if (ready.error || ready.status !== 0) {
+      fail("gh could not mark the pull request ready. Run the step again.");
+    }
+  }
+  console.log(pull.html_url);
+}
 const steps: Record<string, () => void> = { merge, check, browser, report };
+const others: Record<string, () => void> = {
+  review,
+  ship,
+  "ship-all": () =>
+    [merge, review, check, browser, report, ship].forEach((s) => s()),
+};
 const step = process.argv[2] ?? "all";
 if (step === "all") {
   Object.values(steps).forEach((runStep) => runStep());
-} else if (steps[step]) {
-  steps[step]?.();
+} else if (steps[step] ?? others[step]) {
+  (steps[step] ?? others[step])?.();
 } else {
-  fail("Use merge, check, browser, report, or all.");
+  fail("Use merge, check, browser, report, all, review, ship, or ship-all.");
 }

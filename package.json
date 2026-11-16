@@ -48,6 +48,7 @@
     "format:check": "prettier --check .",
     "prepare": "simple-git-hooks",
     "pr:ready": "node scripts/pr-ready.ts",
+    "pr:ship": "node scripts/pr-ready.ts ship-all",
     "issues:join": "node scripts/issues-join.ts",
     "test:browser:mutate": "node scripts/mutate-black-box-test.ts"
   },
