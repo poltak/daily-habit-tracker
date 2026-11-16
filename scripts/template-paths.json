@@ -50,6 +50,7 @@
   "templateOwned": [
     "docs/agents/decisions/",
     "docs/agents/sync.md",
+    "docs/agents/optimistic-ui.md",
     "frontend/src/features/core/tests/browser/audio-rendering.spec.ts",
     "AGENTS.md",
     ".gitattributes",

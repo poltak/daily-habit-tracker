@@ -20,6 +20,8 @@ local parts. [UI components](ui-components.md) has the rules.
   and the one-line sidebar entry.
 - [UI components](ui-components.md): the shared components, the theme, and the
   rules for UI. Read before writing or changing UI in `frontend`.
+- [Optimistic UI](optimistic-ui.md): change state before async business work,
+  correct failures, and show them at the place of the change.
 - [UI style guide](ui-style-guide.md): the tokens and classes that each coss
   part uses, generated from coss. Read before writing markup that coss does
   not supply.

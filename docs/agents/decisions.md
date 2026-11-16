@@ -10,6 +10,15 @@ entry to the choice, the reason, and any rule that follows from it.
 "The first project" below is the first application that started from the
 template. Some reasons come from what happened in it.
 
+## Use an optimistic UI pattern, not a wrapper
+
+User actions change UI state before async business work. Each action decides
+how to correct state on failure. There is no required optimistic helper, and
+the Logic core does not change. Show failures at the place of the change for
+now. A future template error tracking feature will receive failures and keep
+their history. That feature needs a separate PR and data model approval.
+This change supplies documentation only. See [optimistic UI](optimistic-ui.md).
+
 ## Record project reasons for shared starter changes
 
 `docs/agents/project/template-changes.json` maps each changed shared starter
