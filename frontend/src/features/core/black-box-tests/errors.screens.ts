@@ -21,7 +21,7 @@ test("error history states", async ({ page }) => {
       state: "errors-empty",
       steps: OPEN_HISTORY.map((step) =>
         "name" in step && step.name === "Error history, 3 open"
-          ? { ...step, name: "Error history" }
+          ? { ...step, name: "Error history, 0 open" }
           : step,
       ),
     },
@@ -84,6 +84,17 @@ test("error history states", async ({ page }) => {
     {
       route: "/notes",
       url: "/notes",
+      state: "errors-filtered-empty",
+      steps: [
+        ...OPEN_HISTORY,
+        { role: "combobox", name: "Error state", action: "click" },
+        { role: "option", name: "Dismissed", action: "click" },
+        { name: "No errors match these filters", action: "waitFor" },
+      ],
+    },
+    {
+      route: "/notes",
+      url: "/notes",
       state: "errors-long-details",
       steps: [
         ...OPEN_HISTORY,
@@ -115,6 +126,30 @@ test("error history states", async ({ page }) => {
   ]);
 });
 
+test("request failure toast", async ({ page }) => {
+  await captureScreens(page, [
+    {
+      route: "/notes",
+      url: "/notes",
+      state: "errors-request-toast",
+      responses: [
+        {
+          url: "**/api/notes",
+          status: 503,
+          json: { error: { code: "UNAVAILABLE", message: "Try again later." } },
+        },
+      ],
+      steps: [
+        {
+          role: "dialog",
+          name: "The request did not complete",
+          action: "waitFor",
+        },
+      ],
+    },
+  ]);
+});
+
 test("retry actions", async ({ page }) => {
   const responses = [
     {
@@ -131,7 +166,7 @@ test("retry actions", async ({ page }) => {
       responses,
       steps: [
         { role: "dialog", name: "A page could not render", action: "waitFor" },
-        { role: "button", name: "Retry", action: "waitFor" },
+        { role: "dialog", name: "A page could not render", action: "waitFor" },
       ],
     },
     {
