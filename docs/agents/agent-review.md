@@ -187,6 +187,16 @@ to the models and reviews only the commits after the first run, as the master
 comment does in CI. A change of the title or the description makes it read
 each change again.
 
+A model reports only some instances of a rule in each run, so a later run
+that reads only new commits can miss an instance that an earlier run did not
+report. CI reads each change of a pull request that is newly ready, and finds
+it. `pnpm run review:local --full` ends this gap. It reads each change, and it
+still gives the open issues to the models. When a full-scope run already
+passed at the current head, it prints that a full review already passed, calls
+no model, and exits with 0. A run that reads each change, with no failed model
+and no open finding, counts as that pass. Any other argument stops the command
+with code 2.
+
 | Exit code | Meaning                                                        |
 | --------- | -------------------------------------------------------------- |
 | 0         | No finding is open, and no model failed. Notes do not fail.    |

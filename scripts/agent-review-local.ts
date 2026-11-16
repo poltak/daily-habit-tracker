@@ -47,6 +47,7 @@ interface LocalState extends ReviewState {
   base?: string | undefined;
   reviewed?: string | undefined;
   descriptionHash: string;
+  fullHead?: string | undefined;
 }
 
 interface PullInfo {
@@ -174,6 +175,12 @@ function printIssue(issue: Issue): void {
 }
 
 async function review(): Promise<number> {
+  const args = process.argv.slice(2).filter((argument) => argument !== "--");
+  if (args.length > 1 || (args[0] !== undefined && args[0] !== "--full")) {
+    console.log("Usage: pnpm run review:local [--full]");
+    return 2;
+  }
+  const full = args[0] === "--full";
   if (git("status", "--porcelain", "--", ".", ":!.agent-review") !== "") {
     console.log(
       "The working tree has changes. The review reads the committed head, so commit first.",
@@ -203,16 +210,24 @@ async function review(): Promise<number> {
 
   const file = stateFile(branch);
   const saved = readState(file);
+  if (full && saved?.fullHead === head) {
+    console.log(`A full review already passed at ${head.slice(0, 12)}.`);
+    return 0;
+  }
   const earlier: EarlierReview | undefined = saved && {
     head: saved.head,
     comment: 0,
     master: false,
     issues: saved.issues,
-    reviewed: saved.reviewed,
-    base: saved.base,
+    // Without `reviewed` and `base`, `scopeOf()` reads each change.
+    reviewed: full ? undefined : saved.reviewed,
+    base: full ? undefined : saved.base,
   };
   const descriptionHash = hashOf(title, body);
   const settings = workflowSettings();
+  if (full) {
+    console.log("A full review, because --full was given.");
+  }
 
   const directory = mkdtempSync(path.join(os.tmpdir(), "agent-review-local-"));
   const event: ReviewEvent = {
@@ -289,6 +304,7 @@ async function review(): Promise<number> {
     open: issues.filter(isOpen).length,
   };
   const failed = models.filter((model) => model.state === "failed");
+  const passed = failed.length === 0 && blockers === 0;
   const next: LocalState = {
     head,
     base: read.base,
@@ -299,6 +315,12 @@ async function review(): Promise<number> {
     // see the new description as an edit and read each change again.
     descriptionHash:
       failed.length > 0 && saved ? saved.descriptionHash : descriptionHash,
+    fullHead:
+      passed && scope.from === scope.base
+        ? head
+        : saved?.fullHead === head
+          ? saved.fullHead
+          : undefined,
   };
   mkdirSync(path.dirname(file), { recursive: true });
   writeFileSync(file, JSON.stringify(next, null, 2));

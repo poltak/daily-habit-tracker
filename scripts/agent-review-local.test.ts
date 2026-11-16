@@ -92,8 +92,10 @@ async function localReview({
   claude = { findings: [] },
   codex = { findings: [] },
   env = {},
+  args = [],
 }: {
   repo: Setup;
+  args?: string[];
   body?: string;
   claude?: Record<string, unknown>;
   codex?: Record<string, unknown>;
@@ -107,7 +109,7 @@ async function localReview({
   await writeFile(path.join(directory, "calls.txt"), "");
   const result = spawnSync(
     process.execPath,
-    ["scripts/agent-review-local.ts"],
+    ["scripts/agent-review-local.ts", ...args],
     {
       cwd: directory,
       encoding: "utf8",
@@ -288,4 +290,47 @@ test("the local review refuses a working tree with changes, and calls no model",
       .length,
     0,
   );
+});
+
+const modelCalls = (review: Review) =>
+  review.calls.filter((call) => ["claude", "codex"].includes(call.call));
+
+test("--full reads each change after an earlier run, and still gives the open issues to the models", async (context) => {
+  const repo = await localRepository(context);
+  await localReview({ repo, claude: { findings: [overrideFinding] } });
+  await writeFile(path.join(repo.directory, "src/more.md"), "# More\n");
+  commitAll(repo.directory, "More");
+
+  const full = await localReview({
+    repo,
+    args: ["--full"],
+    claude: { findings: [], earlier: [{ id: "F1", status: "addressed" }] },
+    codex: { findings: [], earlier: [{ id: "F1", status: "addressed" }] },
+  });
+  assert.equal(full.status, 0, full.output);
+  assert.match(full.output, /A full review, because --full was given\./);
+  assert.match(full.output, /look for new problems in each change/);
+  assert.match(
+    argAfter(callOf(full, "claude").args, "-p"),
+    /1 finding and 0 notes are open/,
+  );
+});
+
+test("--full calls no model after a full-scope pass at the same head", async (context) => {
+  const repo = await localRepository(context);
+  const first = await localReview({ repo });
+  assert.equal(first.status, 0, first.output);
+
+  const full = await localReview({ repo, args: ["--full"] });
+  assert.equal(full.status, 0, full.output);
+  assert.match(full.output, /A full review already passed at /);
+  assert.equal(modelCalls(full).length, 0);
+});
+
+test("an unknown argument exits with 2 and calls no model", async (context) => {
+  const repo = await localRepository(context);
+  const review = await localReview({ repo, args: ["--partial"] });
+  assert.equal(review.status, 2, review.output);
+  assert.match(review.output, /Usage: pnpm run review:local \[--full\]/);
+  assert.equal(modelCalls(review).length, 0);
 });
