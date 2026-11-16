@@ -152,10 +152,16 @@ test("narrow live audio moves each retained sample by one bar step per 50 ms", a
   await page.setViewportSize({ width: 390, height: 844 });
   await page.clock.install();
   await page.addInitScript(() => {
+    const requestFrame = window.requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = (callback) =>
+      requestFrame((time) => {
+        Reflect.set(window, "frameTime", time);
+        callback(time);
+      });
     const clearRect = CanvasRenderingContext2D.prototype.clearRect;
     CanvasRenderingContext2D.prototype.clearRect = function (...args) {
       const frames = (Reflect.get(this.canvas, "frames") ?? []) as unknown[];
-      frames.push({ time: performance.now(), bars: [] });
+      frames.push({ time: Number(Reflect.get(window, "frameTime")), bars: [] });
       Reflect.set(this.canvas, "frames", frames);
       clearRect.apply(this, args);
     };
