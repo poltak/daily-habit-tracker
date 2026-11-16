@@ -102,8 +102,7 @@ Paths below start at frontend/src/features/core/ui/.
 
 Use these registries for shared parts that coss does not supply, composed
 shadcn parts, and approved forks. Each list names files only in its own
-folder. The template error sidebar also lists its provider and ErrorsLogic
-from core/ui so that its imports are included in an install. Names must be unique across both lists. Show parts from both in
+folder. Names must be unique across both lists. Show parts from both in
 /components. Run pnpm run check:registry to check and build both lists.
 For an older project, move project items out of registry.json into
 registry.project.json and move their source into project-registry/. The
@@ -244,3 +243,5 @@ write pointer drag logic. The four dnd-kit packages have exact pins in
 frontend/package.json. The sortable part supplies the old global JSX type
 names that dnd-kit needs, as aliases to React's JSX types. Type checking of
 dependency declarations stays on.
+
+An icon-only sidebar entry has a tooltip with its name and an aria-label with its name and state.

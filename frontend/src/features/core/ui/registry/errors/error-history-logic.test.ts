@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ErrorHistoryLogic } from "./error-history-logic.js";
-import { setupLogicTest } from "../tests/full-application.js";
+import { setupLogicTest } from "../../../tests/full-application.js";
 
 describe("ErrorHistoryLogic", () => {
   it("filters stored errors by level, state, and the last-seen time", async () => {

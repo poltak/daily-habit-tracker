@@ -1,12 +1,12 @@
 import { describe, expect, it, onTestFinished } from "vitest";
 import { ErrorsLogic } from "./errors-logic.js";
-import { toastManager } from "./coss/toast.js";
-import type { ErrorCapture } from "../services/types.js";
+import { toastManager } from "../../coss/toast.js";
+import type { ErrorCapture } from "../../../services/types.js";
 import {
   setupLogicTest,
   type LogicTestParams,
   type TestDatabase,
-} from "../tests/full-application.js";
+} from "../../../tests/full-application.js";
 
 const REPORT: ErrorCapture = {
   level: "error",
@@ -50,7 +50,7 @@ describe("ErrorsLogic", () => {
     expect(logic.state.syncState).toEqual("success");
     expect(await readErrors(backend.db)).toEqual([]);
     const held = transport.holdNextRequest();
-    const capture = frontend.services.errorCapture.capture(REPORT);
+    const capture = logic.capture(REPORT);
     expect(logic.state.syncState).toEqual("running");
     expect(logic.state.errors).toMatchObject([{ ...REPORT, count: 1 }]);
     await held.reached;
@@ -262,7 +262,7 @@ describe("ErrorsLogic", () => {
       param: { errorId: foreign.id },
     });
     expect(refused.status).toEqual(404);
-    await frontend.services.errorCapture.resolve(REPORT.key);
+    await logic.resolve(REPORT.key);
     expect(await readErrors(backend.db)).toMatchObject([
       { id: foreign.id, userId: other.id, resolvedAt: null, dismissedAt: null },
     ]);

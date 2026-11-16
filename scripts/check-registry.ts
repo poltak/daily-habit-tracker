@@ -35,13 +35,6 @@ export async function readRegistries(root: string) {
       throw new Error(`${filename}: items must be an array.`);
     }
     const directory = `frontend/src/features/core/ui/${layer}/`;
-    const supportFiles =
-      filename === "registry.json"
-        ? new Set([
-            "frontend/src/features/core/ui/error-tracking-provider.tsx",
-            "frontend/src/features/core/ui/errors-logic.ts",
-          ])
-        : new Set<string>();
     const sources = new Set<string>();
     for (const item of registry.items) {
       if (names.has(item.name)) {
@@ -52,7 +45,7 @@ export async function readRegistries(root: string) {
       names.add(item.name);
       for (const file of item.files) {
         if (
-          (!file.path.startsWith(directory) && !supportFiles.has(file.path)) ||
+          !file.path.startsWith(directory) ||
           path.posix.normalize(file.path) !== file.path ||
           file.path.includes("\\")
         ) {
@@ -61,9 +54,7 @@ export async function readRegistries(root: string) {
           );
         }
         const resolved = await realpath(path.join(root, file.path));
-        const allowedDirectory = supportFiles.has(file.path)
-          ? path.dirname(path.join(root, file.path))
-          : path.resolve(root, directory);
+        const allowedDirectory = path.resolve(root, directory);
         if (!resolved.startsWith(allowedDirectory + path.sep)) {
           throw new Error(
             `${filename}: ${file.path} must not link outside ${directory}.`,
@@ -80,7 +71,11 @@ export async function readRegistries(root: string) {
       }
       throw error;
     })) {
-      if (/\.(tsx?|css)$/.test(file) && !sources.has(directory + file)) {
+      if (
+        /\.(tsx?|css)$/.test(file) &&
+        !/\.test\.tsx?$/.test(file) &&
+        !sources.has(directory + file)
+      ) {
         throw new Error(
           `${directory}${file}: Add this part to ${filename}. Move project items out of registry.json into registry.project.json and project-registry/.`,
         );

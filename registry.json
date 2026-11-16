@@ -21,6 +21,14 @@
         {
           "path": "frontend/src/features/core/ui/registry/errors/error-history.tsx",
           "type": "registry:ui"
+        },
+        {
+          "path": "frontend/src/features/core/ui/registry/errors/error-history-logic.ts",
+          "type": "registry:ui"
+        },
+        {
+          "path": "frontend/src/features/core/ui/registry/errors/types.ts",
+          "type": "registry:ui"
         }
       ]
     },
@@ -35,7 +43,9 @@
         "@coss/sidebar",
         "@coss/sheet",
         "@coss/alert",
-        "@coss/spinner"
+        "@coss/spinner",
+        "@coss/tooltip",
+        "@coss/toast"
       ],
       "files": [
         {
@@ -47,11 +57,11 @@
           "type": "registry:ui"
         },
         {
-          "path": "frontend/src/features/core/ui/error-tracking-provider.tsx",
+          "path": "frontend/src/features/core/ui/registry/errors/error-tracking-provider.tsx",
           "type": "registry:ui"
         },
         {
-          "path": "frontend/src/features/core/ui/errors-logic.ts",
+          "path": "frontend/src/features/core/ui/registry/errors/errors-logic.ts",
           "type": "registry:ui"
         }
       ]

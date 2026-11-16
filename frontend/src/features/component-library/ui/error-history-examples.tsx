@@ -1,4 +1,4 @@
-import type { TrackedErrorView } from "../../errors/types.js";
+import type { TrackedErrorView } from "../../core/ui/registry/errors/types.js";
 import {
   Card,
   CardDescription,

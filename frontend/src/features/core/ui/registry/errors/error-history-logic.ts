@@ -1,7 +1,7 @@
 import { Logic } from "@app/common/features/core/logic/logic";
 import type { ErrorLevel } from "@app/common/features/core/errors/types";
-import type { FrontendLogicProps } from "../logic/types.js";
-import type { TrackedErrorView } from "../../errors/types.js";
+import type { FrontendLogicProps } from "../../../logic/types.js";
+import type { TrackedErrorView } from "./types.js";
 
 type ErrorStateFilter = "all" | "open" | "resolved" | "dismissed";
 type ErrorTimeFilter = "all" | "day" | "week";
