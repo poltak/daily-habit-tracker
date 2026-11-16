@@ -271,6 +271,7 @@ export function ErrorHistory({
                             aria-label={`Dismiss ${error.title}`}
                             onClick={(event) => {
                               const button = event.currentTarget;
+                              const ownerDocument = button.ownerDocument;
                               const root = button.closest(
                                 "[data-error-history]",
                               );
@@ -282,6 +283,22 @@ export function ErrorHistory({
                               const index = buttons.indexOf(button);
                               const target =
                                 buttons[index + 1] ?? buttons[index - 1];
+                              let focusTarget: HTMLElement | null = null;
+                              let focusMoved = false;
+                              const noteFocus = (focusEvent: FocusEvent) => {
+                                if (
+                                  focusEvent.target !== focusTarget &&
+                                  focusEvent.target !== ownerDocument.body &&
+                                  focusEvent.target !==
+                                    root?.closest('[role="dialog"]')
+                                ) {
+                                  focusMoved = true;
+                                }
+                              };
+                              ownerDocument.addEventListener(
+                                "focusin",
+                                noteFocus,
+                              );
                               let dismissal: void | Promise<void> = undefined;
                               flushSync(() => {
                                 dismissal = onDismiss(error.id);
@@ -290,13 +307,35 @@ export function ErrorHistory({
                               void Promise.resolve(dismissal).then(() => {
                                 requestAnimationFrame(() =>
                                   requestAnimationFrame(() => {
+                                    ownerDocument.removeEventListener(
+                                      "focusin",
+                                      noteFocus,
+                                    );
                                     const restored =
                                       root?.querySelector<HTMLButtonElement>(
                                         `button[data-dismiss-error="${CSS.escape(error.renderId ?? error.id)}"]`,
                                       );
                                     if (restored) {
                                       logic.announceDismissal("");
-                                      restored.focus();
+                                      // The sheet takes focus when the empty title leaves the DOM.
+                                      if (
+                                        !focusMoved &&
+                                        focusTarget &&
+                                        !focusTarget.isConnected &&
+                                        ownerDocument.activeElement ===
+                                          root?.closest('[role="dialog"]')
+                                      ) {
+                                        focusTarget =
+                                          ownerDocument.activeElement as HTMLElement;
+                                      }
+                                      if (
+                                        ownerDocument.activeElement ===
+                                          focusTarget ||
+                                        ownerDocument.activeElement ===
+                                          ownerDocument.body
+                                      ) {
+                                        restored.focus();
+                                      }
                                     }
                                   }),
                                 );
@@ -308,6 +347,8 @@ export function ErrorHistory({
                                     return;
                                   }
                                   if (target?.isConnected) {
+                                    focusTarget = target;
+                                    focusMoved = false;
                                     target.focus();
                                   } else {
                                     const fallback =
@@ -317,6 +358,8 @@ export function ErrorHistory({
                                       root?.querySelector<HTMLElement>(
                                         "li button",
                                       );
+                                    focusTarget = fallback ?? null;
+                                    focusMoved = false;
                                     fallback?.focus();
                                   }
                                 }),

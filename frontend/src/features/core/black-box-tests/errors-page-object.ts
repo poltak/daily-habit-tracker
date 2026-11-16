@@ -126,6 +126,17 @@ export class ErrorsPageObject {
       .click();
   }
 
+  get levelFilter(): Locator {
+    return this.page.getByRole("combobox", {
+      name: "Error level",
+      exact: true,
+    });
+  }
+
+  async focusLevelFilter(): Promise<void> {
+    await this.levelFilter.focus();
+  }
+
   get dismissalStatus(): Locator {
     return this.page.getByRole("status", {
       name: "Dismissal status",

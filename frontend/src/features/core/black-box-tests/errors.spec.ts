@@ -139,3 +139,21 @@ test("dismiss keeps focus in a populated list with All states selected", async (
   await expect(errors.rows).toHaveCount(1);
   await expect(errors.debugButton).toBeFocused();
 });
+
+test("a failed dismissal keeps focus on the filter the user selected", async ({
+  page,
+  failDismissal,
+}) => {
+  const errors = new ErrorsPageObject(page);
+  await errors.failRequestOffline();
+  await errors.open();
+  const release = await failDismissal();
+  await errors.dismissFirst();
+  await expect(errors.empty).toBeFocused();
+  await errors.focusLevelFilter();
+  await expect(errors.levelFilter).toBeFocused();
+  release();
+  await expect(errors.rows).toHaveCount(1);
+  await expect(errors.dismissalStatus).toHaveText("");
+  await expect(errors.levelFilter).toBeFocused();
+});

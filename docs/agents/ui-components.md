@@ -231,7 +231,7 @@ not a selector of generated markup.
 
 When an action removes the focused control from a list, move focus to the same
 control in the next row, else the previous row, else the empty state.
-When the action fails and the control comes back, move focus back to it.
+When the action fails and the control comes back, move focus back to it only if focus is still where the action left it.
 
 pnpm run check:coss compares the combined template and project list with the
 complete generated folder and CSS. It rejects missing, changed, or extra files
