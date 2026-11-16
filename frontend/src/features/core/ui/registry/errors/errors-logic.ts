@@ -237,16 +237,16 @@ export class ErrorsLogic extends Logic<ErrorsProps, ErrorsState> {
                   : row,
               ),
             });
-            void this.capture({
-              level: "error",
-              key: "errors:dismiss",
-              title: "The error could not be dismissed",
-              message:
-                failure instanceof Error ? failure.message : String(failure),
-              source: "frontend",
-              path: null,
-              details: {},
+            const row = this.state.errors.find(
+              (row) =>
+                row.id === change.id ||
+                row.id === this.serverIds.get(change.id),
+            );
+            this.deps.notifications.add({
+              type: "error",
+              title: `"${row?.title ?? "Error"}" could not be dismissed`,
             });
+            continue;
           } else if (
             failure instanceof ApiRequestError &&
             failure.status >= 400 &&
@@ -255,6 +255,15 @@ export class ErrorsLogic extends Logic<ErrorsProps, ErrorsState> {
             this.pending.shift();
             continue;
           }
+          const title =
+            change.type === "capture"
+              ? change.report.title
+              : (this.state.errors.find((row) => row.key === change.key)
+                  ?.title ?? "Error");
+          this.deps.notifications.add({
+            type: "error",
+            title: `"${title}" could not be saved to history`,
+          });
           throw failure;
         }
       }

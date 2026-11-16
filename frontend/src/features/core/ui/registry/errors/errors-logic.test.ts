@@ -273,6 +273,14 @@ describe("ErrorsLogic", () => {
   it("does not change history on a failed dismissal and can send it again", async () => {
     const { logic, frontend, backend, transport } = await setupTest();
     await frontend.services.errorCapture.capture(REPORT);
+    await logic.capture({ ...REPORT, key: "second", title: "Second error" });
+    const before = logic.state.errors;
+    const notices: unknown[] = [];
+    onTestFinished(
+      toastManager[" subscribe"]((event) => {
+        if (event.action === "add") notices.push(event.options);
+      }),
+    );
     transport.goOffline();
     const id = logic.state.errors[0]?.id ?? "";
     const dismiss = logic.dismiss(id);
@@ -280,13 +288,19 @@ describe("ErrorsLogic", () => {
       logic.state.errors.find((row) => row.id === id)?.dismissedAt,
     ).not.toEqual(null);
     await dismiss;
-    expect(logic.state.syncState).toEqual("error");
+    expect(logic.state.syncState).toEqual("success");
+    expect(logic.state.syncError).toEqual(null);
+    expect(logic.state.errors).toEqual(before);
+    expect(notices).toMatchObject([
+      { title: '"Second error" could not be dismissed' },
+    ]);
+    expect(await readErrors(backend.db)).toHaveLength(2);
     expect(
       logic.state.errors.find((row) => row.id === id)?.dismissedAt,
     ).toEqual(null);
     expect(
       logic.state.errors.some((row) => row.key === "errors:dismiss"),
-    ).toEqual(true);
+    ).toEqual(false);
     expect((await readErrors(backend.db))[0]?.dismissedAt).toEqual(null);
     transport.goOnline();
     await logic.dismiss(id);

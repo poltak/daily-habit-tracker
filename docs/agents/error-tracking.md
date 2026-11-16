@@ -43,8 +43,9 @@ send does not throw into the caller or produce another report.
 
 Keys from all sources are limited to 500 characters at capture and resolution.
 A history report rejected with a 4xx response leaves the send queue so later
-changes can continue. A failed dismissal restores the row and reports the failure
-through capture. It needs a new dismissal attempt.
+changes can continue. A failed dismissal restores the row at its place and shows a live toast that
+names the error. It needs a new dismissal attempt. Failures of history writes
+show a live toast only. They do not add a history row or change the open count.
 
 ## Automatic capture
 
