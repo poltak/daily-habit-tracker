@@ -120,7 +120,7 @@ test("retry actions", async ({ page }) => {
     {
       url: "**/api/notes",
       status: 200,
-      json: { notes: [{ id: "broken", title: { invalid: true }, body: "" }] },
+      json: { notes: null },
     },
   ];
   await captureScreens(page, [
@@ -131,6 +131,7 @@ test("retry actions", async ({ page }) => {
       responses,
       steps: [
         { role: "dialog", name: "A page could not render", action: "waitFor" },
+        { role: "button", name: "Retry", action: "waitFor" },
       ],
     },
     {
