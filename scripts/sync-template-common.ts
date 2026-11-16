@@ -65,6 +65,7 @@ export interface TemplatePaths {
   withExample: string[];
   projectOwned: string[];
   templateOwned?: string[];
+  sharedStarter?: string[];
 }
 
 /** What `apply` stopped at: the commit, its conflicts, and the start. */

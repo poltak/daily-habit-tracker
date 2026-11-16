@@ -22,6 +22,7 @@
     "check:vendor": "node scripts/check-vendor.ts",
     "check:coss-css": "node scripts/check-coss-css.ts",
     "check:style-guide": "node scripts/coss-style-guide.ts --check",
+    "check:template-paths": "node scripts/check-template-paths.ts",
     "check:registry": "node scripts/check-registry.ts",
     "node-version:check": "node scripts/check-node-version.ts",
     "build": "pnpm --filter backend... run build && VITE_API_BASE_URL= pnpm --filter frontend run build",

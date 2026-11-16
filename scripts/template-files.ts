@@ -62,6 +62,9 @@ const ISSUES_DIRECTORY = ".beads/";
  *   rule of the project, such as `lint.project.json` and the hooks of
  *   `.agents/project-hooks/`. The hook and the check below read this list
  *   too. A sync does not read it.
+ * - `sharedStarter`: editable starter files. A sync offers changes through
+ *   its normal three-way merge. This declaration does not skip a change or
+ *   require an ownership approval.
  * - `templateOwned`: files that a project takes from the template and does
  *   not change, unless the project's `ownPaths` names them.
  *   `.agents/hooks/guard-template-owned-files.ts` and

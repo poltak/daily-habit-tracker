@@ -77,6 +77,16 @@ Block page and data targets stay inside that folder. The installer treats
 block pages as components so the Vite CLI does not skip them. Each vendor folder has
 its upstream LICENSE, which the installer checks by SHA-256.
 
+## Composition inputs
+
+The shared `AppRoutes` accepts `publicRoutes`, `protectedRoutes`, and
+`layout` props. A project supplies its route elements and signed-in layout
+from its app entry. The session gate still wraps protected routes. Without
+these props, the template uses its login, component library, and notes routes.
+`ComponentLibraryPage` accepts `sections` for a project gallery. Its own
+examples and Logic stay shared. The frontend app types and live and test
+composition remain editable starter files.
+
 ## Generated source
 
 Paths below start at frontend/src/features/core/ui/.
