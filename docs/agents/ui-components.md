@@ -218,6 +218,9 @@ use CardHeader and CardTitle, as p-card-2 does. Do not restyle stock parts.
 Put alert buttons in AlertAction after AlertDescription, as p-alert-3 does.
 Mount one ToastProvider and one TooltipProvider around AppRoutes in main.tsx.
 Do not add gallery providers or disable the stock toast timeout.
+A toast title can hold user or error text. Make sure that it wraps. Truncating it by length does not stop overflow when the text has no spaces.
+The app sets `wrap-anywhere` through the stock ToastProvider `portalProps`.
+Toast text inherits this Tailwind rule without a change to generated source.
 
 Use Button loading for busy actions, also through a render prop. Sidebar Buttons
 use variant="ghost" and justify-start to match the other rows. Keep the
