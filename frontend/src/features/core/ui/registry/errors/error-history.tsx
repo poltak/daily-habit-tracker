@@ -257,7 +257,6 @@ export function ErrorHistory({
                           <Button
                             size="sm"
                             variant="ghost"
-                            disabled={busy}
                             data-dismiss-error
                             aria-label={`Dismiss ${error.title}`}
                             onClick={(event) => {
