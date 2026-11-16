@@ -125,7 +125,7 @@ describe("Error delivery", () => {
       .selectFrom("trackedError")
       .selectAll()
       .execute();
-    const notices: unknown[] = [];
+    const notices: { actionProps?: { onClick?: () => void } }[] = [];
     onTestFinished(
       toastManager[" subscribe"]((event) => {
         if (event.action === "add") {
@@ -146,6 +146,7 @@ describe("Error delivery", () => {
       await backend.db.selectFrom("trackedError").selectAll().execute(),
     ).toEqual(before);
     transport.goOnline();
+    notices[0]?.actionProps?.onClick?.();
     await logic.sync();
     expect(logic.state.syncState).toEqual("success");
     expect(
