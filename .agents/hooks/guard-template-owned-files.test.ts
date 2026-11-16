@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, globSync } from "node:fs";
 import {
   mkdir,
   mkdtemp,
@@ -403,6 +403,9 @@ test("each template-owned path of this repository exists", async () => {
   );
 
   for (const entry of templateOwned) {
-    assert.ok(existsSync(path.join(repoRoot, entry)), `${entry} is missing`);
+    assert.ok(
+      globSync(entry, { cwd: repoRoot }).length > 0,
+      `${entry} is missing`,
+    );
   }
 });
