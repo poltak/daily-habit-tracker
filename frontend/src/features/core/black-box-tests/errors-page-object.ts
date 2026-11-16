@@ -33,15 +33,14 @@ export class ErrorsPageObject {
     await this.dialog.waitFor();
   }
 
-  async reloadHistory(): Promise<void> {
-    await this.close();
-    const reload = this.page.getByRole("button", {
-      name: "Retry history",
-      exact: true,
-    });
-    await reload.press("Enter");
-    await reload.waitFor({ state: "hidden" });
-    await this.open();
+  async waitForHistorySaved(): Promise<void> {
+    await this.page
+      .getByRole("button", {
+        name: "Retry history",
+        exact: true,
+        includeHidden: true,
+      })
+      .waitFor({ state: "detached" });
   }
 
   async close(): Promise<void> {

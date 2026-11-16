@@ -172,7 +172,7 @@ export function ErrorHistory({
             >
               {visible.map((error) => (
                 <li
-                  key={error.id}
+                  key={error.renderId ?? error.id}
                   className="flex min-w-0 flex-col gap-3 border-b pb-4 last:border-0 last:pb-0"
                   aria-label={error.title}
                 >

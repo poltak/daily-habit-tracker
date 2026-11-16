@@ -57,9 +57,13 @@ describe("Error delivery", () => {
     await held.reached;
     await frontend.services.errorCapture.capture(REPORT);
     expect(logic.state.errors).toHaveLength(1);
+    const renderId = logic.state.errors[0]?.renderId;
     held.release();
     await load;
     expect(logic.state.loadState).toEqual("success");
+    expect(logic.state.errors[0]?.renderId).toEqual(renderId);
+    await logic.load();
+    expect(logic.state.errors[0]?.renderId).toEqual(renderId);
     expect(logic.state.errors).toMatchObject([{ key: REPORT.key, count: 1 }]);
     expect(
       await backend.db.selectFrom("trackedError").select("id").execute(),

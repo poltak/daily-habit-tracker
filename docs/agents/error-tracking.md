@@ -95,6 +95,9 @@ exists only in the current browser session; the server never stores functions.
 The component library shows `ErrorHistory` with fake records for all levels.
 Both parts are in `registry.json`.
 
+ErrorsLogic keeps a local display ID when the server assigns the stored ID.
+ErrorHistory uses it as the row key so a send does not replace a focused control.
+
 ## Storage and privacy
 
 `tracked_error` has one owner per row. All read and write queries include the

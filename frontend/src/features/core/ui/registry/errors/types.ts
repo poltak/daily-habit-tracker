@@ -2,6 +2,7 @@ import type { ErrorReport } from "@app/common/features/core/errors/types";
 
 export interface TrackedErrorView extends ErrorReport {
   id: string;
+  renderId?: string;
   count: number;
   firstSeenAt: string;
   lastSeenAt: string;

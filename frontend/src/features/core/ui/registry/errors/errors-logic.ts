@@ -117,10 +117,21 @@ export class ErrorsLogic extends Logic<ErrorsProps, ErrorsState> {
         (error) => error.id.startsWith("local:") || !before.includes(error),
       );
       const changedIds = new Set(local.map((error) => error.id));
+      const renderIds = new Map(
+        this.state.errors.map((error) => [
+          error.id,
+          error.renderId ?? error.id,
+        ]),
+      );
       this.setState({
         errors: [
           ...local,
-          ...errors.filter((error) => !changedIds.has(error.id)),
+          ...errors
+            .filter((error) => !changedIds.has(error.id))
+            .map((error) => ({
+              ...error,
+              renderId: renderIds.get(error.id) ?? error.id,
+            })),
         ],
       });
       this.historyLoaded = true;
@@ -155,9 +166,11 @@ export class ErrorsLogic extends Logic<ErrorsProps, ErrorsState> {
       const existing = this.state.errors.find(
         (error) => error.key === report.key && isOpenError(error),
       );
+      const id = existing?.id ?? `local:${crypto.randomUUID()}`;
       const error: TrackedErrorView = {
         ...report,
-        id: existing?.id ?? `local:${crypto.randomUUID()}`,
+        id,
+        renderId: existing?.renderId ?? id,
         count: (existing?.count ?? 0) + 1,
         firstSeenAt: existing?.firstSeenAt ?? now,
         lastSeenAt: now,
@@ -347,7 +360,9 @@ export class ErrorsLogic extends Logic<ErrorsProps, ErrorsState> {
       }
       const { error } = await response.json();
       this.setState({
-        errors: this.state.errors.map((row) => (row.id === id ? error : row)),
+        errors: this.state.errors.map((row) =>
+          row.id === id ? { ...error, renderId: row.renderId ?? row.id } : row,
+        ),
         retryKeys: this.state.retryKeys.filter((key) => key !== error.key),
       });
       this.retries.delete(error.key);
