@@ -84,6 +84,40 @@ describe("Error delivery", () => {
     ).toEqual([{ key: REPORT.key }]);
   });
 
+  it("applies a resolution that arrives before the first history response", async () => {
+    const { logic, frontend, backend, transport } = await setupTest({
+      skipInitialization: true,
+    });
+    await frontend.api.errors.$post({ json: REPORT });
+    const held = transport.holdNextResponse();
+    const initialization = logic.initialize();
+    await held.reached;
+    await frontend.services.errorCapture.resolve(REPORT.key);
+    expect(logic.state.errors).toEqual([]);
+    expect(
+      (
+        await backend.db
+          .selectFrom("trackedError")
+          .select("resolvedAt")
+          .execute()
+      )[0]?.resolvedAt,
+    ).toEqual(null);
+    held.release();
+    await initialization;
+    expect(logic.state.loadState).toEqual("success");
+    expect(logic.state.errors).toMatchObject([
+      { key: REPORT.key, resolvedAt: expect.any(String) },
+    ]);
+    expect(
+      (
+        await backend.db
+          .selectFrom("trackedError")
+          .select("resolvedAt")
+          .execute()
+      )[0]?.resolvedAt,
+    ).toBeInstanceOf(Date);
+  });
+
   it("drops the retry callback when a repeated dismissal reaches the server", async () => {
     const { logic, frontend, backend, transport } = await setupTest();
     await frontend.services.errorCapture.capture({

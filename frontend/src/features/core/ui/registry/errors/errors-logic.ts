@@ -43,6 +43,8 @@ export class ErrorsLogic extends Logic<ErrorsProps, ErrorsState> {
     NonNullable<ErrorCapture["retry"]>
   >();
   private readonly serverIds = new Map<string, string>();
+  private historyLoaded = false;
+  private readonly earlyResolutions = new Set<string>();
   private syncPromise: Promise<void> | undefined;
 
   constructor(deps: ErrorsProps) {
@@ -74,6 +76,7 @@ export class ErrorsLogic extends Logic<ErrorsProps, ErrorsState> {
       }
       this.retries.clear();
       this.pending.length = 0;
+      this.earlyResolutions.clear();
     });
     this.setState({ isReady: true });
     if (this.deps.userId) {
@@ -118,6 +121,12 @@ export class ErrorsLogic extends Logic<ErrorsProps, ErrorsState> {
           ...errors.filter((error) => !changedIds.has(error.id)),
         ],
       });
+      this.historyLoaded = true;
+      const keys = [...this.earlyResolutions];
+      this.earlyResolutions.clear();
+      for (const key of keys) {
+        await this.receive({ type: "resolve", key });
+      }
     });
   }
 
@@ -140,6 +149,7 @@ export class ErrorsLogic extends Logic<ErrorsProps, ErrorsState> {
     const now = new Date().toISOString();
     if (event.type === "capture") {
       const { report } = event;
+      this.earlyResolutions.delete(report.key);
       const existing = this.state.errors.find(
         (error) => error.key === report.key && isOpenError(error),
       );
@@ -193,6 +203,9 @@ export class ErrorsLogic extends Logic<ErrorsProps, ErrorsState> {
           (error) => error.key === event.key && isOpenError(error),
         )
       ) {
+        if (this.deps.userId && !this.historyLoaded) {
+          this.earlyResolutions.add(event.key);
+        }
         return;
       }
       this.setState({
