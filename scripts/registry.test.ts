@@ -206,8 +206,11 @@ test("an absent project catalog does not hide unlisted project source", async (c
 test("includes the error sidebar provider and Logic in the template install", async (context) => {
   const sidebar = item("errors-sidebar-entry", "registry");
   sidebar.files.push(
-    { path: `${ui}/error-tracking-provider.tsx`, type: "registry:ui" },
-    { path: `${ui}/errors-logic.ts`, type: "registry:ui" },
+    {
+      path: `${ui}/registry/errors/error-tracking-provider.tsx`,
+      type: "registry:ui",
+    },
+    { path: `${ui}/registry/errors/errors-logic.ts`, type: "registry:ui" },
   );
   const directory = await fixture(context, [sidebar], []);
   const registries = await readRegistries(directory);
