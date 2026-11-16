@@ -1,6 +1,6 @@
 import { CircleXIcon } from "lucide-react";
 import { useLogicInstance } from "../../../logic/use-logic.js";
-import type { ErrorsLogic } from "../../errors-logic.js";
+import type { ErrorsLogic } from "./errors-logic.js";
 import { Alert, AlertAction, AlertDescription } from "../../coss/alert.js";
 import { Button } from "../../coss/button.js";
 import {
@@ -36,13 +36,13 @@ export function ErrorHistorySheet({ logic }: { logic: ErrorsLogic }) {
                 Loading error history…
               </output>
             )}
-            {(state.loadError || state.syncError || state.retryError) && (
+            {(state.loadError || state.syncError) && (
               <Alert variant="error">
                 <CircleXIcon aria-hidden="true" />
                 <AlertDescription>
                   {state.syncError
                     ? `The server did not save this change. ${state.syncError}`
-                    : (state.loadError ?? state.retryError)}
+                    : state.loadError}
                 </AlertDescription>
                 <AlertAction>
                   <Button
@@ -52,9 +52,28 @@ export function ErrorHistorySheet({ logic }: { logic: ErrorsLogic }) {
                       state.loadState === "running" ||
                       state.syncState === "running"
                     }
-                    aria-label="Reload error history"
                     onClick={() => {
                       void logic.load();
+                    }}
+                  >
+                    Reload history
+                  </Button>
+                </AlertAction>
+              </Alert>
+            )}
+            {state.retryError && state.retryKey && (
+              <Alert variant="error">
+                <CircleXIcon aria-hidden="true" />
+                <AlertDescription>{state.retryError}</AlertDescription>
+                <AlertAction>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    loading={state.retryState === "running"}
+                    onClick={() => {
+                      if (state.retryKey) {
+                        void logic.retry(state.retryKey);
+                      }
                     }}
                   >
                     Try again
