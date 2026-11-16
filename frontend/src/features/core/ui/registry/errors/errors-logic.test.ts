@@ -275,11 +275,14 @@ describe("ErrorsLogic", () => {
     await frontend.services.errorCapture.capture(REPORT);
     await logic.capture({ ...REPORT, key: "second", title: "Second error" });
     const before = logic.state.errors;
-    const notices: unknown[] = [];
+    const notices: { id: string }[] = [];
+    const closed: string[] = [];
     onTestFinished(
       toastManager[" subscribe"]((event) => {
         if (event.action === "add") {
           notices.push(event.options);
+        } else if (event.action === "close") {
+          closed.push(event.options.id);
         }
       }),
     );
@@ -312,6 +315,9 @@ describe("ErrorsLogic", () => {
     expect(
       (await readErrors(backend.db)).find((row) => row.id === id)?.dismissedAt,
     ).toBeInstanceOf(Date);
+    expect(closed).not.toContain(notices[0]?.id);
+    await logic.cleanup();
+    expect(closed).toContain(notices[0]?.id);
   });
 
   it("keeps records private to their user, including a dismissal with a foreign ID", async () => {
