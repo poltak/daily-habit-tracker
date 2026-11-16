@@ -73,9 +73,9 @@ export class ErrorsLogic extends Logic<ErrorsProps, ErrorsState> {
     this.registerCleanup(() => {
       for (const error of this.state.errors) {
         this.closeToast(error.key);
+        this.closeToast(`dismiss-failure:${error.key}`);
       }
       this.closeToast("history-sync");
-      this.closeToast("dismiss-failure");
       this.retries.clear();
       this.pending.length = 0;
       this.earlyResolutions.clear();
@@ -272,7 +272,7 @@ export class ErrorsLogic extends Logic<ErrorsProps, ErrorsState> {
             );
             this.deps.notifications.add({
               type: "error",
-              id: this.toastId("dismiss-failure"),
+              id: this.toastId(`dismiss-failure:${row?.key ?? change.id}`),
               title: `"${row?.title ?? "Error"}" could not be dismissed`,
             });
             continue;
