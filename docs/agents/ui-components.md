@@ -56,6 +56,13 @@ Paths below start at frontend/src/features/core/ui/.
 - registry/ holds shared parts that coss does not supply: a copied shadcn
   component, or a fork or new control that the person approved.
 
+Use vendor/<registry>/ for source copied from another shadcn-format registry,
+such as vendor/audiocn/ for audio hooks. Keep each registry's LICENSE file in
+its subfolder. Never edit or format the copied source. Put your own visual
+parts in registry/ and wrap the vendor source there. Pages must import the
+registry part, not vendor/ directly. The vendor folder is project-owned;
+lint, formatting, and the file-size limit skip it. Typecheck still covers it.
+
 Run pnpm exec node scripts/install-coss.ts <name> to install or refresh.
 Template names go in scripts/coss-components.json. Project additions go in
 scripts/coss-components.project.json. Add each template-generated file by exact

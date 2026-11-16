@@ -461,6 +461,7 @@
   "ignorePatterns": [
     "**/dist/**",
     "**/coverage/**",
-    "frontend/src/features/core/ui/coss/**"
+    "frontend/src/features/core/ui/coss/**",
+    "frontend/src/features/core/ui/vendor/**"
   ]
 }

@@ -21,6 +21,46 @@ import {
 const GUIDE = "docs/agents/guide.md";
 const OWNED = [GUIDE, "docs/agents/tests/", "backend/src/features/notes/"];
 
+test("keeps project vendor source and licenses through a template sync", async (context) => {
+  const { template, project } = await createProject(context);
+  const paths = JSON.parse(
+    await readFile(path.join(scriptsDirectory, "template-paths.json"), "utf8"),
+  );
+  const vendor = "frontend/src/features/core/ui/vendor/audiocn/";
+  const source = `${vendor}use-audio.ts`;
+  const license = `${vendor}LICENSE`;
+  await templateCommit({
+    template,
+    message: "Add vendor ownership rules",
+    files: { "scripts/template-paths.json": json(paths) },
+  });
+  sync(project, "plan");
+  assert.equal(sync(project, "apply").status, 0);
+  assert.equal(sync(project, "finish").status, 0);
+  await write(project, {
+    [source]: "upstream audio hook\n",
+    [license]: "upstream license\n",
+  });
+  commit(project, "Copy licensed audio hooks");
+  const tip = await templateCommit({
+    template,
+    message: "Change the application and add vendor examples",
+    files: {
+      "src/app.txt": "one\ntwo\nthree\nfour\nfive\n",
+      [source]: "a different upstream version\n",
+      [license]: "a different upstream license\n",
+    },
+  });
+  sync(project, "plan");
+  const applied = sync(project, "apply");
+  assert.equal(applied.status, 0, applied.output);
+  const finished = sync(project, "finish");
+  assert.equal(finished.status, 0, finished.output);
+  assert.equal((await readVersion(project)).commit, tip);
+  assert.equal(await readProjectFile(project, source), "upstream audio hook\n");
+  assert.equal(await readProjectFile(project, license), "upstream license\n");
+});
+
 test("keeps project coss files and their list while protecting template coss files", async (context) => {
   const { template, project } = await createProject(context);
   const paths = JSON.parse(

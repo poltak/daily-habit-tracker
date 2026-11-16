@@ -41,6 +41,7 @@
     "backend/src/features/core/database/pglite-extensions.ts",
     "docs/agents/project/",
     "frontend/src/features/core/ui/components/",
+    "frontend/src/features/core/ui/vendor/",
     "frontend/src/features/core/ui/project.css",
     "scripts/coss-components.project.json"
   ],
@@ -161,6 +162,9 @@
     "registry.json",
     "scripts/registry.test.ts",
     "scripts/check-coss.ts",
+    "scripts/check-vendor-source.ts",
+    "scripts/check-vendor-source.test.ts",
+    "scripts/vendor-source-tools.test.ts",
     "scripts/check-coss-css.ts",
     "scripts/check-coss-css.test.ts",
     "frontend/src/features/core/tests/browser/coss-css.spec.ts",

@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { describeFile, importVisitors } from "./paths.ts";
+import { describeFile, importVisitors, resolveImport } from "./paths.ts";
 import type { FileDescription } from "./paths.ts";
 import type {
   AstNode,
@@ -39,23 +39,46 @@ export const pageImports: Rule = {
     schema: [],
     messages: {
       base: "Import a coss or core control, not '{{source}}'. See docs/agents/ui-components.md.",
+      vendor:
+        "Wrap '{{source}}' in core/ui/registry/. Import the registry part, not vendor source. See docs/agents/ui-components.md.",
       icon: "Import icons from the '{{library}}' iconLibrary in components.json. simple-icons is only for brand logos.",
     },
   },
   create(context) {
+    const filename = context.filename ?? context.getFilename();
+    const description = describeFile(filename);
     const file = pageFile(context);
-    if (!file) {
+    if (!description?.workspace.endsWith("/frontend")) {
       return {};
     }
+    const vendorDirectory = path.join(
+      description.workspace,
+      "src/features/core/ui/vendor",
+    );
     let library = "lucide";
     try {
       library = (
         JSON.parse(
-          readFileSync(path.join(file.workspace, "components.json"), "utf8"),
+          readFileSync(
+            path.join(description.workspace, "components.json"),
+            "utf8",
+          ),
         ) as { iconLibrary: string }
       ).iconLibrary;
     } catch {}
     const visit = (node: Node, source: string) => {
+      const imported = resolveImport(filename, source);
+      if (
+        !description.inSrc.startsWith("features/core/ui/registry/") &&
+        imported &&
+        (imported === vendorDirectory ||
+          imported.startsWith(vendorDirectory + path.sep))
+      ) {
+        context.report({ node, messageId: "vendor", data: { source } });
+      }
+      if (!file) {
+        return;
+      }
       if (/^@base-ui\/react(?:\/|$)/.test(source)) {
         context.report({ node, messageId: "base", data: { source } });
       }
