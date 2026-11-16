@@ -59,12 +59,7 @@ export function plan(): void {
     console.log("The pull request is a draft.");
   } else if (DEPENDENCY_BOTS.has(pull.user.login)) {
     console.log(`${pull.user.login} opened the pull request.`);
-  } else if (
-    (event.action !== undefined && REVIEW_ACTIONS.has(event.action)) ||
-    // A rule can ask for a reason in the description, so a new title or
-    // description needs a new review.
-    (event.action === "edited" && (event.changes?.title || event.changes?.body))
-  ) {
+  } else if (event.action !== undefined && REVIEW_ACTIONS.has(event.action)) {
     mode = "review";
   } else if (event.label?.name === LABEL) {
     mode = "label";

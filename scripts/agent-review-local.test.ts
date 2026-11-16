@@ -241,43 +241,6 @@ test("the second local review gives the open issues to the models, reads only th
   assert.match(second.output, /0 open findings, 0 open notes, 1 fixed issues/);
 });
 
-test("a change of the description makes the next local review read each change again", async (context) => {
-  const repo = await localRepository(context);
-  await localReview({ repo });
-  await writeFile(path.join(repo.directory, "src/more.md"), "# More\n");
-  commitAll(repo.directory, "More");
-
-  const same = await localReview({ repo });
-  assert.match(same.output, /the changes after/);
-  const edited = await localReview({ repo, body: "A new description." });
-  assert.equal(edited.status, 0, edited.output);
-  assert.match(
-    edited.output,
-    /each change, because the title or the description changed/,
-  );
-});
-
-test("after a failed model, the next local review still reads each change of a new description", async (context) => {
-  const repo = await localRepository(context);
-  await localReview({ repo });
-  await writeFile(path.join(repo.directory, "src/more.md"), "# More\n");
-  commitAll(repo.directory, "More");
-  const body = "A new description.";
-
-  const failed = await localReview({
-    repo,
-    body,
-    env: { FAKE_CLAUDE_STATUS: "1", FAKE_CLAUDE_OUTPUT: "" },
-  });
-  assert.equal(failed.status, 2, failed.output);
-  const retry = await localReview({ repo, body });
-  assert.equal(retry.status, 0, retry.output);
-  assert.match(
-    retry.output,
-    /each change, because the title or the description changed/,
-  );
-});
-
 test("the local review refuses a working tree with changes, and calls no model", async (context) => {
   const repo = await localRepository(context);
   await writeFile(path.join(repo.directory, "src/more.md"), "# More\n");

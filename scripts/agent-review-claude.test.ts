@@ -177,7 +177,6 @@ test("claude looks for new problems only after the commit that each model read, 
 
   const partial = await review({ earlier: read });
   const notStored = await review({ earlier: {} });
-  const edited = await review({ earlier: read, action: "edited" });
   const sameHead = await review({ earlier: read, head: repo.head });
   const merged = await review({
     earlier: { ...read, base: "0".repeat(40) },
@@ -216,8 +215,6 @@ test("claude looks for new problems only after the commit that each model read, 
     new RegExp(`in the changes after ${repo.head}, because each model read`),
   );
   assert.ok(readsEachChange(notStored), notStored.prompt);
-  assert.ok(readsEachChange(edited), edited.prompt);
-  assert.match(edited.output, /because the title or the description changed/);
   assert.ok(readsEachChange(sameHead, repo.head), sameHead.prompt);
   assert.ok(readsEachChange(merged), merged.prompt);
   assert.match(merged.output, /because the merge base changed/);

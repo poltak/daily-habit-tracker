@@ -27,8 +27,6 @@ marks the PR ready, and prints the PR URL.
   after its first review. When a finding is wrong, or its resolution
   permits approval and you think the text is right, stop and ask the user. CI
   would fail on the same finding.
-- Do not change the title or the description of the PR while you loop. A
-  change makes the next review read each change again, locally and in CI.
 - Failure of `merge`, `check`, or `browser`: fix, commit, and run it again.
 - Failure because the local review did not finish: run it again one time. If
   it fails again, stop and report the output.

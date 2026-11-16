@@ -46,11 +46,6 @@ export function scopeOf(
   if (!reviewed) {
     return full("no earlier review has a commit that each model read");
   }
-  // A rule can ask for a reason in the description, and the earlier review
-  // read the changes with the old description.
-  if (event.action === "edited") {
-    return full("the title or the description changed");
-  }
   if (reviewed === range.head) {
     return full("the earlier review read the same head");
   }

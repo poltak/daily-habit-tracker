@@ -4,7 +4,6 @@
 // the final check. docs/agents/agent-review.md describes it.
 
 import { spawn } from "node:child_process";
-import { createHash } from "node:crypto";
 import {
   existsSync,
   mkdirSync,
@@ -46,7 +45,6 @@ interface LocalState extends ReviewState {
   head: string;
   base?: string | undefined;
   reviewed?: string | undefined;
-  descriptionHash: string;
 }
 
 interface PullInfo {
@@ -58,11 +56,6 @@ interface PullInfo {
 }
 
 class Refusal extends Error {}
-
-const hashOf = (title: string, body: string): string =>
-  createHash("sha256")
-    .update(JSON.stringify([title, body]))
-    .digest("hex");
 
 /** Reads the `env:` block of the workflow, so that CI and this run agree. */
 function workflowSettings(): Record<(typeof MODEL_VARIABLES)[number], string> {
@@ -218,7 +211,6 @@ async function review(): Promise<number> {
     reviewed: full ? undefined : saved.reviewed,
     base: full ? undefined : saved.base,
   };
-  const descriptionHash = hashOf(title, body);
   const settings = workflowSettings();
   if (full) {
     console.log("A full review, because --full was given.");
@@ -226,10 +218,7 @@ async function review(): Promise<number> {
 
   const directory = mkdtempSync(path.join(os.tmpdir(), "agent-review-local-"));
   const event: ReviewEvent = {
-    action:
-      saved && saved.descriptionHash !== descriptionHash
-        ? "edited"
-        : "synchronize",
+    action: "synchronize",
     repository: { full_name: repository },
     pull_request: {
       number: pull?.number ?? 0,
@@ -305,10 +294,6 @@ async function review(): Promise<number> {
     reviewed: read.reviewed,
     issues,
     reviews: [...state.reviews, record],
-    // A failed model keeps the earlier `reviewed`, so the next run must still
-    // see the new description as an edit and read each change again.
-    descriptionHash:
-      failed.length > 0 && saved ? saved.descriptionHash : descriptionHash,
   };
   mkdirSync(path.dirname(file), { recursive: true });
   writeFileSync(file, JSON.stringify(next, null, 2));

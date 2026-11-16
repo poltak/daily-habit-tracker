@@ -103,8 +103,7 @@ The check works as follows:
   can read the earlier changes when a rule needs them. When a model fails,
   the next review starts again from the newest commit that each model read.
   Each change gets a new review after a rebase, a force push, or a merge of
-  the base branch, after a change in `.agents/review/`, and after an edit of
-  the title or the description.
+  the base branch, and after a change in `.agents/review/`.
 - Each new issue on lines that the pull request adds also gets a comment on
   those lines, in a review of the type "Comment". The line comment links to
   the issue in the master comment, and the master comment links to the line
@@ -123,9 +122,8 @@ The check works as follows:
   a rule violation.
 - The models get the title and the description of the pull request, and they
   can read its commit messages, so a rule can ask for a reason there. An edit
-  of the title or the description starts a new review. When that review
-  stops the Claude job of a review of the same head, the stopped review posts
-  nothing and fails, and the new review gives the result.
+  of the title or the description does not start a review, so the models
+  read the new text at the next push.
 - The job fails while a rule violation is open, and when a configured model
   fails. A configured maintainer can add `agent-review-accepted` to accept
   approval-permitted findings for the reviewed head. Findings that require a
@@ -184,13 +182,11 @@ The command keeps the open issues and the commit that each model read in
 `agent-review-local/<branch>.json` in the Git directory of the checkout, with
 `/` in the branch name replaced by `__`. The second run gives the open issues
 to the models and reviews only the commits after the first run, as the master
-comment does in CI. A change of the title or the description makes it read
-each change again.
+comment does in CI.
 
 The first run reads each change, and later runs read only the new commits and
-check the open findings, as CI does after its first review. A new title,
-description, or merge base makes the next run read each change again, in CI
-too, so change the description before the loop and not during it.
+check the open findings, as CI does after its first review. A new merge base
+makes the next run read each change again, in CI too.
 `pnpm run review:local --full` reads each change again, for a second read when
 a person wants one. Any other argument stops the command with code 2.
 
