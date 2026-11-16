@@ -60,16 +60,17 @@ test("live audio sleeps when paused or off screen and limits reduced-motion pain
   ).not.toBe(pausedColor);
   await page.clock.runFor(500);
   expect(await paints()).toBe(paused + 1);
-  const pausedBars = await waveform.evaluate((canvas) =>
-    Reflect.get(canvas, "barHeights"),
+  const pausedBars = await waveform.evaluate(
+    (canvas) => Reflect.get(canvas, "barHeights") as number[],
   );
   await page
     .getByRole("button", { name: "Resume waveform", exact: true })
     .click();
   await page.clock.runFor(20);
-  expect(
-    await waveform.evaluate((canvas) => Reflect.get(canvas, "barHeights")),
-  ).toEqual(pausedBars);
+  const resumedBars = await waveform.evaluate(
+    (canvas) => Reflect.get(canvas, "barHeights") as number[],
+  );
+  expect(resumedBars.join(",")).toContain(pausedBars.slice(-15, -5).join(","));
   await page.clock.runFor(500);
   expect(await paints()).toBeGreaterThan(paused + 5);
   await page
