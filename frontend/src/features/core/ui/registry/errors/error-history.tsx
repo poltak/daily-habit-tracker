@@ -58,7 +58,7 @@ interface ErrorHistoryProps {
   retryKeys?: readonly string[];
   busy?: boolean;
   busyKey?: string | null;
-  onDismiss?: (id: string) => void;
+  onDismiss?: (id: string) => void | Promise<void>;
   onRetry?: (key: string) => void;
 }
 
@@ -258,7 +258,7 @@ export function ErrorHistory({
                           <Button
                             size="sm"
                             variant="ghost"
-                            data-dismiss-error
+                            data-dismiss-error={error.renderId ?? error.id}
                             aria-label={`Dismiss ${error.title}`}
                             onClick={(event) => {
                               const button = event.currentTarget;
@@ -273,9 +273,19 @@ export function ErrorHistory({
                               const index = buttons.indexOf(button);
                               const target =
                                 buttons[index + 1] ?? buttons[index - 1];
+                              let dismissal: void | Promise<void>;
                               flushSync(() => {
-                                onDismiss(error.id);
+                                dismissal = onDismiss(error.id);
                                 logic.announceDismissal(error.title);
+                              });
+                              void Promise.resolve(dismissal).then(() => {
+                                requestAnimationFrame(() => {
+                                  const restored =
+                                    root?.querySelector<HTMLButtonElement>(
+                                      `button[data-dismiss-error="${CSS.escape(error.renderId ?? error.id)}"]`,
+                                    );
+                                  restored?.focus();
+                                });
                               });
                               // The sheet restores focus in the first frame after a control leaves.
                               requestAnimationFrame(() =>
@@ -286,11 +296,14 @@ export function ErrorHistory({
                                   if (target?.isConnected) {
                                     target.focus();
                                   } else {
-                                    root
-                                      ?.querySelector<HTMLElement>(
+                                    const fallback =
+                                      root?.querySelector<HTMLElement>(
                                         '[data-slot="empty-title"]',
-                                      )
-                                      ?.focus();
+                                      ) ??
+                                      root?.querySelector<HTMLElement>(
+                                        "li button",
+                                      );
+                                    fallback?.focus();
                                   }
                                 }),
                               );

@@ -84,9 +84,7 @@ export function ErrorHistorySheet({ logic }: { logic: ErrorsLogic }) {
               busy={
                 state.syncState === "running" || state.retryState === "running"
               }
-              onDismiss={(id) => {
-                void logic.dismiss(id);
-              }}
+              onDismiss={(id) => logic.dismiss(id)}
               onRetry={(key) => {
                 void logic.retry(key);
               }}
