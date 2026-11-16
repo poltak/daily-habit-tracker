@@ -2,5 +2,26 @@
   "$schema": "https://ui.shadcn.com/schema/registry.json",
   "name": "worldbrain",
   "homepage": "https://github.com/WorldBrain/worldbrain-boilerplate",
-  "items": []
+  "items": [
+    {
+      "name": "sortable-list",
+      "type": "registry:ui",
+      "title": "Sortable list",
+      "description": "A vertical list with pointer, touch, and keyboard reordering.",
+      "dependencies": [
+        "@dnd-kit/core@6.3.1",
+        "@dnd-kit/sortable@10.0.0",
+        "@dnd-kit/utilities@3.2.2",
+        "@dnd-kit/modifiers@9.0.0",
+        "lucide-react"
+      ],
+      "registryDependencies": ["@coss/button", "@coss/utils"],
+      "files": [
+        {
+          "path": "frontend/src/features/core/ui/registry/sortable/sortable-list.tsx",
+          "type": "registry:ui"
+        }
+      ]
+    }
+  ]
 }

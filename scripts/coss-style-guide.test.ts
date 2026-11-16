@@ -10,6 +10,19 @@ import { render, styleGuidePath } from "./coss-style-guide.ts";
 
 const script = fileURLToPath(new URL("coss-style-guide.ts", import.meta.url));
 
+test("includes nested chat parts in the generated guide", async (context) => {
+  const root = await fixture(context);
+  const directory = path.join(root, "frontend/src/features/core/ui/coss/chat");
+  await mkdir(directory);
+  await writeFile(
+    path.join(directory, "chat-bubble.tsx"),
+    card.replaceAll("card", "chat-bubble"),
+  );
+  const guide = await render(root);
+  assert.match(guide, /### chat\/chat-bubble/);
+  assert.match(guide, /\*\*chat-bubble\*\*/);
+});
+
 const css = `@layer base {
   :root {
     --card: var(--color-white);

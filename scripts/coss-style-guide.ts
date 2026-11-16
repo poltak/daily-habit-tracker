@@ -332,7 +332,9 @@ export async function render(root: string): Promise<string> {
   const css = await readFile(path.join(directory, "coss.css"), "utf8");
   const light = tokens(css, ":root");
   const dark = tokens(css, "\\.dark");
-  const files = (await readdir(path.join(directory, "coss")))
+  const files = (
+    await readdir(path.join(directory, "coss"), { recursive: true })
+  )
     .filter((name) => name.endsWith(".tsx"))
     .toSorted();
 

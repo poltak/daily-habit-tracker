@@ -205,4 +205,23 @@ pnpm run check:coss-css builds the frontend and checks that its CSS defines
 each animate-* and font-* utility used by generated coss parts. pnpm run check
 runs it too.
 
-Markdown is not installed. react-markdown and remark-gfm need approval.
+## Chat and drag and drop
+
+The template includes stock coss chat. Motion is pinned to 14.0.0. Import chat
+parts from coss/chat/. The gallery shows incoming and outgoing messages and
+the typing indicator. Markdown is not installed. react-markdown and remark-gfm
+need approval.
+
+Use registry/sortable/sortable-list.tsx for a vertical sortable list. Supply
+items, getId, renderItem, and onReorder. IDs must be unique and stable. The
+optional label names the list. onReorder returns a new array; the caller's UI
+Logic owns it. The part has a stock coss ghost icon Button as its handle,
+pointer and touch sensors, keyboard movement, and screen reader announcements.
+Space picks up and drops an item. Arrow keys move it. Escape cancels the move.
+
+For another drag layout, use the same dnd-kit pattern as shadcn dashboard-01:
+DndContext, sensors, SortableContext, useSortable, and a drag handle. Do not
+write pointer drag logic. The four dnd-kit packages have exact pins in
+frontend/package.json. The sortable part supplies the old global JSX type
+names that dnd-kit needs, as aliases to React's JSX types. Type checking of
+dependency declarations stays on.
