@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import { resampleLevels } from "../../vendor/audiocn/lib/audio/bands.js";
 import { clamp } from "../../vendor/audiocn/lib/audio/decibels.js";
 
@@ -10,15 +10,18 @@ export interface WaveformProps {
   marks?: readonly number[];
 }
 
+const EMPTY_MARKS: readonly number[] = [];
+
 export function Waveform({
   label,
   bars,
   durationMs = 0,
   positionMs = 0,
-  marks = [],
+  marks = EMPTY_MARKS,
 }: WaveformProps) {
   const svgRef = useRef<SVGSVGElement>(null);
   const barsRef = useRef<SVGGElement>(null);
+  const paintRef = useRef<() => void>(() => {});
   useLayoutEffect(() => {
     const paint = () => {
       const svg = svgRef.current;
@@ -68,15 +71,19 @@ export function Waveform({
       });
       group.replaceChildren(...rectangles);
     };
+    paintRef.current = paint;
+    paint();
+  }, [bars, durationMs, positionMs, marks]);
+
+  useEffect(() => {
     const svg = svgRef.current;
     if (!svg) {
       return;
     }
-    const observer = new ResizeObserver(() => paint());
+    const observer = new ResizeObserver(() => paintRef.current());
     observer.observe(svg);
-    paint();
     return () => observer.disconnect();
-  }, [bars, durationMs, positionMs, marks]);
+  }, []);
   return (
     <svg
       ref={svgRef}

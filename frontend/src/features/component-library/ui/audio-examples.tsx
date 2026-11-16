@@ -20,6 +20,8 @@ const BARS = Array.from(
   (_, index) => 0.15 + Math.abs(Math.sin(index * 0.7)) * 0.75,
 );
 
+const MARKS = [30000];
+
 const LIVE_SOURCE: NonNullable<LiveWaveformProps["source"]> = {
   subscribe(listener) {
     listener({
@@ -56,7 +58,7 @@ export function AudioExamples({ logic }: { logic: ComponentLibraryLogic }) {
               bars={BARS}
               durationMs={60000}
               positionMs={20000}
-              marks={[30000]}
+              marks={MARKS}
             />
           </div>
           <div className="grid gap-2">
