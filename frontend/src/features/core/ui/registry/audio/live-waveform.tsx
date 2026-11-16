@@ -6,7 +6,6 @@ import {
   createFrameTask,
   createPainterClock,
 } from "../../vendor/audiocn/lib/audio/frame-loop.js";
-import { resampleLevels } from "../../vendor/audiocn/lib/audio/bands.js";
 import { clamp } from "../../vendor/audiocn/lib/audio/decibels.js";
 import type {
   FrameSource,
@@ -119,12 +118,7 @@ export function LiveWaveform({
       if (count === 0) {
         return !sample.paused && visible.current;
       }
-      const levels = resampleLevels(
-        history,
-        0,
-        history.length,
-        new Float32Array(count),
-      );
+      const levels = history.slice(history.length - count);
       const step = width / count;
       const barWidth = step / 2;
       const shift =

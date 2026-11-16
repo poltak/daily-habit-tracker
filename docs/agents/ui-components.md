@@ -89,6 +89,8 @@ updates per second when the device requests reduced motion. `AudioPlayer` is con
 owner supplies playback, seeking, and milliseconds. It opens no microphone
 and creates no media element. Its slider exposes seconds to screen readers.
 A waveform draws at most one bar for each 4 px of width, so bars stay separate at 390 px.
+The live waveform draws the newest samples, one per bar at 50 ms per sample.
+Its time window is the bar count times 50 ms, up to five seconds.
 When a slow frame skips samples, the live waveform repeats the last level. It never draws a zero that the source did not give.
 An empty waveform shows a 1 px border-color baseline.
 An unavailable player shows only the border-color baseline and the text 'Audio unavailable'.

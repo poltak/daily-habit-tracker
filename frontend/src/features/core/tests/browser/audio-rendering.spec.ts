@@ -145,3 +145,65 @@ test("live audio sleeps when paused or off screen and limits reduced-motion pain
     expect(width).toBeGreaterThanOrEqual(2);
   }
 });
+
+test("narrow live audio moves each retained sample by one bar step per 50 ms", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.clock.install();
+  await page.addInitScript(() => {
+    const clearRect = CanvasRenderingContext2D.prototype.clearRect;
+    CanvasRenderingContext2D.prototype.clearRect = function (...args) {
+      const frames = (Reflect.get(this.canvas, "frames") ?? []) as unknown[];
+      frames.push({ time: performance.now(), bars: [] });
+      Reflect.set(this.canvas, "frames", frames);
+      clearRect.apply(this, args);
+    };
+    const roundRect = CanvasRenderingContext2D.prototype.roundRect;
+    CanvasRenderingContext2D.prototype.roundRect = function (...args) {
+      const frames = Reflect.get(this.canvas, "frames") as {
+        bars: { x: number; height: number }[];
+      }[];
+      frames.at(-1)?.bars.push({ x: args[0], height: args[3] });
+      roundRect.apply(this, args);
+    };
+  });
+  await page.goto("/components");
+  const waveform = page.getByRole("img", {
+    name: "Running live waveform",
+    exact: true,
+  });
+  await waveform.scrollIntoViewIfNeeded();
+  await page.clock.runFor(200);
+  await waveform.evaluate((canvas) => Reflect.set(canvas, "frames", []));
+  await page.clock.runFor(200);
+  const { frames, step, count } = await waveform.evaluate((canvas) => ({
+    frames: Reflect.get(canvas, "frames") as {
+      time: number;
+      bars: { x: number; height: number }[];
+    }[],
+    step:
+      (canvas as HTMLCanvasElement).width / Math.floor(canvas.clientWidth / 4),
+    count: Math.floor(canvas.clientWidth / 4),
+  }));
+  expect(count).toBeLessThan(100);
+  expect(frames.length).toBeGreaterThan(5);
+  let boundaries = 0;
+  for (let index = 1; index < frames.length; index += 1) {
+    const previous = frames[index - 1]!;
+    const current = frames[index]!;
+    const bar = previous.bars[20]!;
+    const retained = current.bars.find(
+      (candidate) => candidate.height === bar.height,
+    );
+    expect(retained).toBeDefined();
+    expect(bar.x - retained!.x).toBeCloseTo(
+      ((current.time - previous.time) / 50) * step,
+      5,
+    );
+    if (current.bars[20]!.height !== bar.height) {
+      boundaries += 1;
+    }
+  }
+  expect(boundaries).toBeGreaterThan(0);
+});
