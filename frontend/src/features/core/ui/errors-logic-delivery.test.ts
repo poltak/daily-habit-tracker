@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished } from "vitest";
 import { requireApiSuccess } from "../../api/client/api-client.js";
 import { ErrorsLogic } from "./errors-logic.js";
 import { toastManager } from "./coss/toast.js";
@@ -131,6 +131,32 @@ describe("Error delivery", () => {
         .select(["key", "count"])
         .execute(),
     ).toEqual([{ key, count: 2 }]);
+  });
+
+  it("does not reject the session when history delivery fails after sign-out", async () => {
+    const { logic, frontend, backend } = await setupTest();
+    const rejected: string[] = [];
+    onTestFinished(
+      frontend.apiAccessEvents.listen((event) => {
+        rejected.push(event.type);
+      }),
+    );
+    const key = "request:DELETE:/api/session";
+    await frontend.services.errorCapture.capture({ ...REPORT, key });
+    expect(logic.state.errors).toMatchObject([{ key, resolvedAt: null }]);
+    expect(
+      await backend.db.selectFrom("session").select("id").execute(),
+    ).toHaveLength(1);
+    const response = await frontend.api.session.$delete();
+    expect(response.status).toEqual(204);
+    expect(rejected).toEqual([]);
+    expect(logic.state.errors[0]?.resolvedAt).not.toEqual(null);
+    expect(logic.state.syncState).toEqual("error");
+    expect(
+      await backend.db.selectFrom("session").select("id").execute(),
+    ).toEqual([]);
+    await frontend.api.me.$get();
+    expect(rejected).toEqual(["sessionRejected"]);
   });
 
   it("does not capture an aborted request or report a history transport failure", async () => {

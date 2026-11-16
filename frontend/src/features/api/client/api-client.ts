@@ -35,10 +35,10 @@ export function createApiClient({
       init?.method ?? (input instanceof Request ? input.method : "GET");
     const key = `request:${method}:${url.pathname}`;
     // Never capture the history transport itself: a failed save must not report itself.
-    const capture =
-      url.pathname === historyPath || url.pathname.startsWith(`${historyPath}/`)
-        ? undefined
-        : errorCapture;
+    const isHistory =
+      url.pathname === historyPath ||
+      url.pathname.startsWith(`${historyPath}/`);
+    const capture = isHistory ? undefined : errorCapture;
     let response: Response;
     try {
       response = await transport(input, init);
@@ -71,7 +71,8 @@ export function createApiClient({
       }
       throw error;
     }
-    if (await isSessionRejected(response)) {
+    // History delivery must not end a session before sign-out clears local data.
+    if (!isHistory && (await isSessionRejected(response))) {
       onSessionRejected?.();
     }
     if (!response.ok) {

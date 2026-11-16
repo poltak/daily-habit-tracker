@@ -12,6 +12,7 @@ interface ErrorBoundaryProps {
   /** The children render again when this value changes, such as on navigation. */
   resetKey?: unknown;
   capture?: ErrorCaptureServiceInterface;
+  beforeReset?: () => Promise<void>;
   errorKey?: string;
   path?: string;
 }
@@ -47,8 +48,11 @@ export class ErrorBoundary extends Component<
       : { failed: false, resetKey: props.resetKey };
   }
 
-  private readonly reset = (): void => {
-    this.setState({ failed: false });
+  private readonly reset = async (): Promise<void> => {
+    await this.props.beforeReset?.();
+    await new Promise<void>((resolve) => {
+      this.setState({ failed: false }, resolve);
+    });
   };
 
   override componentDidMount(): void {
