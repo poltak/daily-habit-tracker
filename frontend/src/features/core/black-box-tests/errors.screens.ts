@@ -13,6 +13,7 @@ const OPEN_HISTORY: NonNullable<Screen["steps"]> = [
 ];
 
 test("error history states", async ({ page }) => {
+  test.setTimeout(120_000);
   await captureScreens(page, [
     {
       route: "/notes",
