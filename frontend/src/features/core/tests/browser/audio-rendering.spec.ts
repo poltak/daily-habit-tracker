@@ -15,7 +15,14 @@ test("live audio sleeps when paused or off screen and limits reduced-motion pain
     ) {
       const count = Number(Reflect.get(this.canvas, "paintCount") ?? 0);
       Reflect.set(this.canvas, "paintCount", count + 1);
+      Reflect.set(this.canvas, "barHeights", []);
       clearRect.call(this, startX, startY, width, height);
+    };
+    const roundRect = CanvasRenderingContext2D.prototype.roundRect;
+    CanvasRenderingContext2D.prototype.roundRect = function (...args) {
+      const heights = Reflect.get(this.canvas, "barHeights") as number[];
+      heights.push(args[3]);
+      roundRect.apply(this, args);
     };
   });
   await page.goto("/components");
@@ -53,9 +60,16 @@ test("live audio sleeps when paused or off screen and limits reduced-motion pain
   ).not.toBe(pausedColor);
   await page.clock.runFor(500);
   expect(await paints()).toBe(paused + 1);
+  const pausedBars = await waveform.evaluate((canvas) =>
+    Reflect.get(canvas, "barHeights"),
+  );
   await page
     .getByRole("button", { name: "Resume waveform", exact: true })
     .click();
+  await page.clock.runFor(20);
+  expect(
+    await waveform.evaluate((canvas) => Reflect.get(canvas, "barHeights")),
+  ).toEqual(pausedBars);
   await page.clock.runFor(500);
   expect(await paints()).toBeGreaterThan(paused + 5);
   await page

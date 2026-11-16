@@ -33,18 +33,22 @@ export function LiveWaveform({
   const visible = useVisibility(canvasRef, () => taskRef.current?.wake());
   const reducedMotion = useReducedMotion();
   const sourceLevel = useRef(0);
+  const seededSource = useRef<FrameSource<VisualFrame> | undefined>(undefined);
   const historyRef = useRef(Array<number>(BAR_COUNT).fill(0));
   useFrameSource(
     source,
     (frame) => {
-      const count = Math.min(frame.historyLength, BAR_COUNT);
-      historyRef.current.fill(0);
-      for (let offset = 0; offset < count; offset += 1) {
-        const historyIndex =
-          (frame.historyStart + frame.historyLength - count + offset) %
-          frame.history.length;
-        historyRef.current[BAR_COUNT - count + offset] =
-          frame.history[historyIndex] ?? 0;
+      if (seededSource.current !== source) {
+        seededSource.current = source;
+        const count = Math.min(frame.historyLength, BAR_COUNT);
+        historyRef.current.fill(0);
+        for (let offset = 0; offset < count; offset += 1) {
+          const historyIndex =
+            (frame.historyStart + frame.historyLength - count + offset) %
+            frame.history.length;
+          historyRef.current[BAR_COUNT - count + offset] =
+            frame.history[historyIndex] ?? 0;
+        }
       }
       const index =
         (frame.historyStart + frame.historyLength - 1) % frame.history.length;
