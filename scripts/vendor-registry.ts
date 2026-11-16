@@ -15,6 +15,13 @@ import { sourceFiles } from "./coss-source.ts";
 import { pinnedRegistryCli, registryText } from "./ui-registry.ts";
 
 export const vendorRegistries = {
+  "@shadcn": {
+    url: "https://ui.shadcn.com/r/styles/base-mira/{name}.json",
+    licenseUrl:
+      "https://raw.githubusercontent.com/shadcn-ui/ui/main/LICENSE.md",
+    licenseSha256:
+      "1564074e13439397221ffd522e2e504d56561994a23d371aa5e3ad43e4f5423f",
+  },
   "@audiocn": {
     url: "https://www.audiocn.dev/r/{name}.json",
     licenseUrl: "https://raw.githubusercontent.com/audiocn/ui/main/license.md",
@@ -31,7 +38,7 @@ export function vendorItem(name: string): {
   const match = name.match(/^(@[a-z0-9-]+)\/([a-z0-9-]+)$/);
   if (!match || !Object.hasOwn(vendorRegistries, match[1]!)) {
     throw new Error(
-      `Unknown vendor item ${name}. Use @audiocn/<name>. Use install-coss.ts for @coss items.`,
+      `Unknown vendor item ${name}. Use @audiocn/<name> or @shadcn/<name>. Use ui:add for @coss items.`,
     );
   }
   return { registry: match[1] as VendorRegistry, item: match[2]! };
@@ -86,15 +93,14 @@ interface VendorItem {
   dependencies?: string[];
   devDependencies?: string[];
   registryDependencies?: string[];
-  files?: { type: string; target?: string; path: string }[];
+  files?: { type: string; target?: string; path: string; content?: string }[];
 }
 
-export async function generateVendor(
+export async function checkVendorPackages(
   root: string,
   registry: VendorRegistry,
   names: string[],
 ) {
-  const { cli, pin } = await pinnedRegistryCli(root);
   const frontend = path.join(root, "frontend");
   const pkg = JSON.parse(
     await readFile(path.join(frontend, "package.json"), "utf8"),
@@ -102,10 +108,10 @@ export async function generateVendor(
   const config = JSON.parse(
     await readFile(path.join(frontend, "components.json"), "utf8"),
   );
-  const directory = `src/features/core/ui/vendor/${registry.slice(1)}`;
   const url: string =
     config.registries?.[registry] ?? vendorRegistries[registry].url;
   const seen = new Set<string>();
+  const items = new Map<string, VendorItem>();
   const checkItem = async (name: string): Promise<void> => {
     if (seen.has(name)) {
       return;
@@ -114,12 +120,45 @@ export async function generateVendor(
     const item: VendorItem = JSON.parse(
       await registryText(url.replace("{name}", name)),
     );
+    items.set(name, item);
+    if (registry === "@shadcn") {
+      const allowed = [
+        "registry:ui",
+        "registry:component",
+        "registry:block",
+        "registry:page",
+        "registry:file",
+        "registry:lib",
+        "registry:hook",
+      ];
+      if (
+        !allowed.includes(item.type) ||
+        item.files?.some((file) => !allowed.includes(file.type))
+      ) {
+        throw new Error(
+          `${registry}/${name}: Install only Base UI components, blocks, charts, hooks and libraries.`,
+        );
+      }
+      for (const file of item.files ?? []) {
+        if (
+          file.target &&
+          (file.target.includes("\\") ||
+            file.target.startsWith("/") ||
+            path.posix.normalize(file.target) !== file.target ||
+            file.target.split("/").includes(".."))
+        ) {
+          throw new Error(`Unsafe shadcn file target: ${file.target}`);
+        }
+      }
+    }
     if (
-      !["registry:lib", "registry:hook"].includes(item.type) ||
-      item.files?.some(
-        (file) =>
-          !["registry:lib", "registry:hook"].includes(file.type) || file.target,
-      )
+      registry === "@audiocn" &&
+      (!["registry:lib", "registry:hook"].includes(item.type) ||
+        item.files?.some(
+          (file) =>
+            !["registry:lib", "registry:hook"].includes(file.type) ||
+            file.target,
+        ))
     ) {
       throw new Error(
         `${registry}/${name}: Install only unchanged hooks and libraries. Put a coss-styled visual part in registry/ or project-registry/.`,
@@ -140,7 +179,11 @@ export async function generateVendor(
       }
     }
     for (const dependency of item.registryDependencies ?? []) {
-      const parsed = vendorItem(dependency);
+      const parsed = vendorItem(
+        registry === "@shadcn" && /^[a-z0-9-]+$/.test(dependency)
+          ? `${registry}/${dependency}`
+          : dependency,
+      );
       if (parsed.registry !== registry) {
         throw new Error(
           `Check registry dependency ${dependency} of ${registry}/${name}.`,
@@ -153,6 +196,25 @@ export async function generateVendor(
     const parsed = vendorItem(`${registry}/${name}`);
     await checkItem(parsed.item);
   }
+  return items;
+}
+
+export async function generateVendor(
+  root: string,
+  registry: VendorRegistry,
+  names: string[],
+) {
+  const items = await checkVendorPackages(root, registry, names);
+  const { cli, pin } = await pinnedRegistryCli(root);
+  const frontend = path.join(root, "frontend");
+  const pkg = JSON.parse(
+    await readFile(path.join(frontend, "package.json"), "utf8"),
+  );
+  const config = JSON.parse(
+    await readFile(path.join(frontend, "components.json"), "utf8"),
+  );
+  const directory = `src/features/core/ui/vendor/${registry.slice(1)}`;
+  const url = config.registries?.[registry] ?? vendorRegistries[registry].url;
   const temporary = await mkdtemp(path.join(os.tmpdir(), "vendor-generate-"));
   try {
     const alias = `@/features/core/ui/vendor/${registry.slice(1)}`;
@@ -163,7 +225,7 @@ export async function generateVendor(
       lib: `${alias}/lib`,
       hooks: `${alias}/hooks`,
     };
-    config.registries = { [registry]: url };
+    config.registries = registry === "@shadcn" ? {} : { [registry]: url };
     config.tailwind.css = `${directory}/seed.css`;
     await writeFile(path.join(temporary, "package.json"), JSON.stringify(pkg));
     await writeFile(
@@ -184,14 +246,40 @@ export async function generateVendor(
       path.join(temporary, config.tailwind.css),
       '@import "tailwindcss";\n',
     );
+    let requested = names.map((name) => `${registry}/${name}`);
+    if (registry === "@shadcn") {
+      const registryFile = path.join(temporary, "shadcn-source.json");
+      const files = [...items.values()]
+        .flatMap((item) => item.files ?? [])
+        .map((file) => ({
+          ...file,
+          ...(file.type === "registry:page"
+            ? { type: "registry:component" }
+            : {}),
+          ...(file.target && !file.target.startsWith("@")
+            ? { target: `${directory}/${file.target}` }
+            : {}),
+        }));
+      await writeFile(
+        registryFile,
+        JSON.stringify({
+          name: "shadcn-source",
+          type: "registry:block",
+          files,
+        }),
+      );
+      requested = [registryFile];
+    }
     const result = spawnSync(
       process.execPath,
       [
         cli,
         "add",
-        ...names.map((name) => `${registry}/${name}`),
+        ...requested,
         "--cwd",
         temporary,
+        "--path",
+        directory,
         "--yes",
         "--overwrite",
         "--dry-run",
@@ -213,12 +301,13 @@ export async function generateVendor(
     const generated = sourceFiles(result.stdout);
     generated.delete(config.tailwind.css);
     if (!generated.size) {
-      throw new Error(`The CLI returned no ${registry} hooks or libraries.`);
+      throw new Error(`The CLI returned no ${registry} source.`);
     }
     for (const filename of generated.keys()) {
       if (
         !filename.startsWith(`${directory}/`) ||
-        !/\.(ts|tsx)$/.test(filename)
+        !/\.(ts|tsx|json)$/.test(filename) ||
+        path.posix.normalize(filename) !== filename
       ) {
         throw new Error(`Unexpected vendor CLI source: ${filename}`);
       }

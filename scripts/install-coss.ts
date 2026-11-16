@@ -1,6 +1,7 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { parseArgs } from "node:util";
 import { writeStyleGuide } from "./coss-style-guide.ts";
 import {
   generateRegistry,
@@ -10,11 +11,17 @@ import {
   verifyLicense,
 } from "./ui-registry.ts";
 
-const root = fileURLToPath(new URL("..", import.meta.url));
+const { values, positionals } = parseArgs({
+  options: { root: { type: "string" } },
+  allowPositionals: true,
+});
+const root = path.resolve(
+  values.root ?? fileURLToPath(new URL("..", import.meta.url)),
+);
 const names = [
   ...new Set([
     ...(await registryList(root)),
-    ...process.argv.slice(2).map((name) => name.replace(/^@coss\//, "")),
+    ...positionals.map((name) => name.replace(/^@coss\//, "")),
   ]),
 ];
 const { generated } = await generateRegistry(root, names);

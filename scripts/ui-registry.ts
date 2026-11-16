@@ -59,6 +59,9 @@ export async function registryList(root: string) {
 export async function registryText(url: string) {
   const response = await fetch(url, { signal: AbortSignal.timeout(30_000) });
   if (!response.ok) {
+    if (response.status === 404) {
+      throw new Error(`Unknown registry item at ${url}: HTTP 404.`);
+    }
     throw new Error(`Cannot read ${url}: HTTP ${response.status}.`);
   }
   return response.text();
@@ -68,6 +71,53 @@ interface Item {
   dependencies?: string[];
   devDependencies?: string[];
   registryDependencies?: string[];
+}
+
+export async function checkCossPackages(root: string, names: string[]) {
+  const pkg = JSON.parse(
+    await readFile(path.join(root, "frontend/package.json"), "utf8"),
+  );
+  const config = JSON.parse(
+    await readFile(path.join(root, "frontend/components.json"), "utf8"),
+  );
+  const url =
+    config.registries?.["@coss"] ?? "https://coss.com/ui/r/{name}.json";
+  const seen = new Set<string>();
+  const checkItem = async (name: string): Promise<void> => {
+    if (seen.has(name)) {
+      return;
+    }
+    seen.add(name);
+    if (!/^[a-z0-9-]+$/.test(name)) {
+      throw new Error(`Unknown coss item ${name}.`);
+    }
+    const item: Item = JSON.parse(
+      await registryText(url.replace("{name}", name)),
+    );
+    for (const dependency of [
+      ...(item.dependencies ?? []),
+      ...(item.devDependencies ?? []),
+    ]) {
+      const packageName = dependency.replace(/(?<=.)@[^@/]*$/, "");
+      if (
+        !Object.hasOwn(pkg.dependencies ?? {}, packageName) &&
+        !Object.hasOwn(pkg.devDependencies ?? {}, packageName)
+      ) {
+        throw new Error(
+          `@coss/${name} needs approval for npm package ${dependency}. No files or packages were installed.`,
+        );
+      }
+    }
+    for (const dependency of item.registryDependencies ?? []) {
+      if (!dependency.startsWith("@coss/")) {
+        throw new Error(`Check coss dependency ${dependency}.`);
+      }
+      await checkItem(dependency.slice(6));
+    }
+  };
+  for (const name of names) {
+    await checkItem(name);
+  }
 }
 
 export async function pinnedRegistryCli(root: string) {
@@ -116,37 +166,7 @@ export async function generateRegistry(root: string, names: string[]) {
     };
     const registryUrl = (name: string) =>
       config.registries["@coss"].replace("{name}", name);
-    const seen = new Set<string>();
-    const checkPackages = async (name: string): Promise<void> => {
-      if (seen.has(name)) {
-        return;
-      }
-      seen.add(name);
-      const item: Item = JSON.parse(await registryText(registryUrl(name)));
-      for (const dependency of [
-        ...(item.dependencies ?? []),
-        ...(item.devDependencies ?? []),
-      ]) {
-        // A registry item can name a version, such as `motion@14.0.0`. The
-        // approval is for the package; its version comes from package.json.
-        const packageName = dependency.replace(/(?<=.)@[^@/]*$/, "");
-        if (
-          !Object.hasOwn(pkg.dependencies ?? {}, packageName) &&
-          !Object.hasOwn(pkg.devDependencies ?? {}, packageName)
-        ) {
-          throw new Error(
-            `Coss ${name} needs approval for npm package ${dependency}.`,
-          );
-        }
-      }
-      for (const dependency of item.registryDependencies ?? []) {
-        if (!dependency.startsWith("@coss/")) {
-          throw new Error(`Check coss dependency ${dependency}.`);
-        }
-        await checkPackages(dependency.slice(6));
-      }
-    };
-    await Promise.all(names.map(checkPackages));
+    await checkCossPackages(root, names);
     const style = JSON.parse(await registryText(registryUrl("style")));
     style.registryDependencies = names.map((name) => `@coss/${name}`);
     const item = path.join(temporary, "coss-style.json");
