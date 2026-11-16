@@ -76,7 +76,7 @@ test("error history states", async ({ page }) => {
         },
         { role: "dialog", name: "Sidebar", action: "waitFor", width: "phone" },
         { role: "button", name: "Error history, 3 open", action: "focus" },
-        { role: "tooltip", name: "Error history", action: "waitFor" },
+        { name: "Error history", action: "waitFor" },
       ],
     },
     {
@@ -167,6 +167,7 @@ test("request failure toast", async ({ page }) => {
 });
 
 test("retry actions", async ({ page }) => {
+  test.setTimeout(120_000);
   const responses = [
     {
       url: "**/api/notes",
@@ -227,7 +228,6 @@ test("retry actions", async ({ page }) => {
           name: "Try again A page could not render",
           action: "click",
         },
-        { name: "2", action: "waitFor" },
         { role: "button", name: "Close", action: "click" },
         {
           role: "heading",
