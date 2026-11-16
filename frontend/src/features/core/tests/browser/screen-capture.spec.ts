@@ -52,8 +52,10 @@ for (const hold of [true, false]) {
           steps: [
             {
               action: "drag",
-              from: { role: "button", name: "Move note" },
-              to: { testId: "target" },
+              from: hold
+                ? { role: "button", name: "Move note" }
+                : { label: "Move note" },
+              to: hold ? { testId: "target" } : { name: "Drop here" },
               hold,
             },
           ],
