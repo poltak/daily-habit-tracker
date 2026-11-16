@@ -1,6 +1,6 @@
 import { ChevronDownIcon, CircleCheckIcon } from "lucide-react";
-import type { TrackedErrorView } from "../../../../errors/types.js";
-import { isOpenError } from "../../../../errors/types.js";
+import type { TrackedErrorView } from "./types.js";
+import { isOpenError } from "./types.js";
 import { useLogic } from "../../../logic/use-logic.js";
 import { Badge } from "../../coss/badge.js";
 import { Button } from "../../coss/button.js";
@@ -24,7 +24,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "../../coss/select.js";
-import { ErrorHistoryLogic } from "../../error-history-logic.js";
+import { ErrorHistoryLogic } from "./error-history-logic.js";
 
 const DEPS = { storage: {}, services: {}, api: {} };
 const LEVELS = [
@@ -234,43 +234,60 @@ export function ErrorHistory({
                         />{" "}
                         Debug details
                       </CollapsibleTrigger>
-                      {isOpenError(error) &&
-                        onRetry &&
-                        retryKeys.includes(error.key) && (
+                      <div className="flex gap-2">
+                        {isOpenError(error) &&
+                          onRetry &&
+                          retryKeys.includes(error.key) && (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              loading={busyKey === error.key}
+                              disabled={busy}
+                              aria-label={`Retry ${error.title}`}
+                              onClick={() => onRetry(error.key)}
+                            >
+                              Retry
+                            </Button>
+                          )}
+                        {isOpenError(error) && onDismiss && (
                           <Button
                             size="sm"
-                            variant="outline"
-                            loading={busyKey === error.key}
+                            variant="ghost"
                             disabled={busy}
-                            aria-label={`Retry ${error.title}`}
-                            onClick={() => onRetry(error.key)}
+                            aria-label={`Dismiss ${error.title}`}
+                            onClick={() => onDismiss(error.id)}
                           >
-                            Retry
+                            Dismiss
                           </Button>
                         )}
-                      {isOpenError(error) && onDismiss && (
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          disabled={busy}
-                          aria-label={`Dismiss ${error.title}`}
-                          onClick={() => onDismiss(error.id)}
-                        >
-                          Dismiss
-                        </Button>
-                      )}
+                      </div>
                     </div>
                     <CollapsiblePanel>
-                      <pre
-                        className="mt-3 rounded-lg bg-muted p-3 font-mono text-xs whitespace-pre-wrap wrap-anywhere"
+                      <dl
+                        className="mt-3 flex min-w-0 flex-col gap-2 rounded-lg bg-muted p-3 text-xs"
                         aria-label={`Debug details for ${error.title}`}
                       >
-                        {JSON.stringify(
-                          { key: error.key, ...error.details },
-                          null,
-                          2,
-                        )}
-                      </pre>
+                        {Object.entries({
+                          key: error.key,
+                          ...error.details,
+                        }).map(([key, value]) => (
+                          <div key={key} className="min-w-0">
+                            <dt className="font-medium">{key}</dt>
+                            <dd className="wrap-anywhere">
+                              {typeof value === "string" &&
+                              value.includes("\n") ? (
+                                <pre className="font-mono whitespace-pre-wrap wrap-anywhere">
+                                  {value}
+                                </pre>
+                              ) : typeof value === "string" ? (
+                                value
+                              ) : (
+                                JSON.stringify(value)
+                              )}
+                            </dd>
+                          </div>
+                        ))}
+                      </dl>
                     </CollapsiblePanel>
                   </Collapsible>
                 </li>
