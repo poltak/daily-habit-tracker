@@ -9,9 +9,12 @@ files. Use plain Tailwind markup for page layout. /components shows the parts.
 - Each UI component uses only Base UI as its foundation. A part from any
   registry, and each package it needs, must build on Base UI. Do not add a
   part that brings another primitive library.
-- Style only with Tailwind utility classes. Do not add a CSS file, a CSS
-  module, or CSS-in-JS. A computed value can go in the style attribute as a
-  CSS variable that a Tailwind class reads.
+- Style parts and pages only with Tailwind utility classes. Do not add a CSS
+  file, a CSS module, or CSS-in-JS. A computed value can go in the style
+  attribute as a CSS variable that a Tailwind class reads. The theme files in
+  [Theme](#theme) are the only CSS: they hold tokens, base rules, and the
+  shared page classes that they define, such as .ui-page-content. Do not add
+  a rule there that styles one part.
 - An own part looks like coss. Use the token and the class that coss uses for
   the same role: surfaces, borders, radius, text, control sizes, spacing,
   focus ring, hover, disabled, and icon sizes. Invent no color, size, radius,

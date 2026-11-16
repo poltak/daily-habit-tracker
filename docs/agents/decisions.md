@@ -222,8 +222,8 @@ template. Some reasons come from what happened in it.
 
 ## Frontend
 
-- **Stock coss on Base UI.** Pages import coss parts directly. There are no
-  shadcn parts or wrapper layer. Frontend turns exactOptionalPropertyTypes
+- **Stock coss on Base UI.** Pages use coss parts directly, no wrapper. Base
+  UI only; shadcn after coss. Frontend turns exactOptionalPropertyTypes
   off so generated files compile without edits. Backend and common keep it on.
 - **React with Vite.** Chosen for a browser app beside a separate Hono API, and
   for tests that run UI, API, and database code together in a single process.

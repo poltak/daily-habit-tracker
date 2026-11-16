@@ -39,6 +39,19 @@ const button = `export const buttonVariants = cva(
 );
 `;
 
+const checkbox = `export function Checkbox() {
+  return (
+    <Root className={cn("size-4 rounded-sm border")} data-slot="checkbox">
+      <Indicator className="text-primary-foreground" data-slot="checkbox-indicator" />
+    </Root>
+  );
+}
+
+export function AlertTitle() {
+  return { className: cn("font-medium [svg~&]:col-start-2"), "data-slot": "alert-title" };
+}
+`;
+
 async function fixture(context: TestContext): Promise<string> {
   const root = await mkdtemp(path.join(os.tmpdir(), "style-guide-"));
   context.after(() => rm(root, { recursive: true, force: true }));
@@ -48,6 +61,7 @@ async function fixture(context: TestContext): Promise<string> {
   await writeFile(path.join(ui, "coss.css"), css);
   await writeFile(path.join(ui, "coss/card.tsx"), card);
   await writeFile(path.join(ui, "coss/button.tsx"), button);
+  await writeFile(path.join(ui, "coss/checkbox.tsx"), checkbox);
   return root;
 }
 
@@ -76,6 +90,19 @@ test("the guide lists each cva variant under its key", async (context) => {
     /- \*\*buttonVariants size=default\*\*<br>Size: `h-9` `sm:h-8`/,
   );
   assert.match(text, /- \*\*buttonVariants size=icon-sm\*\*<br>Size: `size-8`/);
+});
+
+test("each element gets only the classes written before its own slot", async (context) => {
+  const text = await render(await fixture(context));
+  assert.match(
+    text,
+    /- \*\*checkbox\*\*<br>Border: `border`<br>Radius: `rounded-sm`<br>Size: `size-4`\n/,
+  );
+  assert.match(
+    text,
+    /- \*\*checkbox-indicator\*\*<br>Text color: `text-primary-foreground`/,
+  );
+  assert.match(text, /- \*\*alert-title\*\*<br>Text: `font-medium`/);
 });
 
 test("the check fails when the guide does not match the parts", async (context) => {

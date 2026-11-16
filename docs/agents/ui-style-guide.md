@@ -63,12 +63,12 @@ Use the Tailwind class of the role, such as `bg-card` or
 Each value that the coss parts use, with the number of parts that use it.
 Pick a value from this list.
 
-- **Text:** `text-base` 36, `text-sm` 35, `font-medium` 31, `text-xs` 25, `leading-none` 8, `font-bold` 5, `font-semibold` 5, `text-xl` 5, `text-base/4.5` 3, `text-lg` 3, `tracking-widest` 3, `leading-8.5` 2, `font-normal` 1, `leading-7.5` 1, `leading-9` 1, `leading-9.5` 1
-- **Radius:** `rounded-lg` 30, `rounded-sm` 20, `rounded-md` 12, `rounded-full` 9, `rounded-2xl` 6, `rounded-xl` 3, `rounded-b-2xl` 1, `rounded-e-2xl` 1, `rounded-s-2xl` 1, `rounded-t-2xl` 1
-- **Shadow:** `shadow-xs/5` 19, `shadow-lg/5` 15, `ring-ring/24` 8, `ring-sidebar-ring` 5, `shadow-sm/5` 5, `shadow-md/5` 3, `shadow-xs` 2, `ring-ring` 1, `shadow-destructive/24` 1, `shadow-none` 1, `shadow-primary/24` 1
-- **Size:** `w-full` 42, `min-w-0` 18, `min-h-8` 15, `h-full` 10, `min-h-0` 9, `h-8` 8, `h-px` 6, `max-h-full` 6, `min-h-9` 6, `size-full` 5, `w-fit` 5, `size-8` 4, `h-10` 3, `h-5` 3, `h-9` 3, `min-w-5` 3, `size-4` 3, `size-4.5` 3, `size-9` 3, `h-7` 2, `h-8.5` 2, `h-auto!` 2, `max-w-lg` 2, `max-w-md` 2, `max-w-sm` 2, `size-5` 2, `size-7` 2, `w-5` 2, `h-1.5` 1, `h-11` 1, `h-12` 1, `h-2` 1, `h-4` 1, `h-5.5` 1, `h-6` 1, `h-6.5` 1, `h-7.5` 1, `h-9.5` 1, `h-auto` 1, `h-svh` 1, `max-h-105` 1, `max-w-xl` 1, `min-h-10` 1, `min-h-16.5` 1, `min-h-17.5` 1, `min-h-18.5` 1, `min-h-svh` 1, `min-w-10` 1, `min-w-12` 1, `min-w-36` 1, `min-w-5.5` 1, `min-w-6.5` 1, `min-w-8` 1, `min-w-9` 1, `size-10` 1, `size-11` 1, `size-3.5` 1, `w-4` 1, `w-64` 1, `w-auto` 1
-- **Padding:** `px-2` 22, `py-1` 22, `p-6` 10, `py-4` 9, `ps-2` 8, `px-6` 7, `py-1.5` 7, `p-1` 5, `p-2` 5, `p-0` 4, `p-px` 4, `pe-4` 4, `py-3` 4, `p-4` 3, `pe-1.5` 3, `px-1` 3, `px-3` 3, `px-3.5` 3, `px-5` 3, `py-2` 3, `p-0.5` 2, `px-2.5` 2, `p-2.5` 1, `p-3` 1, `p-5` 1, `pt-4` 1, `px-1.5` 1, `px-4` 1, `py-0.5` 1, `py-12` 1, `py-px` 1
-- **Gap:** `gap-2` 50, `gap-1` 11, `gap-1.5` 8, `gap-4` 5, `gap-0.5` 4, `gap-2.5` 1, `gap-3` 1, `gap-6` 1, `gap-x-0.5` 1, `gap-x-2` 1, `gap-x-4` 1, `gap-y-0.5` 1
+- **Text:** `text-base` 35, `text-sm` 35, `font-medium` 33, `text-xs` 24, `leading-none` 8, `font-bold` 5, `font-semibold` 5, `text-xl` 5, `text-base/4.5` 3, `text-lg` 3, `tracking-widest` 3, `leading-8.5` 2, `font-normal` 1, `leading-7.5` 1, `leading-9` 1, `leading-9.5` 1
+- **Radius:** `rounded-lg` 30, `rounded-sm` 19, `rounded-md` 12, `rounded-full` 8, `rounded-2xl` 6, `rounded-xl` 3, `rounded-b-2xl` 1, `rounded-e-2xl` 1, `rounded-s-2xl` 1, `rounded-t-2xl` 1
+- **Shadow:** `shadow-xs/5` 18, `shadow-lg/5` 15, `ring-ring/24` 7, `ring-sidebar-ring` 5, `shadow-md/5` 3, `shadow-sm/5` 2, `shadow-xs` 2, `ring-ring` 1, `shadow-destructive/24` 1, `shadow-none` 1, `shadow-primary/24` 1
+- **Size:** `w-full` 44, `min-w-0` 18, `min-h-8` 14, `h-full` 9, `h-8` 8, `min-h-0` 8, `w-fit` 7, `h-px` 6, `max-h-full` 6, `min-h-9` 6, `size-full` 6, `size-4.5` 4, `size-8` 4, `h-10` 3, `h-5` 3, `h-9` 3, `min-w-5` 3, `size-9` 3, `h-6` 2, `h-7` 2, `h-8.5` 2, `max-w-lg` 2, `max-w-md` 2, `max-w-sm` 2, `size-7` 2, `w-5` 2, `h-1.5` 1, `h-11` 1, `h-12` 1, `h-2` 1, `h-5.5` 1, `h-6.5` 1, `h-7.5` 1, `h-9.5` 1, `h-auto` 1, `h-auto!` 1, `h-svh` 1, `max-h-105` 1, `max-w-90` 1, `max-w-xl` 1, `min-h-10` 1, `min-h-16.5` 1, `min-h-17.5` 1, `min-h-18.5` 1, `min-h-svh` 1, `min-w-10` 1, `min-w-12` 1, `min-w-36` 1, `min-w-5.5` 1, `min-w-6.5` 1, `min-w-7` 1, `min-w-8` 1, `min-w-9` 1, `size-10` 1, `size-11` 1, `size-4` 1, `size-5` 1, `w-4` 1, `w-64` 1, `w-8` 1, `w-auto` 1
+- **Padding:** `px-2` 21, `py-1` 21, `p-6` 10, `ps-2` 9, `py-4` 9, `pe-4` 8, `px-6` 7, `py-1.5` 7, `p-2` 5, `p-0` 4, `py-3` 4, `p-1` 3, `p-4` 3, `pb-6` 3, `pe-1.5` 3, `pt-4` 3, `px-1` 3, `px-3.5` 3, `px-5` 3, `p-0.5` 2, `pb-12` 2, `px-2.5` 2, `px-3` 2, `py-2` 2, `p-2.5` 1, `p-3` 1, `p-5` 1, `p-px` 1, `ps-1.5` 1, `pt-12` 1, `px-1.5` 1, `px-4` 1, `py-0.5` 1, `py-12` 1, `py-px` 1
+- **Gap:** `gap-2` 49, `gap-1` 11, `gap-1.5` 8, `gap-4` 5, `gap-0.5` 4, `gap-2.5` 1, `gap-3` 1, `gap-6` 1, `gap-x-0.5` 1, `gap-x-2` 1, `gap-x-4` 1, `gap-y-0.5` 1
 
 ## Parts
 
@@ -78,7 +78,8 @@ The classes of each coss part and slot, by role. A slot is the
 ### accordion
 
 - **accordion-item**<br>Border: `border-b`
-- **accordion-trigger**<br>Text: `font-medium` `text-sm`<br>Border: `outline-none`<br>Radius: `rounded-md`<br>Size: `size-4`<br>Padding: `py-4`<br>Gap: `gap-4`<br>Focus: `focus-visible:ring-ring`<br>Disabled: `disabled:opacity-64` `disabled:pointer-events-none`
+- **accordion-trigger**<br>Text: `font-medium` `text-sm`<br>Border: `outline-none`<br>Radius: `rounded-md`<br>Padding: `py-4`<br>Gap: `gap-4`<br>Focus: `focus-visible:ring-ring`<br>Disabled: `disabled:opacity-64` `disabled:pointer-events-none`
+- **accordion-indicator**<br>Size: `size-4`
 - **accordion-panel**<br>Text: `text-sm`<br>Text color: `text-muted-foreground`
 
 ### alert-dialog
@@ -87,7 +88,7 @@ The classes of each coss part and slot, by role. A slot is the
 - **alert-dialog-viewport**<br>Padding: `p-4`
 - **alert-dialog-popup**<br>Surface: `bg-popover`<br>Text color: `text-popover-foreground`<br>Border: `border`<br>Radius: `rounded-2xl`<br>Shadow: `shadow-lg/5`<br>Size: `max-h-full` `max-w-lg` `min-h-0` `min-w-0` `w-full`
 - **alert-dialog-header**<br>Padding: `p-6`<br>Gap: `gap-2`
-- **alert-dialog-footer**<br>Surface: `bg-muted/72`<br>Border: `border-t`<br>Padding: `px-6` `py-4`<br>Gap: `gap-2`
+- **alert-dialog-footer**<br>Surface: `bg-muted/72`<br>Border: `border-t`<br>Padding: `pb-6` `px-6` `py-4`<br>Gap: `gap-2`
 - **alert-dialog-title**<br>Text: `font-bold` `leading-none` `text-xl`
 - **alert-dialog-description**<br>Text: `text-sm`<br>Text color: `text-muted-foreground`
 
@@ -99,13 +100,15 @@ The classes of each coss part and slot, by role. A slot is the
 - **alertVariants variant=info**<br>Surface: `bg-info/4`<br>Border: `border-info/32`
 - **alertVariants variant=success**<br>Surface: `bg-success/4`<br>Border: `border-success/32`
 - **alertVariants variant=warning**<br>Surface: `bg-warning/4`<br>Border: `border-warning/32`
+- **alert-title**<br>Text: `font-medium`
 - **alert-description**<br>Text color: `text-muted-foreground`<br>Gap: `gap-2.5`
 - **alert-action**<br>Gap: `gap-1`
 
 ### autocomplete
 
-- **autocomplete-input-group**<br>Text color: `text-foreground`<br>Border: `border` `border-transparent` `outline-none`<br>Radius: `rounded-md`<br>Size: `size-8` `sm:size-7` `w-full`<br>Hover: `hover:opacity-100`<br>Disabled: `has-disabled:opacity-64`
-- **autocomplete-positioner**<br>Surface: `bg-popover`<br>Text color: `text-foreground`<br>Border: `border`<br>Radius: `rounded-lg`<br>Shadow: `shadow-lg/5`<br>Size: `max-h-full`
+- **autocomplete-input-group**<br>Text color: `text-foreground`<br>Size: `w-full`<br>Disabled: `has-disabled:opacity-64`
+- **autocomplete-icon**<br>Border: `border` `border-transparent` `outline-none`<br>Radius: `rounded-md`<br>Size: `size-8` `sm:size-7`<br>Hover: `hover:opacity-100`
+- **autocomplete-popup**<br>Surface: `bg-popover`<br>Text color: `text-foreground`<br>Border: `border`<br>Radius: `rounded-lg`<br>Shadow: `shadow-lg/5`<br>Size: `max-h-full`
 - **autocomplete-item**<br>Text: `sm:text-sm` `text-base`<br>Border: `outline-none`<br>Radius: `rounded-sm`<br>Size: `min-h-8` `sm:min-h-7`<br>Padding: `px-2` `py-1`<br>Disabled: `data-disabled:opacity-64` `data-disabled:pointer-events-none`
 - **autocomplete-separator**<br>Surface: `bg-border`<br>Size: `h-px`
 - **autocomplete-group-label**<br>Text: `font-medium` `text-xs`<br>Text color: `text-muted-foreground`<br>Padding: `px-2` `py-1.5`
@@ -118,6 +121,7 @@ The classes of each coss part and slot, by role. A slot is the
 - **avatar**<br>Text: `font-medium`<br>Radius: `rounded-full`
 - **avatar-image**<br>Size: `size-full`
 - **avatar-fallback**<br>Surface: `bg-border`<br>Size: `size-full`
+- **avatar-group**<br>Size: `w-fit`
 - **avatar-group-count**<br>Text color: `text-muted-foreground`
 
 ### badge
@@ -141,7 +145,6 @@ The classes of each coss part and slot, by role. A slot is the
 - **breadcrumb-item**<br>Gap: `gap-1.5`
 - **breadcrumb-link**<br>Hover: `hover:text-foreground`
 - **breadcrumb-page**<br>Text: `font-normal`<br>Text color: `text-foreground`
-- **breadcrumb-ellipsis**<br>Size: `size-4`
 
 ### button
 
@@ -166,7 +169,7 @@ The classes of each coss part and slot, by role. A slot is the
 
 ### calendar
 
-- **calendar**<br>Surface: `bg-popover`<br>Text: `font-medium` `sm:text-sm` `text-base` `text-sm` `text-xs`<br>Text color: `text-muted-foreground` `text-muted-foreground/72`<br>Border: `border` `border-input` `outline-none`<br>Radius: `rounded-lg`<br>Shadow: `shadow-xs/5`<br>Size: `h-9` `h-full` `sm:h-8` `w-full`<br>Padding: `p-0` `px-1` `py-px`<br>Gap: `gap-1.5` `gap-2`<br>Focus: `focus-visible:ring-ring/50` `focus-visible:z-1` `has-focus:border-ring` `has-focus:ring-ring/50`<br>Disabled: `in-data-disabled:line-through` `in-data-disabled:pointer-events-none` `in-data-disabled:text-muted-foreground/72`
+- **calendar**<br>Surface: `bg-popover`<br>Text: `font-medium` `sm:text-sm` `text-base` `text-sm` `text-xs`<br>Text color: `text-muted-foreground` `text-muted-foreground/72`<br>Border: `border` `border-input` `outline-none`<br>Radius: `rounded-lg`<br>Shadow: `shadow-xs/5`<br>Size: `h-9` `h-full` `sm:h-8` `w-fit` `w-full`<br>Padding: `p-0` `px-1` `py-px`<br>Gap: `gap-1.5` `gap-2`<br>Focus: `focus-visible:ring-ring/50` `focus-visible:z-1` `has-focus:border-ring` `has-focus:ring-ring/50`<br>Disabled: `in-data-disabled:line-through` `in-data-disabled:pointer-events-none` `in-data-disabled:text-muted-foreground/72`
 
 ### card
 
@@ -184,22 +187,25 @@ The classes of each coss part and slot, by role. A slot is the
 
 ### checkbox
 
-- **checkbox**<br>Surface: `bg-background`<br>Text color: `text-primary-foreground`<br>Border: `border` `border-input` `outline-none`<br>Shadow: `ring-ring` `shadow-xs/5`<br>Size: `size-3.5` `size-4.5` `sm:size-3` `sm:size-4`<br>Focus: `focus-visible:aria-invalid:border-destructive/64` `focus-visible:aria-invalid:ring-destructive/48` `focus-visible:ring-2` `focus-visible:ring-offset-1` `focus-visible:ring-offset-background`<br>Disabled: `data-disabled:cursor-not-allowed` `data-disabled:opacity-64`<br>Invalid: `aria-invalid:border-destructive/36` `dark:aria-invalid:ring-destructive/24`
+- **checkbox**<br>Surface: `bg-background`<br>Border: `border` `border-input` `outline-none`<br>Shadow: `ring-ring` `shadow-xs/5`<br>Size: `size-4.5` `sm:size-4`<br>Focus: `focus-visible:aria-invalid:border-destructive/64` `focus-visible:aria-invalid:ring-destructive/48` `focus-visible:ring-2` `focus-visible:ring-offset-1` `focus-visible:ring-offset-background`<br>Disabled: `data-disabled:cursor-not-allowed` `data-disabled:opacity-64`<br>Invalid: `aria-invalid:border-destructive/36` `dark:aria-invalid:ring-destructive/24`
+- **checkbox-indicator**<br>Text color: `text-primary-foreground`
 
 ### collapsible
 
 
 ### combobox
 
-- **combobox-chips-input**<br>Text: `sm:text-sm` `text-base`<br>Text color: `text-foreground`<br>Border: `outline-none`<br>Size: `min-w-12`
-- **combobox-input-group**<br>Text color: `text-foreground`<br>Border: `border` `border-transparent` `outline-none`<br>Radius: `rounded-md`<br>Size: `size-8` `sm:size-7` `w-full`<br>Hover: `hover:opacity-100`<br>Disabled: `has-disabled:opacity-64`
-- **combobox-positioner**<br>Surface: `bg-popover`<br>Text color: `text-foreground`<br>Border: `border`<br>Radius: `rounded-lg`<br>Shadow: `shadow-lg/5`<br>Size: `max-h-full`
+- **combobox-chips-input**<br>Text: `sm:text-sm` `text-base`<br>Text color: `text-foreground`<br>Border: `outline-none`<br>Size: `min-w-12`<br>Padding: `ps-1.5` `ps-2`
+- **combobox-input-group**<br>Text color: `text-foreground`<br>Size: `w-full`<br>Disabled: `has-disabled:opacity-64`
+- **combobox-icon**<br>Border: `border` `border-transparent` `outline-none`<br>Radius: `rounded-md`<br>Size: `size-8` `sm:size-7`<br>Hover: `hover:opacity-100`<br>Disabled: `has-disabled:opacity-100`
+- **combobox-popup**<br>Surface: `bg-popover`<br>Text color: `text-foreground`<br>Border: `border`<br>Radius: `rounded-lg`<br>Shadow: `shadow-lg/5`<br>Size: `max-h-full`
 - **combobox-item**<br>Text: `sm:text-sm` `text-base`<br>Border: `outline-none`<br>Radius: `rounded-sm`<br>Size: `min-h-8` `sm:min-h-7`<br>Padding: `pe-4` `ps-2` `py-1`<br>Gap: `gap-2`<br>Disabled: `data-disabled:opacity-64` `data-disabled:pointer-events-none`
 - **combobox-separator**<br>Surface: `bg-border`<br>Size: `h-px`
 - **combobox-group-label**<br>Text: `font-medium` `text-xs`<br>Text color: `text-muted-foreground`<br>Padding: `px-2` `py-1.5`
 - **combobox-empty**<br>Text: `sm:text-sm` `text-base`<br>Text color: `text-muted-foreground`
 - **combobox-status**<br>Text: `font-medium` `text-xs`<br>Text color: `text-muted-foreground`<br>Padding: `px-3` `py-2`
-- **combobox-chips**<br>Surface: `bg-background`<br>Text: `sm:text-sm` `text-base`<br>Border: `border` `border-input` `outline-none`<br>Radius: `rounded-lg`<br>Shadow: `ring-ring/24` `shadow-xs/5`<br>Size: `min-h-9` `sm:min-h-8` `w-full`<br>Padding: `ps-2`<br>Gap: `gap-1`<br>Focus: `focus-within:border-ring` `focus-within:has-aria-invalid:border-destructive/64` `focus-within:has-aria-invalid:ring-destructive/16`<br>Disabled: `dark:not-has-disabled:bg-input/32` `has-disabled:opacity-64` `has-disabled:pointer-events-none`<br>Invalid: `dark:has-aria-invalid:ring-destructive/24` `has-aria-invalid:border-destructive/36`
+- **combobox-chips**<br>Surface: `bg-background`<br>Text: `sm:text-sm` `text-base`<br>Border: `border` `border-input` `outline-none`<br>Radius: `rounded-lg`<br>Shadow: `ring-ring/24` `shadow-xs/5`<br>Size: `min-h-9` `sm:min-h-8` `w-full`<br>Gap: `gap-1`<br>Focus: `focus-within:border-ring` `focus-within:has-aria-invalid:border-destructive/64` `focus-within:has-aria-invalid:ring-destructive/16`<br>Disabled: `dark:not-has-disabled:bg-input/32` `has-disabled:opacity-64` `has-disabled:pointer-events-none`<br>Invalid: `dark:has-aria-invalid:ring-destructive/24` `has-aria-invalid:border-destructive/36`
+- **combobox-start-addon**<br>Padding: `ps-2`
 - **combobox-chip**<br>Surface: `bg-accent`<br>Text: `font-medium` `text-sm`<br>Text color: `text-accent-foreground`<br>Border: `outline-none`<br>Padding: `ps-2`
 - **combobox-chip-remove**<br>Size: `h-full`<br>Padding: `px-1.5`<br>Hover: `hover:opacity-100`
 
@@ -214,21 +220,17 @@ The classes of each coss part and slot, by role. A slot is the
 
 ### composer
 
-- **composer**<br>Surface: `bg-background` `dark:bg-input/32`<br>Text color: `text-foreground`<br>Border: `border` `border-input`<br>Shadow: `ring-ring/24` `shadow-xs/5`<br>Size: `min-h-0` `min-w-0`<br>Disabled: `data-disabled:cursor-default` `data-disabled:opacity-64` `data-disabled:shadow-none`<br>Invalid: `aria-invalid:border-destructive/36` `aria-invalid:shadow-none` `dark:aria-invalid:ring-destructive/24` `dark:has-aria-invalid:ring-destructive/24` `has-aria-invalid:border-destructive/36` `has-aria-invalid:shadow-none`
-- **composer-input**<br>Surface: `bg-transparent`<br>Text: `md:text-sm` `text-base`<br>Border: `border-0` `outline-none`<br>Size: `h-auto!` `min-h-0` `min-w-0` `w-full`<br>Padding: `py-1`
-- **composer-positioner**<br>Surface: `bg-popover`<br>Text color: `text-popover-foreground`<br>Border: `border` `outline-none`<br>Radius: `rounded-lg`<br>Shadow: `shadow-lg/5`
-- **composer-list**<br>Size: `h-auto!`
-- **composer-item**<br>Text: `sm:text-sm` `text-base`<br>Border: `outline-none`<br>Radius: `rounded-sm`<br>Size: `min-h-8` `sm:min-h-7` `w-full`<br>Padding: `px-2` `py-1`<br>Gap: `gap-2`<br>Disabled: `data-disabled:opacity-64` `data-disabled:pointer-events-none`
-- **composer-status**<br>Text: `font-medium` `text-xs`<br>Text color: `text-muted-foreground`<br>Padding: `px-3` `py-2`
+- **composer-scroll-area**<br>Surface: `bg-transparent`<br>Text: `md:text-sm` `text-base`<br>Border: `border-0` `outline-none`<br>Size: `h-auto!` `min-h-0` `min-w-0` `w-full`<br>Padding: `py-1`
+- **composer-popup**<br>Surface: `bg-popover`<br>Text color: `text-popover-foreground`<br>Border: `border` `outline-none`<br>Radius: `rounded-lg`<br>Shadow: `shadow-lg/5`
 - **composer-actions**<br>Gap: `gap-2`
 - **composer-action-group**<br>Size: `min-w-0`<br>Gap: `gap-1`
 
 ### context-menu
 
-- **context-menu-positioner**<br>Surface: `bg-popover`<br>Border: `border` `outline-none`<br>Radius: `rounded-lg`<br>Shadow: `shadow-lg/5`<br>Size: `w-full`<br>Padding: `p-1`<br>Focus: `focus:outline-none`
+- **context-menu-popup**<br>Surface: `bg-popover`<br>Border: `border` `outline-none`<br>Radius: `rounded-lg`<br>Shadow: `shadow-lg/5`<br>Focus: `focus:outline-none`
 - **context-menu-item**<br>Text: `sm:text-sm` `text-base`<br>Text color: `text-foreground`<br>Border: `outline-none`<br>Radius: `rounded-sm`<br>Size: `min-h-8` `sm:min-h-7`<br>Padding: `px-2` `py-1`<br>Gap: `gap-2`<br>Disabled: `data-disabled:opacity-64` `data-disabled:pointer-events-none`
 - **context-menu-link-item**<br>Text: `sm:text-sm` `text-base`<br>Text color: `text-foreground`<br>Border: `outline-none`<br>Radius: `rounded-sm`<br>Size: `min-h-8` `sm:min-h-7`<br>Padding: `px-2` `py-1`<br>Gap: `gap-2`<br>Disabled: `data-disabled:opacity-64` `data-disabled:pointer-events-none`
-- **context-menu-checkbox-item**<br>Surface: `bg-background`<br>Text: `sm:text-sm` `text-base`<br>Text color: `text-foreground`<br>Border: `outline-none`<br>Radius: `rounded-full` `rounded-sm`<br>Shadow: `shadow-sm/5`<br>Size: `h-full` `min-h-8` `sm:min-h-7`<br>Padding: `p-px` `pe-1.5` `ps-2` `py-1`<br>Gap: `gap-2` `gap-4`<br>Focus: `focus-visible:ring-2` `focus-visible:ring-offset-1` `focus-visible:ring-offset-background` `focus-visible:ring-ring`<br>Disabled: `data-disabled:opacity-64` `data-disabled:pointer-events-none`
+- **context-menu-checkbox-item**<br>Text: `sm:text-sm` `text-base`<br>Text color: `text-foreground`<br>Border: `outline-none`<br>Radius: `rounded-sm`<br>Size: `min-h-8` `sm:min-h-7`<br>Padding: `pe-1.5` `pe-4` `ps-2` `py-1`<br>Gap: `gap-2` `gap-4`<br>Disabled: `data-disabled:opacity-64` `data-disabled:pointer-events-none`
 - **context-menu-radio-item**<br>Text: `sm:text-sm` `text-base`<br>Text color: `text-foreground`<br>Border: `outline-none`<br>Radius: `rounded-sm`<br>Size: `min-h-8` `sm:min-h-7`<br>Padding: `pe-4` `ps-2` `py-1`<br>Gap: `gap-2`<br>Disabled: `data-disabled:opacity-64` `data-disabled:pointer-events-none`
 - **context-menu-label**<br>Text: `font-medium` `text-xs`<br>Text color: `text-muted-foreground`<br>Padding: `px-2` `py-1.5`
 - **context-menu-separator**<br>Surface: `bg-border`<br>Size: `h-px`
@@ -241,15 +243,16 @@ The classes of each coss part and slot, by role. A slot is the
 - **dialog-viewport**<br>Padding: `p-4`
 - **dialog-popup**<br>Surface: `bg-popover`<br>Text color: `text-popover-foreground`<br>Border: `border` `outline-none`<br>Radius: `rounded-2xl`<br>Shadow: `shadow-lg/5`<br>Size: `max-h-full` `max-w-lg` `min-h-0` `min-w-0` `w-full`
 - **dialog-header**<br>Padding: `p-6`<br>Gap: `gap-2`
-- **dialog-footer**<br>Surface: `bg-muted/72`<br>Border: `border-t`<br>Padding: `px-6` `py-4`<br>Gap: `gap-2`
+- **dialog-footer**<br>Surface: `bg-muted/72`<br>Border: `border-t`<br>Padding: `pb-6` `pt-4` `px-6` `py-4`<br>Gap: `gap-2`
 - **dialog-title**<br>Text: `font-bold` `leading-none` `text-xl`
 - **dialog-description**<br>Text: `text-sm`<br>Text color: `text-muted-foreground`
 - **dialog-panel**<br>Padding: `p-6`
 
 ### drawer
 
-- **drawer-swipe-area**<br>Size: `h-8`
+- **drawer-swipe-area**<br>Size: `h-8` `w-8`
 - **drawer-backdrop**<br>Surface: `bg-black/32`
+- **drawer-viewport**<br>Padding: `pb-12`
 - **drawer-popup**<br>Surface: `bg-popover`<br>Text color: `text-popover-foreground`<br>Border: `border-b` `border-e` `border-s` `border-t` `outline-none` `sm:border`<br>Radius: `rounded-b-2xl` `rounded-e-2xl` `rounded-s-2xl` `rounded-t-2xl` `sm:rounded-2xl`<br>Shadow: `shadow-lg/5`<br>Size: `max-h-full` `max-w-md` `min-h-0` `min-w-0` `w-full`
 - **drawer-header**<br>Padding: `p-6`<br>Gap: `gap-2`
 - **drawer-footer**<br>Surface: `bg-muted/72`<br>Border: `border-t`<br>Padding: `pt-4` `px-6`<br>Gap: `gap-2`
@@ -261,8 +264,8 @@ The classes of each coss part and slot, by role. A slot is the
 - **drawer-menu-separator**<br>Surface: `bg-border`<br>Size: `h-px`
 - **drawer-menu-group-label**<br>Text: `font-medium` `text-xs`<br>Text color: `text-muted-foreground`<br>Padding: `px-2` `py-1.5`
 - **drawer-menu-trigger**<br>Text: `sm:text-sm` `text-base`<br>Text color: `text-foreground`<br>Border: `outline-none`<br>Radius: `rounded-sm`<br>Size: `min-h-9` `sm:min-h-8` `w-full`<br>Padding: `px-2` `py-1`<br>Gap: `gap-2`<br>Hover: `hover:bg-accent` `hover:text-accent-foreground`
-- **drawer-menu-checkbox-item**<br>Surface: `bg-background`<br>Text: `sm:text-sm` `text-base`<br>Text color: `text-foreground`<br>Border: `outline-none`<br>Radius: `rounded-full` `rounded-sm`<br>Shadow: `shadow-sm/5`<br>Size: `h-full` `min-h-9` `sm:min-h-8` `w-full`<br>Padding: `p-px` `pe-1.5` `px-2` `py-1`<br>Gap: `gap-2` `gap-4`<br>Focus: `focus-visible:ring-2` `focus-visible:ring-offset-1` `focus-visible:ring-offset-background` `focus-visible:ring-ring`<br>Hover: `hover:bg-accent` `hover:text-accent-foreground`<br>Disabled: `data-disabled:opacity-64` `data-disabled:pointer-events-none`
-- **drawer-menu-radio-item**<br>Text: `sm:text-sm` `text-base`<br>Text color: `text-foreground`<br>Border: `outline-none`<br>Radius: `rounded-sm`<br>Size: `min-h-9` `sm:min-h-8` `w-full`<br>Padding: `px-2` `py-1`<br>Gap: `gap-2`<br>Hover: `hover:bg-accent` `hover:text-accent-foreground`<br>Disabled: `data-disabled:opacity-64` `data-disabled:pointer-events-none`
+- **drawer-menu-checkbox-item**<br>Text: `sm:text-sm` `text-base`<br>Text color: `text-foreground`<br>Border: `outline-none`<br>Radius: `rounded-sm`<br>Size: `min-h-9` `sm:min-h-8` `w-full`<br>Padding: `pe-1.5` `pe-4` `px-2` `py-1`<br>Gap: `gap-2` `gap-4`<br>Hover: `hover:bg-accent` `hover:text-accent-foreground`<br>Disabled: `data-disabled:opacity-64` `data-disabled:pointer-events-none`
+- **drawer-menu-radio-item**<br>Text: `sm:text-sm` `text-base`<br>Text color: `text-foreground`<br>Border: `outline-none`<br>Radius: `rounded-sm`<br>Size: `min-h-9` `sm:min-h-8` `w-full`<br>Padding: `pe-4` `px-2` `py-1`<br>Gap: `gap-2`<br>Hover: `hover:bg-accent` `hover:text-accent-foreground`<br>Disabled: `data-disabled:opacity-64` `data-disabled:pointer-events-none`
 
 ### empty
 
@@ -321,10 +324,10 @@ The classes of each coss part and slot, by role. A slot is the
 
 ### menu
 
-- **menu-positioner**<br>Surface: `bg-popover`<br>Border: `border` `outline-none`<br>Radius: `rounded-lg`<br>Shadow: `shadow-lg/5`<br>Size: `w-full`<br>Padding: `p-1`<br>Focus: `focus:outline-none`
+- **menu-popup**<br>Surface: `bg-popover`<br>Border: `border` `outline-none`<br>Radius: `rounded-lg`<br>Shadow: `shadow-lg/5`<br>Focus: `focus:outline-none`
 - **menu-item**<br>Text: `sm:text-sm` `text-base`<br>Text color: `text-foreground`<br>Border: `outline-none`<br>Radius: `rounded-sm`<br>Size: `min-h-8` `sm:min-h-7`<br>Padding: `px-2` `py-1`<br>Gap: `gap-2`<br>Disabled: `data-disabled:opacity-64` `data-disabled:pointer-events-none`
 - **menu-link-item**<br>Text: `sm:text-sm` `text-base`<br>Text color: `text-foreground`<br>Border: `outline-none`<br>Radius: `rounded-sm`<br>Size: `min-h-8` `sm:min-h-7`<br>Padding: `px-2` `py-1`<br>Gap: `gap-2`<br>Disabled: `data-disabled:opacity-64` `data-disabled:pointer-events-none`
-- **menu-checkbox-item**<br>Surface: `bg-background`<br>Text: `sm:text-sm` `text-base`<br>Text color: `text-foreground`<br>Border: `outline-none`<br>Radius: `rounded-full` `rounded-sm`<br>Shadow: `shadow-sm/5`<br>Size: `h-full` `min-h-8` `sm:min-h-7`<br>Padding: `p-px` `pe-1.5` `ps-2` `py-1`<br>Gap: `gap-2` `gap-4`<br>Focus: `focus-visible:ring-2` `focus-visible:ring-offset-1` `focus-visible:ring-offset-background` `focus-visible:ring-ring`<br>Disabled: `data-disabled:opacity-64` `data-disabled:pointer-events-none`
+- **menu-checkbox-item**<br>Text: `sm:text-sm` `text-base`<br>Text color: `text-foreground`<br>Border: `outline-none`<br>Radius: `rounded-sm`<br>Size: `min-h-8` `sm:min-h-7`<br>Padding: `pe-1.5` `pe-4` `ps-2` `py-1`<br>Gap: `gap-2` `gap-4`<br>Disabled: `data-disabled:opacity-64` `data-disabled:pointer-events-none`
 - **menu-radio-item**<br>Text: `sm:text-sm` `text-base`<br>Text color: `text-foreground`<br>Border: `outline-none`<br>Radius: `rounded-sm`<br>Size: `min-h-8` `sm:min-h-7`<br>Padding: `pe-4` `ps-2` `py-1`<br>Gap: `gap-2`<br>Disabled: `data-disabled:opacity-64` `data-disabled:pointer-events-none`
 - **menu-label**<br>Text: `font-medium` `text-xs`<br>Text color: `text-muted-foreground`<br>Padding: `px-2` `py-1.5`
 - **menu-separator**<br>Surface: `bg-border`<br>Size: `h-px`
@@ -353,18 +356,21 @@ The classes of each coss part and slot, by role. A slot is the
 
 ### pagination
 
+- **pagination**<br>Size: `w-full`
 - **pagination-content**<br>Gap: `gap-1`
-- **pagination-ellipsis**<br>Size: `size-5` `sm:size-4`
+- **pagination-link**<br>Border: `outline`
+- **pagination-ellipsis**<br>Size: `min-w-7`
 
 ### popover
 
-- **popover-positioner**<br>Surface: `bg-popover`<br>Text: `text-xs`<br>Text color: `text-popover-foreground`<br>Border: `border` `outline-none`<br>Radius: `rounded-lg` `rounded-md`<br>Shadow: `shadow-lg/5` `shadow-md/5`<br>Size: `size-full` `w-fit`<br>Padding: `py-1` `py-4`
+- **popover-popup**<br>Surface: `bg-popover`<br>Text: `text-xs`<br>Text color: `text-popover-foreground`<br>Border: `border` `outline-none`<br>Radius: `rounded-lg` `rounded-md`<br>Shadow: `shadow-lg/5` `shadow-md/5`<br>Size: `w-fit`
+- **popover-viewport**<br>Size: `size-full`<br>Padding: `py-1` `py-4`
 - **popover-title**<br>Text: `font-semibold` `leading-none` `text-lg`
 - **popover-description**<br>Text: `text-sm`<br>Text color: `text-muted-foreground`
 
 ### preview-card
 
-- **preview-card-positioner**<br>Surface: `bg-popover`<br>Text: `text-sm`<br>Text color: `text-popover-foreground`<br>Border: `border`<br>Radius: `rounded-lg`<br>Shadow: `shadow-lg/5`<br>Size: `w-64`<br>Padding: `p-4`
+- **preview-card-content**<br>Surface: `bg-popover`<br>Text: `text-sm`<br>Text color: `text-popover-foreground`<br>Border: `border`<br>Radius: `rounded-lg`<br>Shadow: `shadow-lg/5`<br>Size: `w-64`<br>Padding: `p-4`
 
 ### progress
 
@@ -378,11 +384,14 @@ The classes of each coss part and slot, by role. A slot is the
 
 - **radio-group**<br>Gap: `gap-3`
 - **radio**<br>Surface: `bg-background`<br>Border: `border` `border-input` `outline-none`<br>Radius: `rounded-full`<br>Shadow: `shadow-xs/5`<br>Size: `size-4.5` `sm:size-4`<br>Focus: `focus-visible:aria-invalid:border-destructive/64` `focus-visible:aria-invalid:ring-destructive/48` `focus-visible:ring-2` `focus-visible:ring-offset-1` `focus-visible:ring-offset-background` `focus-visible:ring-ring`<br>Disabled: `data-disabled:cursor-not-allowed` `data-disabled:opacity-64`<br>Invalid: `aria-invalid:border-destructive/36` `dark:aria-invalid:ring-destructive/24`
+- **radio-indicator**<br>Radius: `rounded-full`<br>Size: `size-4.5` `sm:size-4`
 
 ### scroll-area
 
 - **scroll-area-viewport**<br>Border: `outline-none`<br>Size: `h-full` `min-h-0` `size-full`<br>Focus: `focus-visible:ring-2` `focus-visible:ring-offset-1` `focus-visible:ring-offset-background` `focus-visible:ring-ring`
-- **scroll-area-scrollbar**<br>Surface: `bg-foreground/20`<br>Radius: `rounded-full`<br>Hover: `data-hovering:delay-0` `data-hovering:duration-100` `data-hovering:opacity-100`
+- **scroll-area-content**<br>Size: `size-full`
+- **scroll-area-scrollbar**<br>Hover: `data-hovering:delay-0` `data-hovering:duration-100` `data-hovering:opacity-100`
+- **scroll-area-thumb**<br>Surface: `bg-foreground/20`<br>Radius: `rounded-full`
 
 ### segmented-control
 
@@ -394,7 +403,11 @@ The classes of each coss part and slot, by role. A slot is the
 - **selectTriggerVariants**<br>Surface: `bg-background` `dark:bg-input/32`<br>Text: `sm:text-sm` `text-base`<br>Text color: `text-foreground`<br>Border: `border` `border-input` `outline-none`<br>Radius: `rounded-lg`<br>Shadow: `ring-ring/24` `shadow-xs/5`<br>Size: `min-h-9` `min-w-36` `sm:min-h-8` `w-full`<br>Gap: `gap-2`<br>Focus: `focus-visible:aria-invalid:border-destructive/64` `focus-visible:aria-invalid:ring-destructive/16` `focus-visible:border-ring`<br>Disabled: `data-disabled:opacity-64` `data-disabled:pointer-events-none`<br>Invalid: `aria-invalid:border-destructive/36` `dark:aria-invalid:ring-destructive/24`
 - **selectTriggerVariants size=lg**<br>Size: `min-h-10` `sm:min-h-9`
 - **selectTriggerVariants size=sm**<br>Size: `min-h-8` `sm:min-h-7`<br>Gap: `gap-1.5`
-- **select-positioner**<br>Surface: `bg-popover`<br>Text color: `text-foreground`<br>Border: `border` `outline-none`<br>Radius: `rounded-lg`<br>Shadow: `shadow-lg/5`<br>Size: `h-6` `h-full` `size-4.5` `sm:size-4` `w-full`<br>Padding: `p-1`
+- **select-button**<br>Size: `min-w-0`
+- **select-popup**<br>Text color: `text-foreground`<br>Border: `outline-none`
+- **select-scroll-up-arrow**<br>Size: `h-6` `w-full`
+- **select-list**<br>Surface: `bg-popover`<br>Border: `border`<br>Radius: `rounded-lg`<br>Shadow: `shadow-lg/5`<br>Size: `h-full` `size-4.5` `sm:size-4`<br>Padding: `p-1`
+- **select-scroll-down-arrow**<br>Size: `h-6` `w-full`
 - **select-item**<br>Text: `sm:text-sm` `text-base`<br>Border: `outline-none`<br>Radius: `rounded-sm`<br>Size: `min-h-8` `sm:min-h-7`<br>Padding: `pe-4` `ps-2` `py-1`<br>Gap: `gap-2`<br>Disabled: `data-disabled:opacity-64` `data-disabled:pointer-events-none`
 - **select-separator**<br>Surface: `bg-border`<br>Size: `h-px`
 - **select-label**<br>Text: `font-medium` `sm:text-sm/4` `text-base/4.5`<br>Text color: `text-foreground`<br>Gap: `gap-2`
@@ -407,10 +420,10 @@ The classes of each coss part and slot, by role. A slot is the
 ### sheet
 
 - **sheet-backdrop**<br>Surface: `bg-black/32`
-- **sheet-viewport**<br>Padding: `sm:p-4`
+- **sheet-viewport**<br>Padding: `pb-12` `pt-12` `sm:p-4`
 - **sheet-popup**<br>Surface: `bg-popover`<br>Text color: `text-popover-foreground`<br>Border: `border-b` `border-e` `border-s` `border-t` `sm:border`<br>Radius: `sm:rounded-2xl`<br>Shadow: `shadow-lg/5`<br>Size: `max-h-full` `max-w-md` `min-h-0` `min-w-0` `w-full`
 - **sheet-header**<br>Padding: `p-6`<br>Gap: `gap-2`
-- **sheet-footer**<br>Surface: `bg-muted/72`<br>Border: `border-t`<br>Padding: `px-6` `py-4`<br>Gap: `gap-2`
+- **sheet-footer**<br>Surface: `bg-muted/72`<br>Border: `border-t`<br>Padding: `pb-6` `pt-4` `px-6` `py-4`<br>Gap: `gap-2`
 - **sheet-title**<br>Text: `font-bold` `leading-none` `text-xl`
 - **sheet-description**<br>Text: `text-sm`<br>Text color: `text-muted-foreground`
 - **sheet-panel**<br>Padding: `p-6`
@@ -424,7 +437,12 @@ The classes of each coss part and slot, by role. A slot is the
 - **sidebarMenuButtonVariants variant=default**<br>Hover: `hover:bg-sidebar-accent` `hover:text-sidebar-accent-foreground`
 - **sidebarMenuButtonVariants variant=outline**<br>Surface: `bg-background`<br>Hover: `hover:bg-sidebar-accent` `hover:text-sidebar-accent-foreground`
 - **sidebar-wrapper**<br>Size: `min-h-svh` `w-full`
-- **sidebar**<br>Surface: `bg-sidebar` `bg-transparent`<br>Text color: `text-sidebar-foreground`<br>Size: `h-full` `h-svh` `w-full`<br>Padding: `p-0` `p-2`
+- **sidebar**<br>Surface: `bg-sidebar`<br>Text color: `text-sidebar-foreground`<br>Size: `h-full`
+- **sidebar**<br>Surface: `bg-sidebar`<br>Text color: `text-sidebar-foreground`<br>Padding: `p-0`
+- **sidebar**<br>Text color: `text-sidebar-foreground`<br>Size: `h-full` `w-full`
+- **sidebar-gap**<br>Surface: `bg-transparent`
+- **sidebar-container**<br>Size: `h-svh`<br>Padding: `p-2`
+- **sidebar-inner**<br>Surface: `bg-sidebar`<br>Size: `h-full` `w-full`
 - **sidebar-trigger**<br>Size: `size-7`
 - **sidebar-rail**<br>Size: `w-4`<br>Hover: `hover:after:bg-sidebar-border`
 - **sidebar-inset**<br>Surface: `bg-background`<br>Size: `w-full`
@@ -440,7 +458,7 @@ The classes of each coss part and slot, by role. A slot is the
 - **sidebar-menu**<br>Size: `min-w-0` `w-full`<br>Gap: `gap-1`
 - **sidebar-menu-action**<br>Text color: `text-sidebar-foreground`<br>Border: `outline-hidden`<br>Radius: `rounded-lg`<br>Shadow: `ring-sidebar-ring`<br>Size: `w-5`<br>Padding: `p-0`<br>Focus: `focus-visible:ring-2` `group-focus-within/menu-item:opacity-100`<br>Hover: `group-hover/menu-item:opacity-100` `hover:bg-sidebar-accent` `hover:text-sidebar-accent-foreground` `peer-hover/menu-button:text-sidebar-accent-foreground`
 - **sidebar-menu-badge**<br>Text: `font-medium` `text-xs`<br>Text color: `text-sidebar-foreground`<br>Radius: `rounded-lg`<br>Size: `h-5` `min-w-5`<br>Padding: `px-1`<br>Hover: `peer-hover/menu-button:text-sidebar-accent-foreground`
-- **sidebar-menu-skeleton**<br>Radius: `rounded-lg`<br>Size: `h-4` `h-8` `size-4`<br>Padding: `px-2`<br>Gap: `gap-2`
+- **sidebar-menu-skeleton**<br>Radius: `rounded-lg`<br>Size: `h-8`<br>Padding: `px-2`<br>Gap: `gap-2`
 - **sidebar-menu-sub**<br>Border: `border-l` `border-sidebar-border`<br>Size: `min-w-0`<br>Padding: `px-2.5` `py-0.5`<br>Gap: `gap-1`
 - **sidebar-menu-sub-button**<br>Text: `text-sm` `text-xs`<br>Text color: `text-sidebar-foreground`<br>Border: `outline-hidden`<br>Radius: `rounded-lg`<br>Shadow: `ring-sidebar-ring`<br>Size: `h-8` `min-w-0` `sm:h-7`<br>Padding: `px-2`<br>Gap: `gap-2`<br>Focus: `focus-visible:ring-2`<br>Hover: `hover:bg-sidebar-accent` `hover:text-sidebar-accent-foreground`<br>Disabled: `aria-disabled:opacity-50` `aria-disabled:pointer-events-none` `disabled:opacity-50` `disabled:pointer-events-none`
 
@@ -450,16 +468,20 @@ The classes of each coss part and slot, by role. A slot is the
 
 ### slider
 
-- **slider-control**<br>Surface: `bg-primary` `bg-white`<br>Border: `border` `border-input` `dark:border-background` `outline-none`<br>Radius: `rounded-full`<br>Shadow: `shadow-xs/5`<br>Size: `size-5` `sm:size-4`<br>Focus: `dark:has-focus-visible:ring-ring/48` `has-focus-visible:ring-ring/24`<br>Disabled: `data-disabled:opacity-64` `data-disabled:pointer-events-none`
+- **slider-control**<br>Disabled: `data-disabled:opacity-64` `data-disabled:pointer-events-none`
+- **slider-indicator**<br>Surface: `bg-primary`<br>Radius: `rounded-full`
+- **slider-thumb**<br>Surface: `bg-white`<br>Border: `border` `border-input` `dark:border-background` `outline-none`<br>Radius: `rounded-full`<br>Shadow: `shadow-xs/5`<br>Size: `size-5` `sm:size-4`<br>Focus: `dark:has-focus-visible:ring-ring/48` `has-focus-visible:ring-ring/24`
 - **slider-value**<br>Text: `text-sm`
 
 ### switch
 
-- **switch**<br>Surface: `bg-background`<br>Border: `outline-none`<br>Radius: `rounded-full`<br>Shadow: `shadow-sm/5`<br>Size: `h-full`<br>Padding: `p-px`<br>Focus: `focus-visible:ring-2` `focus-visible:ring-offset-1` `focus-visible:ring-offset-background` `focus-visible:ring-ring`<br>Disabled: `data-disabled:cursor-not-allowed` `data-disabled:opacity-64`
+- **switch**<br>Border: `outline-none`<br>Radius: `rounded-full`<br>Padding: `p-px`<br>Focus: `focus-visible:ring-2` `focus-visible:ring-offset-1` `focus-visible:ring-offset-background` `focus-visible:ring-ring`<br>Disabled: `data-disabled:cursor-not-allowed` `data-disabled:opacity-64`
+- **switch-thumb**<br>Surface: `bg-background`<br>Shadow: `shadow-sm/5`<br>Size: `h-full`
 
 ### table
 
 - **table**<br>Text: `text-sm`<br>Size: `w-full`
+- **table-container**<br>Size: `w-full`
 - **table-footer**<br>Surface: `bg-transparent`<br>Text: `font-medium`<br>Border: `border-t`
 - **table-row**<br>Border: `border-b`
 - **table-head**<br>Text: `font-medium` `leading-none`<br>Text color: `text-muted-foreground`<br>Size: `h-10`<br>Padding: `px-2.5`
@@ -469,17 +491,28 @@ The classes of each coss part and slot, by role. A slot is the
 ### tabs
 
 - **tabs**<br>Gap: `gap-2`
-- **tabs-list**<br>Surface: `bg-muted` `bg-primary`<br>Text color: `text-muted-foreground` `text-muted-foreground/72`<br>Radius: `rounded-lg`<br>Size: `w-fit`<br>Padding: `p-0.5`<br>Gap: `gap-x-0.5`
+- **tabs-list**<br>Surface: `bg-muted`<br>Text color: `text-muted-foreground` `text-muted-foreground/72`<br>Radius: `rounded-lg`<br>Size: `w-fit`<br>Padding: `p-0.5`<br>Gap: `gap-x-0.5`
+- **tab-indicator**<br>Surface: `bg-primary`
 - **tabs-tab**<br>Text: `font-medium` `sm:text-sm` `text-base`<br>Border: `border` `border-transparent` `outline-none`<br>Radius: `rounded-md`<br>Focus: `focus-visible:ring-2` `focus-visible:ring-ring`<br>Hover: `hover:text-muted-foreground`<br>Disabled: `data-disabled:opacity-64` `data-disabled:pointer-events-none`
+- **tabs-content**<br>Border: `outline-none`
 
 ### textarea
 
-- **textarea-control**<br>Surface: `bg-background` `dark:bg-input/32`<br>Text: `sm:text-sm` `text-base`<br>Text color: `text-foreground`<br>Border: `border` `border-input` `outline-none`<br>Radius: `rounded-lg`<br>Shadow: `ring-ring/24` `shadow-xs/5`<br>Size: `min-h-16.5` `min-h-17.5` `min-h-18.5` `w-full`<br>Focus: `has-focus-visible:border-ring` `has-focus-visible:has-aria-invalid:border-destructive/64` `has-focus-visible:has-aria-invalid:ring-destructive/16`<br>Disabled: `has-disabled:opacity-64`<br>Invalid: `dark:has-aria-invalid:ring-destructive/24` `has-aria-invalid:border-destructive/36`
+- **textarea-control**<br>Surface: `bg-background` `dark:bg-input/32`<br>Text: `sm:text-sm` `text-base`<br>Border: `border` `border-input`<br>Radius: `rounded-lg`<br>Shadow: `ring-ring/24` `shadow-xs/5`<br>Size: `w-full`<br>Focus: `has-focus-visible:border-ring` `has-focus-visible:has-aria-invalid:border-destructive/64` `has-focus-visible:has-aria-invalid:ring-destructive/16`<br>Disabled: `has-disabled:opacity-64`<br>Invalid: `dark:has-aria-invalid:ring-destructive/24` `has-aria-invalid:border-destructive/36`
+- **textarea**<br>Text color: `text-foreground`<br>Border: `outline-none`<br>Size: `min-h-16.5` `min-h-17.5` `min-h-18.5` `w-full`
 
 ### toast
 
-- **toast-portal**<br>Text: `text-sm`<br>Text color: `text-muted-foreground` `text-popover-foreground`<br>Border: `border`<br>Radius: `rounded-lg`<br>Shadow: `shadow-lg/5`<br>Size: `w-full`<br>Padding: `px-3.5` `py-3`<br>Gap: `gap-0.5` `gap-1.5` `gap-2`
-- **toast-portal-anchored**<br>Surface: `bg-popover`<br>Text: `text-sm` `text-xs`<br>Text color: `text-muted-foreground` `text-popover-foreground`<br>Border: `border`<br>Radius: `rounded-lg` `rounded-md`<br>Shadow: `shadow-lg/5` `shadow-md/5`<br>Padding: `px-2` `px-3.5` `py-1` `py-3`<br>Gap: `gap-0.5` `gap-1.5` `gap-2`
+- **toast-viewport**<br>Size: `max-w-90`
+- **toast-icon**<br>Text: `text-sm`<br>Text color: `text-popover-foreground`<br>Border: `border`<br>Radius: `rounded-lg`<br>Shadow: `shadow-lg/5`<br>Size: `w-full`<br>Padding: `px-3.5` `py-3`<br>Gap: `gap-1.5` `gap-2`
+- **toast-title**<br>Text: `font-medium`<br>Gap: `gap-0.5`
+- **toast-description**<br>Text color: `text-muted-foreground`
+- **toast-viewport-anchored**<br>Border: `outline-none`
+- **toast-popup**<br>Surface: `bg-popover`<br>Text: `text-xs`<br>Text color: `text-popover-foreground`<br>Border: `border`<br>Radius: `rounded-lg` `rounded-md`<br>Shadow: `shadow-lg/5` `shadow-md/5`
+- **toast-title**<br>Padding: `px-2` `py-1`
+- **toast-icon**<br>Text: `text-sm`<br>Padding: `px-3.5` `py-3`<br>Gap: `gap-1.5` `gap-2`
+- **toast-title**<br>Text: `font-medium`<br>Gap: `gap-0.5`
+- **toast-description**<br>Text color: `text-muted-foreground`
 
 ### toggle-group
 
@@ -502,4 +535,5 @@ The classes of each coss part and slot, by role. A slot is the
 
 ### tooltip
 
-- **tooltip-positioner**<br>Surface: `bg-popover`<br>Text: `text-xs`<br>Text color: `text-popover-foreground`<br>Border: `border`<br>Radius: `rounded-md`<br>Shadow: `shadow-md/5`<br>Size: `size-full`<br>Padding: `py-1`
+- **tooltip-popup**<br>Surface: `bg-popover`<br>Text: `text-xs`<br>Text color: `text-popover-foreground`<br>Border: `border`<br>Radius: `rounded-md`<br>Shadow: `shadow-md/5`
+- **tooltip-viewport**<br>Size: `size-full`<br>Padding: `py-1`

@@ -59,10 +59,13 @@ code, documents, or skills. This review reports what the author must fix.
    A changed sibling or page that the diff did not mean to change is a scope
    finding too. Use the code to check behavior that a picture cannot show.
 2. **Components.** Look for a fitting part in this order: a coss part, a coss
-   particle, a WorldBrain core part, a project part in `core/ui/components/`,
-   then a local part. Check `https://coss.com/ui/r/<name>.json` and the
-   candidate particle at `https://coss.com/ui/r/p-<part>-<n>.json`.
-   Shadcn parts need the person's approval. Pages import stock coss parts
+   particle, a shadcn component, block, or chart in its Base UI version, a
+   WorldBrain core part, a project part in `core/ui/components/`, then a local
+   part. Check `https://coss.com/ui/r/<name>.json` and the candidate particle
+   at `https://coss.com/ui/r/p-<part>-<n>.json`. Flag a part that does not
+   build on Base UI, a new CSS file, CSS module, or CSS-in-JS, and own markup
+   whose tokens or classes differ from `ui-style-guide.md` for the same role.
+   Pages import stock coss parts
    directly. Do not accept a wrapper layer or a handmade control where a coss
    part fits. Check the form, row, loading, and focus rules in
    `ui-components.md`. A page must not

@@ -92,8 +92,7 @@ function classify(classes: string[]): Map<string, string[]> {
   );
 }
 
-const classString =
-  /"([^"\n]*\b(?:bg|text|rounded|border|p[xy]?|gap|h|size)-[^"\n]*)"/g;
+const classString = /"([^"\n]*)"/g;
 
 type Slot = { name: string; classes: string[] };
 
@@ -129,17 +128,20 @@ function slots(source: string): Slot[] {
       }
     }
   }
+  // coss writes the classes of an element just before its "data-slot", so
+  // the classes of a slot are the strings between it and the slot before it.
   const functions = source.split(/\n(?=(?:export )?function )/);
   for (const chunk of functions) {
-    const slot = chunk.match(/"?data-slot"?[=:]\s*"([\w-]+)"/);
-    if (!slot) {
-      continue;
-    }
-    const classes = [...chunk.matchAll(classString)].flatMap((m) =>
-      m[1]!.split(/\s+/),
-    );
-    if (classes.length) {
-      result.push({ name: slot[1]!, classes });
+    let from = 0;
+    for (const slot of chunk.matchAll(/"?data-slot"?[=:]\s*"([\w-]+)"/g)) {
+      const segment = chunk.slice(from, slot.index);
+      from = slot.index + slot[0].length;
+      const classes = [...segment.matchAll(classString)].flatMap((m) =>
+        m[1]!.split(/\s+/),
+      );
+      if (classes.length) {
+        result.push({ name: slot[1]!, classes });
+      }
     }
   }
   return result;
