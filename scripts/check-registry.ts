@@ -101,7 +101,62 @@ export async function readRegistries(root: string) {
       registries.push({ filename, ...registry });
     }
   }
+  await checkItemImports(
+    root,
+    registries.flatMap((registry) => registry.items),
+  );
   return registries;
+}
+
+async function checkItemImports(root: string, items: RegistryItem[]) {
+  const byName = new Map(items.map((item) => [item.name, item]));
+  for (const item of items) {
+    const included = new Set<string>();
+    const visit = (entry: RegistryItem) => {
+      for (const file of entry.files) {
+        included.add(file.path);
+      }
+      for (const name of entry.registryDependencies ?? []) {
+        const dependency = byName.get(name);
+        if (
+          dependency &&
+          !dependency.files.every((file) => included.has(file.path))
+        ) {
+          visit(dependency);
+        }
+      }
+    };
+    visit(item);
+    for (const file of item.files) {
+      const source = await readFile(path.join(root, file.path), "utf8");
+      for (const match of source.matchAll(
+        /(?:from\s*|import\s*)["'](\.[^"']+)["']/g,
+      )) {
+        const target = path.posix
+          .normalize(path.posix.join(path.posix.dirname(file.path), match[1]!))
+          .replace(/\.js$/, "");
+        if (
+          target.includes("/ui/registry/") ||
+          target.includes("/ui/project-registry/")
+        ) {
+          if (
+            ![target, target + ".ts", target + ".tsx", target + ".css"].some(
+              (candidate) => included.has(candidate),
+            )
+          ) {
+            throw new Error(
+              item.name +
+                ": " +
+                file.path +
+                " imports " +
+                match[1] +
+                " outside its files and registry dependencies.",
+            );
+          }
+        }
+      }
+    }
+  }
 }
 
 export async function buildRegistries(root: string, output: string) {

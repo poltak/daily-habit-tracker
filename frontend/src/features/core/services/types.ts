@@ -9,10 +9,13 @@ export interface ErrorCapture extends ErrorReport {
 }
 
 export type ErrorCaptureEvent =
-  { type: "capture"; report: ErrorCapture } | { type: "resolve"; key: string };
+  | { type: "capture"; report: ErrorCapture }
+  | { type: "resolve"; key: string }
+  | { type: "forgetRetry"; key: string };
 
 export interface ErrorCaptureServiceInterface {
   capture(report: ErrorCapture): Promise<void>;
   resolve(key: string): Promise<void>;
+  forgetRetry(key: string): Promise<void>;
   listen(listener: EventListener<ErrorCaptureEvent>): Unsubscribe;
 }

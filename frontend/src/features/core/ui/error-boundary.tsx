@@ -11,7 +11,10 @@ interface ErrorBoundaryProps {
   Fallback: ComponentType<ErrorFallbackProps>;
   /** The children render again when this value changes, such as on navigation. */
   resetKey?: unknown;
-  capture?: Pick<ErrorCaptureServiceInterface, "capture" | "resolve">;
+  capture?: Pick<
+    ErrorCaptureServiceInterface,
+    "capture" | "resolve" | "forgetRetry"
+  >;
   beforeReset?: () => Promise<void>;
   errorKey?: string;
   path?: string;
@@ -55,22 +58,21 @@ export class ErrorBoundary extends Component<
     });
   };
 
-  override componentDidMount(): void {
-    if (!this.state.failed) {
-      void this.props.capture?.resolve(this.props.errorKey ?? "render:app");
-    }
-  }
-
   override componentDidUpdate(
     previousProps: ErrorBoundaryProps,
     previousState: ErrorBoundaryState,
   ): void {
-    if (
-      !this.state.failed &&
-      (previousState.failed || previousProps.errorKey !== this.props.errorKey)
-    ) {
+    if (!Object.is(previousProps.resetKey, this.props.resetKey)) {
+      void previousProps.capture?.forgetRetry(
+        previousProps.errorKey ?? "render:app",
+      );
+    } else if (!this.state.failed && previousState.failed) {
       void this.props.capture?.resolve(this.props.errorKey ?? "render:app");
     }
+  }
+
+  override componentWillUnmount(): void {
+    void this.props.capture?.forgetRetry(this.props.errorKey ?? "render:app");
   }
 
   override componentDidCatch(

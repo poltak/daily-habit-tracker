@@ -228,3 +228,19 @@ test("an older frontend registry gives exact migration paths before building", a
     },
   );
 });
+
+test("rejects a local import supplied only by an unrelated registry item", async (context) => {
+  const directory = await fixture(
+    context,
+    [item("history", "registry"), item("logic", "registry")],
+    [],
+  );
+  await writeFile(
+    path.join(directory, ui, "registry/history.tsx"),
+    'import { Part } from "./logic.js";\nexport { Part };\n',
+  );
+  await assert.rejects(
+    readRegistries(directory),
+    /history:.*imports .+outside its files/,
+  );
+});

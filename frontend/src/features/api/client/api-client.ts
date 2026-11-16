@@ -105,7 +105,7 @@ export function createApiClient({
         },
       });
     } else if (response.ok) {
-      await capture?.resolve(key);
+      void capture?.resolve(key);
     }
     return response;
   };

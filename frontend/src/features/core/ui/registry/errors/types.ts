@@ -12,3 +12,7 @@ export interface TrackedErrorView extends ErrorReport {
 export function isOpenError(error: TrackedErrorView): boolean {
   return error.resolvedAt === null && error.dismissedAt === null;
 }
+
+export function retryLabel(key: string): string {
+  return key.startsWith("render:") ? "Try again" : "Retry";
+}

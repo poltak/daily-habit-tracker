@@ -41,15 +41,22 @@ pending writes, retries, and toast behavior. Capture and resolution return
 promises so callers and tests can wait for a send attempt. A failed history
 send does not throw into the caller or produce another report.
 
+Keys from all sources are limited to 500 characters at capture and resolution.
+A history report rejected with a 4xx response leaves the send queue so later
+changes can continue. A failed dismissal restores the row and reports the failure
+through capture. It needs a new dismissal attempt.
+
 ## Automatic capture
 
 Automatic request captures cover network failures and 5xx responses. They use a title in plain words and put the method and path in `details`. A 4xx response does not make an automatic capture; the Logic that expects no 4xx calls capture itself.
 
-- A successful request resolves the key for its method and route pattern.
+- A successful request resolves a known open error for its method and route pattern.
+  The request does not wait for the history update.
   Aborted requests do not create reports. The history routes never capture
   their own failures, which prevents a send loop.
 - `ErrorBoundary` captures rendering failures, including the stack and the
-  component stack. Its Try again action starts the failed tree again.
+  component stack. Its Try again action starts the failed tree again. Navigation
+  removes that retry callback and leaves the history row open.
 - `BrowserErrorCaptureService` listens for window errors and unhandled promise
   rejections. The live composition starts it once for the browser session.
 - The code that runs a Logic task reports a non-request failure through

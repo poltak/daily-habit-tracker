@@ -84,7 +84,7 @@ describe("Error delivery", () => {
     ).toEqual([{ key: REPORT.key }]);
   });
 
-  it("drops the retry callback when a queued dismissal reaches the server", async () => {
+  it("drops the retry callback when a repeated dismissal reaches the server", async () => {
     const { logic, frontend, backend, transport } = await setupTest();
     await frontend.services.errorCapture.capture({
       ...REPORT,
@@ -95,13 +95,16 @@ describe("Error delivery", () => {
     await logic.dismiss(logic.state.errors[0]?.id ?? "");
     expect(logic.state.retryKeys).toEqual([REPORT.key]);
     transport.goOnline();
-    await logic.sync();
+    await logic.dismiss(
+      logic.state.errors.find((row) => row.key === REPORT.key)?.id ?? "",
+    );
     expect(logic.state.retryKeys).toEqual([]);
     expect(
       (
         await backend.db
           .selectFrom("trackedError")
           .select("dismissedAt")
+          .where("key", "=", REPORT.key)
           .execute()
       )[0]?.dismissedAt,
     ).toBeInstanceOf(Date);
@@ -195,7 +198,8 @@ describe("Error delivery", () => {
     expect(response.status).toEqual(204);
     expect(rejected).toEqual([]);
     expect(logic.state.errors[0]?.resolvedAt).not.toEqual(null);
-    expect(logic.state.syncState).toEqual("error");
+    await logic.sync();
+    expect(logic.state.syncState).toEqual("success");
     expect(
       await backend.db.selectFrom("session").select("id").execute(),
     ).toEqual([]);

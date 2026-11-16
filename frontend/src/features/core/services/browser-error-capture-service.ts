@@ -11,13 +11,21 @@ export class BrowserErrorCaptureService implements ErrorCaptureServiceInterface 
   private hasListener = false;
 
   capture(report: ErrorCapture): Promise<void> {
+    report = { ...report, key: report.key.slice(0, 500) };
     if (!this.hasListener) {
       this.earlyEvents.push({ type: "capture", report });
     }
     return this.events.emit({ type: "capture", report }).catch(() => undefined);
   }
 
+  forgetRetry(key: string): Promise<void> {
+    return this.events
+      .emit({ type: "forgetRetry", key: key.slice(0, 500) })
+      .catch(() => undefined);
+  }
+
   resolve(key: string): Promise<void> {
+    key = key.slice(0, 500);
     if (!this.hasListener) {
       this.earlyEvents.push({ type: "resolve", key });
     }

@@ -1,4 +1,5 @@
 import { describe, expect, it, onTestFinished } from "vitest";
+import { retryLabel } from "./types.js";
 import { ErrorsLogic } from "./errors-logic.js";
 import { toastManager } from "../../coss/toast.js";
 import type { ErrorCapture } from "../../../services/types.js";
@@ -136,6 +137,7 @@ describe("ErrorsLogic", () => {
     expect(
       logic.state.errors.find((error) => error.key === requestKey)?.resolvedAt,
     ).not.toEqual(null);
+    await logic.sync();
     expect(
       (await readErrors(backend.db)).find((error) => error.key === requestKey)
         ?.resolvedAt,
@@ -180,7 +182,7 @@ describe("ErrorsLogic", () => {
       await frontend.services.errorCapture.capture(report);
       expect(notices).toHaveLength(2);
       expect(notices[1]?.actionProps?.children).toEqual(label);
-      expect(ErrorsLogic.retryLabel(key)).toEqual(label);
+      expect(retryLabel(key)).toEqual(label);
       expect(notices[0]?.id).toEqual(notices[1]?.id);
       expect(logic.state.retryKeys).toEqual([key]);
       notices[1]?.actionProps?.onClick?.();
@@ -239,11 +241,20 @@ describe("ErrorsLogic", () => {
   });
 
   it("dismisses an open error, keeps it in history, and starts a new row for the next failure", async () => {
-    const { logic, frontend, backend } = await setupTest();
+    const { logic, frontend, backend, transport } = await setupTest();
     await frontend.services.errorCapture.capture(REPORT);
     const id = logic.state.errors[0]?.id ?? "";
     expect(logic.state.errors[0]?.dismissedAt).toEqual(null);
+    const held = transport.holdNextRequest();
     const dismiss = logic.dismiss(id);
+    expect(
+      logic.state.errors.filter(
+        (row) => row.resolvedAt === null && row.dismissedAt === null,
+      ),
+    ).toHaveLength(0);
+    await held.reached;
+    expect((await readErrors(backend.db))[0]?.dismissedAt).toEqual(null);
+    held.release();
     expect(logic.state.syncState).toEqual("running");
     await dismiss;
     expect(logic.state.syncState).toEqual("success");
@@ -263,12 +274,22 @@ describe("ErrorsLogic", () => {
     const { logic, frontend, backend, transport } = await setupTest();
     await frontend.services.errorCapture.capture(REPORT);
     transport.goOffline();
-    await logic.dismiss(logic.state.errors[0]?.id ?? "");
+    const id = logic.state.errors[0]?.id ?? "";
+    const dismiss = logic.dismiss(id);
+    expect(
+      logic.state.errors.find((row) => row.id === id)?.dismissedAt,
+    ).not.toEqual(null);
+    await dismiss;
     expect(logic.state.syncState).toEqual("error");
-    expect(logic.state.errors[0]?.dismissedAt).toEqual(null);
+    expect(
+      logic.state.errors.find((row) => row.id === id)?.dismissedAt,
+    ).toEqual(null);
+    expect(
+      logic.state.errors.some((row) => row.key === "errors:dismiss"),
+    ).toEqual(true);
     expect((await readErrors(backend.db))[0]?.dismissedAt).toEqual(null);
     transport.goOnline();
-    await logic.sync();
+    await logic.dismiss(id);
     expect(logic.state.syncState).toEqual("success");
     expect((await readErrors(backend.db))[0]?.dismissedAt).toBeInstanceOf(Date);
   });
@@ -302,7 +323,7 @@ describe("ErrorsLogic", () => {
   it("refuses invalid reports and a session that has expired without recursively reporting saves", async () => {
     const { logic, frontend, backend } = await setupTest();
     await frontend.services.errorCapture.capture({ ...REPORT, key: "" });
-    expect(logic.state.syncState).toEqual("error");
+    expect(logic.state.syncState).toEqual("success");
     expect(await readErrors(backend.db)).toEqual([]);
     expect(logic.state.errors).toHaveLength(1);
     await backend.db.deleteFrom("session").execute();
@@ -348,5 +369,63 @@ describe("ErrorsLogic", () => {
     expect(
       logic.state.errors.filter((error) => error.id.startsWith("local:")),
     ).toEqual([]);
+  });
+  it("does not send a resolution for a success without an open error", async () => {
+    const { logic, frontend, backend } = await setupTest();
+    const before = backend.services.logger.entries.length;
+    await frontend.api.me.$get();
+    await logic.sync();
+    expect(
+      backend.services.logger.entries
+        .slice(before)
+        .filter((entry) => entry.fields?.path === "/api/errors/resolve"),
+    ).toEqual([]);
+    expect(logic.state.errors).toEqual([]);
+  });
+
+  it("returns a successful request while its known error resolution is held", async () => {
+    const { logic, frontend, transport, backend } = await setupTest();
+    const key = "request:GET:/api/me";
+    await logic.capture({ ...REPORT, key });
+    const response = transport.holdNextResponse();
+    const success = frontend.api.me.$get();
+    await response.reached;
+    const resolution = transport.holdNextRequest();
+    response.release();
+    await resolution.reached;
+    expect((await success).status).toEqual(200);
+    expect((await readErrors(backend.db))[0]?.resolvedAt).toEqual(null);
+    resolution.release();
+    await logic.sync();
+    expect((await readErrors(backend.db))[0]?.resolvedAt).toBeInstanceOf(Date);
+  });
+
+  it("bounds keys from all sources and skips invalid reports in the queue", async () => {
+    const { logic, backend } = await setupTest();
+    const key = "rejection:" + "x".repeat(600);
+    await logic.capture({ ...REPORT, key });
+    expect((await readErrors(backend.db))[0]?.key).toHaveLength(500);
+    await logic.resolve(key);
+    expect(logic.state.errors[0]?.resolvedAt).not.toEqual(null);
+    await logic.capture({ ...REPORT, key: "" });
+    await logic.capture(REPORT);
+    expect(await readErrors(backend.db)).toHaveLength(2);
+    expect(logic.state.syncState).toEqual("success");
+  });
+
+  it("drops a page retry without resolving its open history row", async () => {
+    const { logic, backend } = await setupTest();
+    await logic.capture({
+      ...REPORT,
+      key: "render:/notes",
+      retry: () => Promise.resolve(),
+    });
+    expect(logic.state.retryKeys).toEqual(["render:/notes"]);
+    await logic.forgetRetry("render:/notes");
+    expect(logic.state.retryKeys).toEqual([]);
+    expect(logic.state.errors[0]?.resolvedAt).toEqual(null);
+    expect((await readErrors(backend.db))[0]?.resolvedAt).toEqual(null);
+    await logic.retry("render:/notes");
+    expect(logic.state.errors[0]?.resolvedAt).toEqual(null);
   });
 });

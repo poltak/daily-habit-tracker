@@ -24,7 +24,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "../../coss/select.js";
-import { ErrorsLogic } from "./errors-logic.js";
+import { retryLabel } from "./types.js";
 import { ErrorHistoryLogic } from "./error-history-logic.js";
 
 const DEPS = { storage: {}, services: {}, api: {} };
@@ -244,10 +244,10 @@ export function ErrorHistory({
                               variant="outline"
                               loading={busyKey === error.key}
                               disabled={busy}
-                              aria-label={`${ErrorsLogic.retryLabel(error.key)} ${error.title}`}
+                              aria-label={`${retryLabel(error.key)} ${error.title}`}
                               onClick={() => onRetry(error.key)}
                             >
-                              {ErrorsLogic.retryLabel(error.key)}
+                              {retryLabel(error.key)}
                             </Button>
                           )}
                         {isOpenError(error) && onDismiss && (

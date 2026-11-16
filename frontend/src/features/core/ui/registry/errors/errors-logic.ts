@@ -1,5 +1,6 @@
 import { Logic, type TaskState } from "@app/common/features/core/logic/logic";
 import {
+  ApiRequestError,
   encodeApiParam,
   requireApiSuccess,
 } from "../../../../api/client/api-client.js";
@@ -9,7 +10,7 @@ import type {
   ErrorCaptureEvent,
 } from "../../../services/types.js";
 import type { toastManager } from "../../coss/toast.js";
-import { isOpenError, type TrackedErrorView } from "./types.js";
+import { isOpenError, retryLabel, type TrackedErrorView } from "./types.js";
 
 type ErrorsProps = FrontendLogicProps<never, "errorCapture", "errors"> & {
   userId: string | null;
@@ -80,16 +81,16 @@ export class ErrorsLogic extends Logic<ErrorsProps, ErrorsState> {
     }
   }
 
-  static retryLabel(key: string): string {
-    return key.startsWith("render:") ? "Try again" : "Retry";
-  }
-
   capture(report: ErrorCapture): Promise<void> {
     return this.deps.services.errorCapture.capture(report);
   }
 
   resolve(key: string): Promise<void> {
     return this.deps.services.errorCapture.resolve(key);
+  }
+
+  forgetRetry(key: string): Promise<void> {
+    return this.deps.services.errorCapture.forgetRetry(key);
   }
 
   async load(): Promise<void> {
@@ -169,7 +170,7 @@ export class ErrorsLogic extends Logic<ErrorsProps, ErrorsState> {
         ...(this.retries.has(report.key)
           ? {
               actionProps: {
-                children: ErrorsLogic.retryLabel(report.key),
+                children: retryLabel(report.key),
                 onClick: () => {
                   void this.retry(report.key);
                 },
@@ -181,6 +182,19 @@ export class ErrorsLogic extends Logic<ErrorsProps, ErrorsState> {
         this.pending.push({ ...event, localId: error.id });
       }
     } else {
+      if (event.type === "forgetRetry") {
+        this.retries.delete(event.key);
+        this.setState({ retryKeys: [...this.retries.keys()] });
+        this.closeToast(event.key);
+        return;
+      }
+      if (
+        !this.state.errors.some(
+          (error) => error.key === event.key && isOpenError(error),
+        )
+      ) {
+        return;
+      }
       this.setState({
         errors: this.state.errors.map((error) =>
           error.key === event.key && isOpenError(error)
@@ -210,8 +224,39 @@ export class ErrorsLogic extends Logic<ErrorsProps, ErrorsState> {
         if (!change) {
           break;
         }
-        await this.send(change);
-        this.pending.shift();
+        try {
+          await this.send(change);
+          this.pending.shift();
+        } catch (failure) {
+          if (change.type === "dismiss") {
+            this.pending.shift();
+            this.setState({
+              errors: this.state.errors.map((row) =>
+                row.id === change.id || row.id === this.serverIds.get(change.id)
+                  ? { ...row, dismissedAt: null }
+                  : row,
+              ),
+            });
+            void this.capture({
+              level: "error",
+              key: "errors:dismiss",
+              title: "The error could not be dismissed",
+              message:
+                failure instanceof Error ? failure.message : String(failure),
+              source: "frontend",
+              path: null,
+              details: {},
+            });
+          } else if (
+            failure instanceof ApiRequestError &&
+            failure.status >= 400 &&
+            failure.status < 500
+          ) {
+            this.pending.shift();
+            continue;
+          }
+          throw failure;
+        }
       }
     });
     return this.syncPromise;
@@ -283,6 +328,11 @@ export class ErrorsLogic extends Logic<ErrorsProps, ErrorsState> {
     if (!error) {
       return;
     }
+    this.setState({
+      errors: this.state.errors.map((row) =>
+        row.id === id ? { ...row, dismissedAt: new Date().toISOString() } : row,
+      ),
+    });
     this.pending.push({ type: "dismiss", id });
     await this.sync();
   }

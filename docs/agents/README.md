@@ -97,7 +97,7 @@ a file when it needs one:
 | Pages and routing                              | `frontend/src/features/core/ui/routes.tsx`                                             |
 | Calling the backend                            | `frontend/src/features/api/client/`                                                    |
 | Logic and events                               | `common/src/features/core/`                                                            |
-| Logging and Core Services                      | `common/src/features/core/services/`                                                   |
+| Logging and Core Services                      | `common/src/features/core/services/`, `frontend/src/features/core/services/`           |
 | Request log and request IDs                    | `backend/src/features/core/handlers/`, `…/core/server/`                                |
 | A complete backend feature                     | `backend/src/features/health/`                                                         |
 | The architecture lint rules and their options  | `lint/`, `.oxlintrc.json`, `lint.project.json`                                         |
