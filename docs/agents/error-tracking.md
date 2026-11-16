@@ -49,7 +49,7 @@ Automatic request captures cover network failures and 5xx responses. They use a 
   Aborted requests do not create reports. The history routes never capture
   their own failures, which prevents a send loop.
 - `ErrorBoundary` captures rendering failures, including the stack and the
-  component stack. Its Retry action starts the failed tree again.
+  component stack. Its Try again action starts the failed tree again.
 - `BrowserErrorCaptureService` listens for window errors and unhandled promise
   rejections. The live composition starts it once for the browser session.
 - The code that runs a Logic task reports a non-request failure through
