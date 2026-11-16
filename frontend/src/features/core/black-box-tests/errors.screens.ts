@@ -66,6 +66,22 @@ test("error history states", async ({ page }) => {
     {
       route: "/notes",
       url: "/notes",
+      state: "errors-sidebar-tooltip",
+      steps: [
+        {
+          role: "button",
+          name: "Toggle Sidebar",
+          action: "click",
+          width: "phone",
+        },
+        { role: "dialog", name: "Sidebar", action: "waitFor", width: "phone" },
+        { role: "button", name: "Error history, 3 open", action: "focus" },
+        { role: "tooltip", name: "Error history", action: "waitFor" },
+      ],
+    },
+    {
+      route: "/notes",
+      url: "/notes",
       state: "errors-all-levels",
       steps: OPEN_HISTORY,
     },
@@ -187,6 +203,40 @@ test("retry actions", async ({ page }) => {
         {
           role: "button",
           name: "Try again A page could not render",
+          action: "waitFor",
+        },
+      ],
+    },
+    {
+      route: "/notes",
+      url: "/notes",
+      state: "errors-retry-failed",
+      responses,
+      steps: [
+        {
+          role: "button",
+          name: "Toggle Sidebar",
+          action: "click",
+          width: "phone",
+        },
+        { role: "dialog", name: "Sidebar", action: "waitFor", width: "phone" },
+        { role: "button", name: "Error history, 1 open", action: "click" },
+        { role: "dialog", name: "Error history", action: "waitFor" },
+        {
+          role: "button",
+          name: "Try again A page could not render",
+          action: "click",
+        },
+        { name: "2", action: "waitFor" },
+        { role: "button", name: "Close", action: "click" },
+        {
+          role: "heading",
+          name: "This page failed to load",
+          action: "waitFor",
+        },
+        { role: "alert", name: "", action: "waitFor" },
+        {
+          name: "An unexpected error occurred on this page.",
           action: "waitFor",
         },
       ],
