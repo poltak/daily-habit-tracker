@@ -197,13 +197,24 @@ function expressionClasses(
   seen = new Set<string>(),
 ): string[] {
   const text = expression.trim();
-  if (text.startsWith("cn(")) {
-    return expressionClasses(text.slice(3, close(text, 2) - 1), consts, seen);
-  }
   const levels = depths(text);
   const classes: string[] = [];
-  for (const m of text.matchAll(/"([^"]*)"/g)) {
+  // A cn() call anywhere at this depth passes classes, also inside a
+  // condition such as `open && cn("...")`.
+  for (const m of blankStrings(text).matchAll(/\bcn\(/g)) {
     if (levels[m.index] === 0) {
+      const end = close(text, m.index + 2);
+      classes.push(
+        ...expressionClasses(text.slice(m.index + 3, end - 1), consts, seen),
+      );
+    }
+  }
+  // A string compared with === or !== is a value, not a class.
+  for (const m of text.matchAll(/"([^"]*)"/g)) {
+    const before = text.slice(0, m.index).trimEnd();
+    const after = text.slice(m.index + m[0].length).trimStart();
+    const compared = /[!=]==?$/.test(before) || /^[!=]==?/.test(after);
+    if (levels[m.index] === 0 && !compared) {
       classes.push(...m[1]!.split(/\s+/));
     }
   }

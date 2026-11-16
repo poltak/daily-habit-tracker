@@ -64,7 +64,7 @@ Each value that the coss parts use, with the number of parts that use it.
 Pick a value from this list.
 
 - **Text:** `text-base` 35, `font-medium` 32, `text-sm` 32, `text-xs` 24, `leading-none` 8, `font-bold` 5, `font-semibold` 5, `text-xl` 5, `text-base/4.5` 3, `text-lg` 3, `tracking-widest` 3, `font-normal` 2, `leading-8.5` 2, `leading-7.5` 1, `leading-9` 1, `leading-9.5` 1
-- **Radius:** `rounded-lg` 25, `rounded-sm` 20, `rounded-md` 11, `rounded-full` 8, `rounded-2xl` 6, `rounded-xl` 3
+- **Radius:** `rounded-lg` 25, `rounded-sm` 20, `rounded-md` 11, `rounded-full` 8, `rounded-2xl` 6, `rounded-xl` 3, `rounded-b-2xl` 1, `rounded-e-2xl` 1, `rounded-s-2xl` 1, `rounded-t-2xl` 1
 - **Shadow:** `shadow-xs/5` 18, `shadow-lg/5` 11, `ring-ring/24` 8, `ring-sidebar-ring` 5, `shadow-md/5` 3, `shadow-sm/5` 3, `shadow-xs` 2, `ring-ring` 1, `shadow-destructive/24` 1, `shadow-none` 1, `shadow-primary/24` 1
 - **Size:** `w-full` 43, `min-w-0` 20, `min-h-8` 15, `h-8` 8, `min-h-0` 7, `w-fit` 7, `h-full` 6, `h-px` 6, `min-h-9` 6, `size-full` 5, `max-h-full` 4, `h-10` 3, `h-5` 3, `min-w-5` 3, `size-4.5` 3, `size-9` 3, `h-6` 2, `h-7` 2, `h-8.5` 2, `h-9` 2, `max-w-lg` 2, `max-w-md` 2, `max-w-sm` 2, `size-7` 2, `size-8` 2, `w-5` 2, `h-1.5` 1, `h-11` 1, `h-12` 1, `h-2` 1, `h-5.5` 1, `h-6.5` 1, `h-7.5` 1, `h-9.5` 1, `h-auto` 1, `h-auto!` 1, `h-svh` 1, `max-h-105` 1, `max-w-90` 1, `max-w-xl` 1, `min-h-10` 1, `min-h-16.5` 1, `min-h-17.5` 1, `min-h-18.5` 1, `min-h-svh` 1, `min-w-10` 1, `min-w-12` 1, `min-w-36` 1, `min-w-5.5` 1, `min-w-6.5` 1, `min-w-7` 1, `min-w-8` 1, `min-w-9` 1, `size-10` 1, `size-11` 1, `size-4` 1, `size-5` 1, `w-4` 1, `w-64` 1, `w-8` 1, `w-auto` 1
 - **Padding:** `px-2` 21, `py-1` 21, `p-6` 10, `ps-2` 9, `py-4` 9, `pe-4` 8, `px-6` 7, `py-1.5` 7, `p-2` 5, `p-0` 3, `p-1` 3, `p-4` 3, `pb-6` 3, `pe-1.5` 3, `pt-4` 3, `px-3` 3, `px-5` 3, `py-2` 3, `p-0.5` 2, `pb-12` 2, `px-1` 2, `px-2.5` 2, `py-3` 2, `p-2.5` 1, `p-3` 1, `p-5` 1, `p-px` 1, `ps-1.5` 1, `pt-12` 1, `px-1.5` 1, `px-3.5` 1, `px-4` 1, `py-0.5` 1, `py-12` 1
@@ -256,7 +256,7 @@ The classes of each coss part and slot, by role. A slot is the
 - **drawer-swipe-area**<br>Size: `h-8` `w-8`
 - **drawer-backdrop**<br>Surface: `bg-black/32`
 - **drawer-viewport**<br>Padding: `pb-12`
-- **drawer-popup**<br>Surface: `bg-popover`<br>Text color: `text-popover-foreground`<br>Border: `border-b` `border-e` `border-s` `border-t` `outline-none` `sm:border`<br>Radius: `sm:rounded-2xl`<br>Shadow: `shadow-lg/5`<br>Size: `max-h-full` `max-w-md` `min-h-0` `min-w-0` `w-full`
+- **drawer-popup**<br>Surface: `bg-popover`<br>Text color: `text-popover-foreground`<br>Border: `border-b` `border-e` `border-s` `border-t` `outline-none` `sm:border`<br>Radius: `rounded-b-2xl` `rounded-e-2xl` `rounded-s-2xl` `rounded-t-2xl` `sm:rounded-2xl`<br>Shadow: `shadow-lg/5`<br>Size: `max-h-full` `max-w-md` `min-h-0` `min-w-0` `w-full`
 - **drawer-title**<br>Text: `font-bold` `leading-none` `text-xl`
 - **drawer-description**<br>Text: `text-sm`<br>Text color: `text-muted-foreground`
 - **drawer-menu-trigger**<br>Text: `sm:text-sm` `text-base`<br>Text color: `text-foreground`<br>Border: `outline-none`<br>Radius: `rounded-sm`<br>Size: `min-h-9` `sm:min-h-8` `w-full`<br>Padding: `px-2` `py-1`<br>Gap: `gap-2`<br>Hover: `hover:bg-accent` `hover:text-accent-foreground`

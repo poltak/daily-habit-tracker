@@ -77,6 +77,16 @@ export function Indicator() {
   );
 }
 
+export function DrawerPopup() {
+  return {
+    className: cn(
+      "border",
+      variant !== "straight" && cn(position === "bottom" && "rounded-t-2xl"),
+    ),
+    "data-slot": "drawer-popup",
+  };
+}
+
 export function ComposerFrame() {
   return { "data-slot": "composer", className: cn("min-w-0 border") };
 }
@@ -142,6 +152,10 @@ test("each element gets only its own classes, in any order", async (context) => 
   assert.match(
     text,
     /- \*\*checkbox-mark\*\*<br>Text color: `text-primary-foreground`\n/,
+  );
+  assert.match(
+    text,
+    /- \*\*drawer-popup\*\*<br>Border: `border`<br>Radius: `rounded-t-2xl`\n/,
   );
   assert.match(text, /- \*\*toast-icon\*\*<br>Size: `size-4`\n/);
   assert.match(
