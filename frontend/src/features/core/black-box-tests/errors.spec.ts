@@ -106,3 +106,36 @@ for (const position of [0, 1]) {
     await expect(errors.empty).toBeFocused();
   });
 }
+
+test("a failed dismissal restores focus and permits another announcement", async ({
+  page,
+  failDismissal,
+}) => {
+  const errors = new ErrorsPageObject(page);
+  await errors.failRequestOffline();
+  await errors.open();
+  await expect(errors.rows).toHaveCount(1);
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const release = await failDismissal();
+    await errors.dismissFirst();
+    await expect(errors.dismissalStatus).toHaveText(
+      "Dismissed The request did not complete",
+    );
+    await expect(errors.empty).toBeFocused();
+    release();
+    await expect(errors.dismissButton(0)).toBeFocused();
+    await expect(errors.dismissalStatus).toHaveText("");
+  }
+});
+
+test("dismiss keeps focus in a populated list with All states selected", async ({
+  page,
+}) => {
+  const errors = new ErrorsPageObject(page);
+  await errors.failRequestOffline();
+  await errors.open();
+  await errors.filter("state", "All states");
+  await errors.dismissFirst();
+  await expect(errors.rows).toHaveCount(1);
+  await expect(errors.debugButton).toBeFocused();
+});

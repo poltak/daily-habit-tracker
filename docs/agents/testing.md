@@ -162,8 +162,10 @@ input that has no use in the project.
 A test reaches a project's own test helpers through `backend`. Add them to
 `TestApp` in `core/tests/index.ts`, as `schemaTools` shows.
 
-This covers the database and the sign-in. It does not move the fixture to
-another runtime, because `api.ts` runs on Node.
+The fixture runs on Node.
+
+`failDismissal()` holds the next dismissal. Its returned release function
+answers with status 500.
 
 ### Transport controls
 
@@ -430,7 +432,7 @@ prints a report. Because UI Logic tests run the whole path, the report covers
 the backend as well as the frontend. CI runs the tests in four jobs, and a
 fifth job, "Test coverage", merges their coverage and checks it.
 
-- Every function in a UI Logic or LogicPlugin file must run in a test, or the
+- Every UI Logic or LogicPlugin function must run in a test, or the
   check fails and names the file. This counts callbacks, such as an event
   listener, as well as methods.
 - Lines and branches have no threshold, and neither does the backend. Read the

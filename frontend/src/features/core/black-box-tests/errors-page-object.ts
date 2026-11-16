@@ -126,6 +126,20 @@ export class ErrorsPageObject {
       .click();
   }
 
+  get dismissalStatus(): Locator {
+    return this.page.getByRole("status", {
+      name: "Dismissal status",
+      exact: true,
+    });
+  }
+
+  get debugButton(): Locator {
+    return this.rows.getByRole("button", {
+      name: "Debug details",
+      exact: true,
+    });
+  }
+
   get details(): Locator {
     return this.page.getByLabel(/^Debug details for /);
   }

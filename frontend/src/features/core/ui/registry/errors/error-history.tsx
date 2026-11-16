@@ -77,8 +77,18 @@ export function ErrorHistory({
   const visible = logic.visibleErrors(errors);
   return (
     <div data-error-history className="flex min-w-0 flex-col gap-4">
-      <div className="sr-only" aria-live="polite" aria-atomic="true">
-        {state.dismissedTitle && `Dismissed ${state.dismissedTitle}`}
+      <div
+        className="sr-only"
+        role="status"
+        aria-label="Dismissal status"
+        aria-live="polite"
+        aria-atomic="true"
+      >
+        {state.dismissedTitle && (
+          <span
+            key={state.dismissalNumber}
+          >{`Dismissed ${state.dismissedTitle}`}</span>
+        )}
       </div>
       <fieldset
         className="grid gap-2 sm:grid-cols-3"
@@ -284,7 +294,10 @@ export function ErrorHistory({
                                     root?.querySelector<HTMLButtonElement>(
                                       `button[data-dismiss-error="${CSS.escape(error.renderId ?? error.id)}"]`,
                                     );
-                                  restored?.focus();
+                                  if (restored) {
+                                    logic.announceDismissal("");
+                                    restored.focus();
+                                  }
                                 });
                               });
                               // The sheet restores focus in the first frame after a control leaves.
