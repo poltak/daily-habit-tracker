@@ -1,5 +1,5 @@
 import { Component, type ComponentType, type ReactNode } from "react";
-import type { ErrorsLogic } from "./registry/errors/errors-logic.js";
+import type { ErrorCaptureServiceInterface } from "../services/types.js";
 
 export interface ErrorFallbackProps {
   /** Render the failed children again from a new start. */
@@ -11,7 +11,7 @@ interface ErrorBoundaryProps {
   Fallback: ComponentType<ErrorFallbackProps>;
   /** The children render again when this value changes, such as on navigation. */
   resetKey?: unknown;
-  capture?: Pick<ErrorsLogic, "capture" | "resolve">;
+  capture?: Pick<ErrorCaptureServiceInterface, "capture" | "resolve">;
   beforeReset?: () => Promise<void>;
   errorKey?: string;
   path?: string;
