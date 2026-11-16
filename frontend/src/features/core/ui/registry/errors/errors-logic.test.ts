@@ -309,6 +309,9 @@ describe("ErrorsLogic", () => {
     expect(
       (await readErrors(backend.db)).find((row) => row.id === id)?.dismissedAt,
     ).toEqual(null);
+    await logic.dismiss(before[1]?.id ?? "");
+    expect(notices).toHaveLength(2);
+    expect(notices[0]?.id).not.toEqual(notices[1]?.id);
     transport.goOnline();
     await logic.dismiss(id);
     expect(logic.state.syncState).toEqual("success");
@@ -318,6 +321,7 @@ describe("ErrorsLogic", () => {
     expect(closed).not.toContain(notices[0]?.id);
     await logic.cleanup();
     expect(closed).toContain(notices[0]?.id);
+    expect(closed).toContain(notices[1]?.id);
   });
 
   it("keeps records private to their user, including a dismissal with a foreign ID", async () => {
