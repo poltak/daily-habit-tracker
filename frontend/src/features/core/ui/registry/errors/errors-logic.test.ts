@@ -154,37 +154,50 @@ describe("ErrorsLogic", () => {
     ).toEqual(true);
   });
 
-  it("uses one toast ID for repeats and lets its Retry action resolve the error", async () => {
-    const { logic, frontend, backend } = await setupTest();
-    const notices: { id: string; actionProps?: { onClick?: () => void } }[] =
-      [];
-    onTestFinished(
-      toastManager[" subscribe"]((event) => {
-        if (event.action === "add") {
-          notices.push(event.options);
-        }
-      }),
-    );
-    await frontend.services.errorCapture.capture({
-      ...REPORT,
-      retry: () => Promise.resolve(),
-    });
-    await frontend.services.errorCapture.capture(REPORT);
-    expect(notices).toHaveLength(2);
-    expect(notices[0]?.id).toEqual(notices[1]?.id);
-    expect(logic.state.retryKeys).toEqual([REPORT.key]);
-    notices[1]?.actionProps?.onClick?.();
-    expect(logic.state.retryState).toEqual("running");
-    await expect.poll(() => logic.state.retryState).toEqual("success");
-    expect(logic.state.errors[0]?.resolvedAt).not.toEqual(null);
-    expect(logic.state.retryKeys).toEqual([]);
-    expect((await readErrors(backend.db))[0]?.resolvedAt).toBeInstanceOf(Date);
-    await frontend.services.errorCapture.capture(REPORT);
-    expect(await readErrors(backend.db)).toHaveLength(2);
-    expect(
-      logic.state.errors.filter((error) => error.resolvedAt === null),
-    ).toHaveLength(1);
-  });
+  it.each([
+    { key: REPORT.key, label: "Retry" },
+    { key: "render:/notes", label: "Try again" },
+  ])(
+    "uses one toast ID and resolves $key with its $label action",
+    async ({ key, label }) => {
+      const report = { ...REPORT, key };
+      const { logic, frontend, backend } = await setupTest();
+      const notices: {
+        id: string;
+        actionProps?: { children?: unknown; onClick?: () => void };
+      }[] = [];
+      onTestFinished(
+        toastManager[" subscribe"]((event) => {
+          if (event.action === "add") {
+            notices.push(event.options);
+          }
+        }),
+      );
+      await frontend.services.errorCapture.capture({
+        ...report,
+        retry: () => Promise.resolve(),
+      });
+      await frontend.services.errorCapture.capture(report);
+      expect(notices).toHaveLength(2);
+      expect(notices[1]?.actionProps?.children).toEqual(label);
+      expect(ErrorsLogic.retryLabel(key)).toEqual(label);
+      expect(notices[0]?.id).toEqual(notices[1]?.id);
+      expect(logic.state.retryKeys).toEqual([key]);
+      notices[1]?.actionProps?.onClick?.();
+      expect(logic.state.retryState).toEqual("running");
+      await expect.poll(() => logic.state.retryState).toEqual("success");
+      expect(logic.state.errors[0]?.resolvedAt).not.toEqual(null);
+      expect(logic.state.retryKeys).toEqual([]);
+      expect((await readErrors(backend.db))[0]?.resolvedAt).toBeInstanceOf(
+        Date,
+      );
+      await frontend.services.errorCapture.capture(report);
+      expect(await readErrors(backend.db)).toHaveLength(2);
+      expect(
+        logic.state.errors.filter((error) => error.resolvedAt === null),
+      ).toHaveLength(1);
+    },
+  );
 
   it("keeps an error open when its retry fails and updates its count", async () => {
     const { logic, frontend, backend } = await setupTest();

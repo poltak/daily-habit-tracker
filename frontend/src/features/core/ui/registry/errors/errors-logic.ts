@@ -80,6 +80,10 @@ export class ErrorsLogic extends Logic<ErrorsProps, ErrorsState> {
     }
   }
 
+  static retryLabel(key: string): string {
+    return key.startsWith("render:") ? "Try again" : "Retry";
+  }
+
   capture(report: ErrorCapture): Promise<void> {
     return this.deps.services.errorCapture.capture(report);
   }
@@ -165,9 +169,7 @@ export class ErrorsLogic extends Logic<ErrorsProps, ErrorsState> {
         ...(this.retries.has(report.key)
           ? {
               actionProps: {
-                children: report.key.startsWith("render:")
-                  ? "Try again"
-                  : "Retry",
+                children: ErrorsLogic.retryLabel(report.key),
                 onClick: () => {
                   void this.retry(report.key);
                 },

@@ -186,7 +186,7 @@ test("retry actions", async ({ page }) => {
         { role: "dialog", name: "Error history", action: "waitFor" },
         {
           role: "button",
-          name: "Retry A page could not render",
+          name: "Try again A page could not render",
           action: "waitFor",
         },
       ],
