@@ -226,6 +226,9 @@ color. Its spinner adds "Loading" to a name without aria-label. Do not add
 a spinner or aria-busy. Set dialog initialFocus to a ref on an owned action,
 not a selector of generated markup.
 
+When an action removes the focused control from a list, move focus to the same
+control in the next row, else the previous row, else the empty state.
+
 pnpm run check:coss compares the combined template and project list with the
 complete generated folder and CSS. It rejects missing, changed, or extra files
 and checks the LICENSE hash. Only a leading use client directive is ignored.
@@ -267,6 +270,3 @@ names that dnd-kit needs, as aliases to React's JSX types. Type checking of
 dependency declarations stays on.
 
 An icon-only sidebar entry has a tooltip with its name and an aria-label with its name and state.
-
-When an action removes the focused control from a list, move focus to the same
-control in the next row, else the previous row, else the empty state.
