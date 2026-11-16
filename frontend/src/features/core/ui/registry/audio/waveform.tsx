@@ -50,17 +50,19 @@ export function Waveform({
           (Number.isFinite(level) ? clamp(level, 0, 1) : 0) * 40,
         );
         return (
-          <path
+          <rect
             key={index}
-            vectorEffect="non-scaling-stroke"
-            strokeLinecap="round"
-            d={`M${index * 4 + 2} ${(40 - height) / 2}v${height}`}
+            x={index * 4 + 1}
+            y={(40 - height) / 2}
+            width={2}
+            height={height}
+            rx={1}
             className={
               cuts.has(index)
-                ? "stroke-warning stroke-2"
+                ? "fill-warning"
                 : index < progress * levels.length
-                  ? "stroke-primary stroke-2"
-                  : "stroke-muted-foreground stroke-2"
+                  ? "fill-primary"
+                  : "fill-muted-foreground"
             }
           />
         );

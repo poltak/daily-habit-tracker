@@ -88,8 +88,9 @@ screen, but paints once when the theme changes. It reduces painting to four
 updates per second when the device requests reduced motion. `AudioPlayer` is controlled. Its
 owner supplies playback, seeking, and milliseconds. It opens no microphone
 and creates no media element. Its slider exposes seconds to screen readers.
-An empty waveform shows a muted baseline, and an unavailable player shows
-"Audio unavailable". Use the audiocn player hook in an audio Service
+An empty waveform shows a muted baseline.
+An unavailable player shows only the muted baseline and the text 'Audio unavailable'.
+It has no seek slider and no time readout. Use the audiocn player hook in an audio Service
 or an approved registry integration when the app needs media playback.
 
 `routes.tsx` is editable app wiring in `sharedStarter`. A project changes its

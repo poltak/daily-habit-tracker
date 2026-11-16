@@ -16,7 +16,7 @@ import { Waveform } from "../../core/ui/registry/audio/waveform.js";
 import type { ComponentLibraryLogic } from "./component-library-logic.js";
 
 const BARS = Array.from(
-  { length: 96 },
+  { length: 100 },
   (_, index) => 0.15 + Math.abs(Math.sin(index * 0.7)) * 0.75,
 );
 

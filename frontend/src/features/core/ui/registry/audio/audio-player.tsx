@@ -57,18 +57,21 @@ export function AudioPlayer({
       onSeek(clamp(target, 0, duration));
     }
   };
-  const action = unavailable
-    ? "Audio unavailable"
-    : playing
-      ? "Pause the audio"
-      : "Play the audio";
+  if (unavailable) {
+    return (
+      <div className="grid gap-2">
+        <Waveform label={`${label} waveform`} bars={[]} />
+        <span className="text-sm text-muted-foreground">Audio unavailable</span>
+      </div>
+    );
+  }
+  const action = playing ? "Pause the audio" : "Play the audio";
   return (
     <div className="flex items-center gap-2">
       <Tooltip>
         <TooltipTrigger
           render={
             <Button
-              disabled={unavailable}
               onClick={onToggle}
               aria-label={action}
               size="icon-sm"
@@ -82,7 +85,7 @@ export function AudioPlayer({
             </Button>
           }
         />
-        <TooltipPopup>{action}</TooltipPopup>
+        <TooltipPopup side="bottom">{action}</TooltipPopup>
       </Tooltip>
       <div className="grid min-w-0 flex-1 gap-2" onKeyDownCapture={seekWithKey}>
         <Waveform
@@ -98,18 +101,17 @@ export function AudioPlayer({
           step={0.001}
           largeStep={(seekStep * 10) / 1000}
           value={[position / 1000]}
-          format={{ style: "unit", unit: "second", unitDisplay: "long" }}
-          disabled={unavailable}
+          format={{
+            style: "unit",
+            unit: "second",
+            unitDisplay: "long",
+            maximumFractionDigits: 0,
+          }}
           getAriaLabel={() => label}
           onValueChange={(value) =>
             onSeek((Array.isArray(value) ? (value[0] ?? 0) : value) * 1000)
           }
         />
-        {unavailable && (
-          <span className="text-sm text-muted-foreground">
-            Audio unavailable
-          </span>
-        )}
       </div>
       <span className="text-xs text-muted-foreground tabular-nums whitespace-nowrap">
         {formatTime(position / 1000)} / {formatTime(duration / 1000)}

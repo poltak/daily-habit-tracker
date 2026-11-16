@@ -114,8 +114,8 @@ export function LiveWaveform({
       }
       context.clearRect(0, 0, width, height);
       context.fillStyle = view.getComputedStyle(canvas).color;
-      const step = width / (BAR_COUNT - 1);
-      const barWidth = Math.max(scale, step * 0.55);
+      const barWidth = width / (2 * BAR_COUNT - 1);
+      const step = (width - barWidth) / (BAR_COUNT - 1);
       const shift =
         sample.paused || sample.reducedMotion
           ? 0
