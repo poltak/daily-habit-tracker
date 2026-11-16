@@ -478,16 +478,12 @@ other host.
 - The backend does not serve the frontend build, and the page has no content
   security policy. Decide both with the hosting.
 
-### Add error tracking
+### Error tracking
 
-The template has no error tracking. To add it, write a logger implementation
-that forwards each `error` entry to a service such as Sentry, one in each
-workspace. The places that must report already log through the logger: the
-backend error handler, the frontend root's error callbacks in `main.tsx`, and
-`useLogic`. Each live composition root then gives the app a logger that writes
-to the current logger and to the new one. Make a separate Core Service only if
-tracking needs more than error entries, such as the user's identity or a trail
-of earlier events.
+The template captures request and render failures through the `errorCapture`
+Core Service. It shows toasts and stores signed-in users' error history in
+`tracked_error`. See [error tracking](error-tracking.md) for capture, retry,
+and retention rules. The logger keeps diagnostic output separate.
 
 ## Commands
 
