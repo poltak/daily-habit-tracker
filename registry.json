@@ -4,6 +4,51 @@
   "homepage": "https://github.com/WorldBrain/worldbrain-boilerplate",
   "items": [
     {
+      "name": "error-history",
+      "type": "registry:ui",
+      "title": "Error history",
+      "description": "Per-user error history with level, state, time filters, and debug details.",
+      "dependencies": ["lucide-react"],
+      "registryDependencies": [
+        "@coss/badge",
+        "@coss/button",
+        "@coss/collapsible",
+        "@coss/empty",
+        "@coss/frame",
+        "@coss/select"
+      ],
+      "files": [
+        {
+          "path": "frontend/src/features/core/ui/registry/errors/error-history.tsx",
+          "type": "registry:ui"
+        }
+      ]
+    },
+    {
+      "name": "errors-sidebar-entry",
+      "type": "registry:ui",
+      "title": "Errors sidebar entry",
+      "description": "A sidebar button with the open-error count and an error history sheet.",
+      "dependencies": ["lucide-react"],
+      "registryDependencies": [
+        "error-history",
+        "@coss/sidebar",
+        "@coss/sheet",
+        "@coss/alert",
+        "@coss/spinner"
+      ],
+      "files": [
+        {
+          "path": "frontend/src/features/core/ui/registry/errors/errors-sidebar-entry.tsx",
+          "type": "registry:ui"
+        },
+        {
+          "path": "frontend/src/features/core/ui/registry/errors/error-history-sheet.tsx",
+          "type": "registry:ui"
+        }
+      ]
+    },
+    {
       "name": "sortable-list",
       "type": "registry:ui",
       "title": "Sortable list",

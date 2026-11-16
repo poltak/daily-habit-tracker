@@ -4,6 +4,10 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./features/core/errors/types": {
+      "types": "./dist/features/core/errors/types.d.ts",
+      "default": "./dist/features/core/errors/types.js"
+    },
     "./features/catalog/types": {
       "types": "./dist/features/catalog/types.d.ts",
       "default": "./dist/features/catalog/types.js"

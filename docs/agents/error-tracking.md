@@ -1,0 +1,106 @@
+# Error tracking
+
+The frontend has one capture channel at `app.services.errorCapture`. It sends
+each report to a stock coss toast and to the signed-in user's history. It does
+not change `Logic` or `useLogic`.
+
+```ts
+await services.errorCapture.capture({
+  level: "error",
+  key: "export:report",
+  title: "The export failed",
+  message: "The server could not make the file. Try again.",
+  source: "frontend",
+  path: "/reports",
+  details: { requestId },
+  retry: () => runExport(),
+});
+```
+
+`level` is `info`, `warning`, or `error`. The history shows these levels with
+the stock Badge variants `success`, `warning`, and `destructive`. `source` is
+`frontend` or `backend`. `path`, `details`, and `retry` are optional. Use JSON
+values in `details`. Never put passwords, session tokens, or credentials there.
+
+Use one stable `key` for one operation on one record. A later capture with the
+same key updates the open row's message, level, details, last-seen time, and
+count. It updates the same toast ID and restarts its stock timeout. A capture
+after resolution or dismissal starts a new row. The history keeps both rows.
+
+After the operation succeeds, call:
+
+```ts
+await services.errorCapture.resolve("export:report");
+```
+
+`listen(listener)` subscribes to capture and resolution events. It returns an
+unsubscribe function. The service carries events; `ErrorsLogic` owns the list,
+pending writes, retries, and toast behavior. Capture and resolution return
+promises so callers and tests can wait for a send attempt. A failed history
+send does not throw into the caller or produce another report.
+
+## Automatic capture
+
+- The first-party API client captures unsuccessful responses and connection
+  failures. A successful request resolves the key for its method and path.
+  Aborted requests do not create reports. The history routes never capture
+  their own failures, which prevents a send loop.
+- `ErrorBoundary` captures rendering failures, including the stack and the
+  component stack. Its Retry action starts the failed tree again.
+- `BrowserErrorCaptureService` listens for window errors and unhandled promise
+  rejections. The live composition starts it once for the browser session.
+- The code that runs a Logic task reports a non-request failure through
+  `capture()` and reports success through `resolve()`. Do this at the caller,
+  not in the base Logic or the hook. Do not report the same failed request a
+  second time. `ErrorsLogic.retry()` shows this pattern for a failed retry.
+
+The API client includes the status, error code, and request ID in a response
+failure's details. It stores the path without the query string. It never
+captures the request body, headers, credentials, or a full URL.
+
+## Sidebar and list
+
+Keep `ErrorTrackingProvider` above the app error boundary and below the toast
+provider. It takes the current session's `userId`, or `null` for a visitor.
+The provider replaces its Logic when the user changes. Cleanup removes its
+listener and closes its toasts. Visitor reports appear as toasts but do not
+enter another user's stored history.
+
+A project adds this one line inside its stock coss sidebar:
+
+```tsx
+<ErrorsSidebarEntry />
+```
+
+Import it from
+`features/core/ui/registry/errors/errors-sidebar-entry`. It shows a warning
+icon and the number of open records. It opens a stock coss Sheet on phones and
+desktop. The Sheet has level, state, and last-seen time filters, expandable
+debug details, and Dismiss and Retry actions when available. A retry callback
+exists only in the current browser session; the server never stores functions.
+The component library shows `ErrorHistory` with fake records for all levels.
+Both parts are in `registry.json`.
+
+## Storage and privacy
+
+`tracked_error` has one owner per row. All read and write queries include the
+authenticated user's ID. A partial unique index permits only one open row for
+each user and key. An atomic upsert increments repeat counts. The row has
+first- and last-seen times, resolution and dismissal times, JSON debug details,
+and the standard creation and update columns and update trigger.
+
+Messages and debug details can contain private data. Only the owning user can
+read them. They stay on the application's server and never go to an outside
+error service. The API responses use the same private, no-cache headers as
+other signed-in data. An account deletion removes its error history.
+
+An offline report stays in memory until a later capture, resolution, or reload
+of the list sends the pending changes. The Sheet shows a failed save and lets
+the user try again. Closing the browser discards reports that the server has
+not received. A project that needs durable offline delivery must choose its
+own local retention and privacy rules.
+
+The template has no scheduled job mechanism. Retention is a project choice.
+A project can add a scheduled deletion of resolved or dismissed rows whose
+closing time is more than 90 days old. Keep open rows until the work resolves,
+the user dismisses them, or the account is deleted.

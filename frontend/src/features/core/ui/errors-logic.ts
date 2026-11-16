@@ -1,0 +1,300 @@
+import { Logic, type TaskState } from "@app/common/features/core/logic/logic";
+import {
+  encodeApiParam,
+  requireApiSuccess,
+} from "../../api/client/api-client.js";
+import type { FrontendLogicProps } from "../logic/types.js";
+import type { ErrorCapture, ErrorCaptureEvent } from "../services/types.js";
+import type { toastManager } from "./coss/toast.js";
+import { isOpenError, type TrackedErrorView } from "../../errors/types.js";
+
+type ErrorsProps = FrontendLogicProps<never, "errorCapture", "errors"> & {
+  userId: string | null;
+  notifications: Pick<typeof toastManager, "add" | "close">;
+};
+
+interface ErrorsState {
+  isReady: boolean;
+  errors: TrackedErrorView[];
+  retryKeys: string[];
+  listOpen: boolean;
+  loadState: TaskState;
+  loadError: string | null;
+  syncState: TaskState;
+  syncError: string | null;
+  retryState: TaskState;
+  retryError: string | null;
+}
+
+type PendingChange =
+  | { type: "capture"; report: ErrorCapture; localId: string }
+  | Extract<ErrorCaptureEvent, { type: "resolve" }>
+  | { type: "dismiss"; id: string };
+
+export class ErrorsLogic extends Logic<ErrorsProps, ErrorsState> {
+  private readonly pending: PendingChange[] = [];
+  private readonly retries = new Map<
+    string,
+    NonNullable<ErrorCapture["retry"]>
+  >();
+  private readonly serverIds = new Map<string, string>();
+  private syncPromise: Promise<void> | undefined;
+
+  constructor(deps: ErrorsProps) {
+    super({
+      deps,
+      initialState: {
+        isReady: false,
+        errors: [],
+        retryKeys: [],
+        listOpen: false,
+        loadState: "pristine",
+        loadError: null,
+        syncState: "pristine",
+        syncError: null,
+        retryState: "pristine",
+        retryError: null,
+      },
+    });
+  }
+
+  protected override async onInitialize(): Promise<void> {
+    this.registerCleanup(
+      this.deps.services.errorCapture.listen((event) => this.receive(event)),
+    );
+    this.registerCleanup(() => {
+      for (const error of this.state.errors) {
+        this.closeToast(error.key);
+      }
+      this.retries.clear();
+      this.pending.length = 0;
+    });
+    this.setState({ isReady: true });
+    if (this.deps.userId) {
+      await this.load();
+    }
+  }
+
+  async load(): Promise<void> {
+    await this.executeTask("load", async () => {
+      await this.sync();
+      const before = this.state.errors;
+      const response = await this.deps.api.errors.$get(undefined, {
+        init: { signal: this.signal },
+      });
+      await requireApiSuccess(response);
+      if (response.status !== 200) {
+        throw new Error("Unexpected error history response");
+      }
+      const { errors } = await response.json();
+      const local = this.state.errors.filter(
+        (error) => error.id.startsWith("local:") || !before.includes(error),
+      );
+      const changedIds = new Set(local.map((error) => error.id));
+      this.setState({
+        errors: [
+          ...local,
+          ...errors.filter((error) => !changedIds.has(error.id)),
+        ],
+      });
+    });
+  }
+
+  setListOpen(listOpen: boolean): void {
+    this.setState({ listOpen });
+  }
+
+  private toastId(key: string): string {
+    return `tracked-error:${this.deps.userId ?? "visitor"}:${key}`;
+  }
+
+  private closeToast(key: string): void {
+    this.deps.notifications.close(this.toastId(key));
+  }
+
+  private async receive(event: ErrorCaptureEvent): Promise<void> {
+    if (this.signal.aborted) {
+      return;
+    }
+    const now = new Date().toISOString();
+    if (event.type === "capture") {
+      const { report } = event;
+      const existing = this.state.errors.find(
+        (error) => error.key === report.key && isOpenError(error),
+      );
+      const error: TrackedErrorView = {
+        ...report,
+        id: existing?.id ?? `local:${crypto.randomUUID()}`,
+        count: (existing?.count ?? 0) + 1,
+        firstSeenAt: existing?.firstSeenAt ?? now,
+        lastSeenAt: now,
+        resolvedAt: null,
+        dismissedAt: null,
+      };
+      if (report.retry) {
+        this.retries.set(report.key, report.retry);
+      }
+      this.setState({
+        errors: [
+          error,
+          ...this.state.errors.filter((row) => row.id !== error.id),
+        ],
+        retryKeys: [...this.retries.keys()],
+      });
+      this.deps.notifications.add({
+        id: this.toastId(report.key),
+        type: report.level,
+        title: report.title,
+        description: report.message,
+        ...(this.retries.has(report.key)
+          ? {
+              actionProps: {
+                children: "Retry",
+                onClick: () => {
+                  void this.retry(report.key);
+                },
+              },
+            }
+          : {}),
+      });
+      if (this.deps.userId) {
+        this.pending.push({ ...event, localId: error.id });
+      }
+    } else {
+      this.setState({
+        errors: this.state.errors.map((error) =>
+          error.key === event.key && isOpenError(error)
+            ? { ...error, resolvedAt: now }
+            : error,
+        ),
+      });
+      this.retries.delete(event.key);
+      this.setState({ retryKeys: [...this.retries.keys()] });
+      this.closeToast(event.key);
+      if (this.deps.userId) {
+        this.pending.push(event);
+      }
+    }
+    if (this.deps.userId) {
+      await this.sync();
+    }
+  }
+
+  sync(): Promise<void> {
+    if (this.state.syncState === "running") {
+      return this.syncPromise ?? Promise.resolve();
+    }
+    this.syncPromise = this.executeTask("sync", async () => {
+      while (this.pending.length > 0 && !this.signal.aborted) {
+        const change = this.pending[0];
+        if (!change) {
+          break;
+        }
+        await this.send(change);
+        this.pending.shift();
+      }
+    });
+    return this.syncPromise;
+  }
+
+  private async send(change: PendingChange): Promise<void> {
+    const options = { init: { signal: this.signal } };
+    if (change.type === "capture") {
+      const { retry: _retry, ...report } = change.report;
+      const response = await this.deps.api.errors.$post(
+        { json: report },
+        options,
+      );
+      await requireApiSuccess(response);
+      if (response.status !== 201) {
+        throw new Error("Unexpected error capture response");
+      }
+      const { error } = await response.json();
+      const local = this.state.errors.find(
+        (row) => row.id === change.localId && row.id.startsWith("local:"),
+      );
+      if (local) {
+        this.serverIds.set(local.id, error.id);
+      }
+      this.setState({
+        errors: this.state.errors
+          .filter((row) => !local || row.id !== error.id)
+          .map((row) =>
+            row.id === local?.id || row.id === error.id
+              ? {
+                  ...row,
+                  id: error.id,
+                  firstSeenAt: error.firstSeenAt,
+                  count: Math.max(row.count, error.count),
+                }
+              : row,
+          ),
+      });
+    } else if (change.type === "resolve") {
+      const response = await this.deps.api.errors.resolve.$post(
+        { json: { key: change.key } },
+        options,
+      );
+      await requireApiSuccess(response);
+    } else {
+      const id = this.serverIds.get(change.id) ?? change.id;
+      const response = await this.deps.api.errors[":errorId"].dismiss.$post(
+        { param: { errorId: encodeApiParam(id) } },
+        options,
+      );
+      await requireApiSuccess(response);
+      if (response.status !== 200) {
+        throw new Error("Unexpected error dismissal response");
+      }
+      const { error } = await response.json();
+      this.setState({
+        errors: this.state.errors.map((row) => (row.id === id ? error : row)),
+        retryKeys: this.state.retryKeys.filter((key) => key !== error.key),
+      });
+      this.retries.delete(error.key);
+      this.closeToast(error.key);
+    }
+  }
+
+  async dismiss(id: string): Promise<void> {
+    const error = this.state.errors.find(
+      (row) => row.id === id && isOpenError(row),
+    );
+    if (!error) {
+      return;
+    }
+    this.pending.push({ type: "dismiss", id });
+    await this.sync();
+  }
+
+  async retry(key: string): Promise<void> {
+    await this.executeTask("retry", async () => {
+      const retry = this.retries.get(key);
+      if (!retry) {
+        return;
+      }
+      const before = this.state.errors.find(
+        (error) => error.key === key && isOpenError(error),
+      );
+      try {
+        await retry();
+      } catch (failure) {
+        if (before) {
+          await this.deps.services.errorCapture.capture({
+            ...before,
+            message:
+              failure instanceof Error ? failure.message : String(failure),
+            retry,
+          });
+        }
+        throw failure;
+      }
+      const after = this.state.errors.find(
+        (error) => error.key === key && isOpenError(error),
+      );
+      if (after && after.count === before?.count) {
+        await this.deps.services.errorCapture.resolve(key);
+      }
+    });
+  }
+}

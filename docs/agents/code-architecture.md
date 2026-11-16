@@ -33,8 +33,8 @@ interfaces where implementations must be replaceable.
 
 ### Core Services
 
-A Core Service is a Service that classes in every layer need. The logger is
-the only one at this time. It has the shape of any Service: one interface, and
+A Core Service is a Service that classes in every layer need. The logger and
+the frontend error-capture channel are Core Services. Each has one interface and
 implementations named after what backs them. Two rules differ:
 
 - Any Service, Storage, Logic, or LogicPlugin class, and any handler or

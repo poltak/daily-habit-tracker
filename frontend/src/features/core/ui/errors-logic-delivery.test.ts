@@ -1,0 +1,129 @@
+import { describe, expect, it } from "vitest";
+import { ErrorsLogic } from "./errors-logic.js";
+import { toastManager } from "./coss/toast.js";
+import {
+  setupLogicTest,
+  type LogicTestParams,
+} from "../tests/full-application.js";
+
+const REPORT = {
+  level: "error",
+  key: "file:export",
+  title: "The export failed",
+  message: "Try again",
+  source: "frontend",
+} as const;
+
+function setupTest(params: LogicTestParams = {}) {
+  return setupLogicTest(
+    params,
+    (app) =>
+      new ErrorsLogic({
+        ...app.frontend,
+        userId: app.owner.id,
+        notifications: toastManager,
+      }),
+  );
+}
+
+describe("Error delivery", () => {
+  it("increments one row atomically for simultaneous requests and shows the server's count", async () => {
+    const { logic, frontend, backend } = await setupTest();
+    const responses = await Promise.all(
+      Array.from({ length: 5 }, () =>
+        frontend.api.errors.$post({ json: REPORT }),
+      ),
+    );
+    expect(responses.map((response) => response.status)).toEqual([
+      201, 201, 201, 201, 201,
+    ]);
+    await logic.load();
+    expect(logic.state.errors).toMatchObject([{ key: REPORT.key, count: 5 }]);
+    await frontend.services.errorCapture.capture(REPORT);
+    expect(logic.state.errors).toMatchObject([{ key: REPORT.key, count: 6 }]);
+    expect(
+      await backend.db
+        .selectFrom("trackedError")
+        .select(["key", "count"])
+        .execute(),
+    ).toEqual([{ key: REPORT.key, count: 6 }]);
+  });
+
+  it("keeps a capture that arrives while an older history response is in flight", async () => {
+    const { logic, frontend, backend, transport } = await setupTest();
+    const held = transport.holdNextResponse();
+    const load = logic.load();
+    await held.reached;
+    await frontend.services.errorCapture.capture(REPORT);
+    expect(logic.state.errors).toHaveLength(1);
+    held.release();
+    await load;
+    expect(logic.state.loadState).toEqual("success");
+    expect(logic.state.errors).toMatchObject([{ key: REPORT.key, count: 1 }]);
+    expect(
+      await backend.db.selectFrom("trackedError").select("id").execute(),
+    ).toHaveLength(1);
+  });
+
+  it("delivers a capture from before the UI listener was ready", async () => {
+    const { logic, frontend, backend } = await setupTest({
+      skipInitialization: true,
+    });
+    await frontend.services.errorCapture.capture(REPORT);
+    expect(logic.state.isReady).toEqual(false);
+    expect(
+      await backend.db.selectFrom("trackedError").select("id").execute(),
+    ).toEqual([]);
+    await logic.initialize();
+    await logic.sync();
+    expect(logic.state.isReady).toEqual(true);
+    expect(logic.state.errors).toMatchObject([{ key: REPORT.key, count: 1 }]);
+    expect(
+      await backend.db.selectFrom("trackedError").select("key").execute(),
+    ).toEqual([{ key: REPORT.key }]);
+  });
+
+  it("drops the retry callback when a queued dismissal reaches the server", async () => {
+    const { logic, frontend, backend, transport } = await setupTest();
+    await frontend.services.errorCapture.capture({
+      ...REPORT,
+      retry: () => Promise.resolve(),
+    });
+    expect(logic.state.retryKeys).toEqual([REPORT.key]);
+    transport.goOffline();
+    await logic.dismiss(logic.state.errors[0]?.id ?? "");
+    expect(logic.state.retryKeys).toEqual([REPORT.key]);
+    transport.goOnline();
+    await logic.sync();
+    expect(logic.state.retryKeys).toEqual([]);
+    expect(
+      (
+        await backend.db
+          .selectFrom("trackedError")
+          .select("dismissedAt")
+          .execute()
+      )[0]?.dismissedAt,
+    ).toBeInstanceOf(Date);
+  });
+
+  it("does not capture an aborted request or report a history transport failure", async () => {
+    const { logic, frontend, transport, backend } = await setupTest();
+    const controller = new AbortController();
+    const held = transport.holdNextRequest();
+    const request = frontend.api.me.$get(undefined, {
+      init: { signal: controller.signal },
+    });
+    await held.reached;
+    controller.abort();
+    await expect(request).rejects.toThrow();
+    expect(logic.state.errors).toEqual([]);
+    transport.failNextRequestAtGateway(503);
+    await logic.load();
+    expect(logic.state.loadState).toEqual("error");
+    expect(logic.state.loadError).toEqual("Request failed with status 503");
+    expect(logic.state.errors).toEqual([]);
+    expect(
+      await backend.db.selectFrom("trackedError").select("id").execute(),
+    ).toEqual([]);
+  });
+});

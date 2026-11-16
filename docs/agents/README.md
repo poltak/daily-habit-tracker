@@ -16,6 +16,8 @@ local parts. [UI components](ui-components.md) has the rules.
   before changing a table, a migration, or a transaction.
 - [Testing](testing.md): what a test contains and how to write one. Read
   before writing or changing a test.
+- [Error tracking](error-tracking.md): capture, private stored history, retries,
+  and the one-line sidebar entry.
 - [UI components](ui-components.md): the shared components, the theme, and the
   rules for UI. Read before writing or changing UI in `frontend`.
 - [UI style guide](ui-style-guide.md): the tokens and classes that each coss

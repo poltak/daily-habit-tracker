@@ -1,4 +1,5 @@
 import { Component, type ComponentType, type ReactNode } from "react";
+import type { ErrorCaptureServiceInterface } from "../services/types.js";
 
 export interface ErrorFallbackProps {
   /** Render the failed children again from a new start. */
@@ -10,6 +11,9 @@ interface ErrorBoundaryProps {
   Fallback: ComponentType<ErrorFallbackProps>;
   /** The children render again when this value changes, such as on navigation. */
   resetKey?: unknown;
+  capture?: ErrorCaptureServiceInterface;
+  errorKey?: string;
+  path?: string;
 }
 
 interface ErrorBoundaryState {
@@ -19,8 +23,7 @@ interface ErrorBoundaryState {
 
 /**
  * Keeps a rendering error in one part of the page from blanking all of it.
- * React needs a class for this. The root's error callbacks in `main.tsx` do
- * the logging, so this component only swaps in the fallback.
+ * React needs a class for this.
  */
 export class ErrorBoundary extends Component<
   ErrorBoundaryProps,
@@ -47,6 +50,43 @@ export class ErrorBoundary extends Component<
   private readonly reset = (): void => {
     this.setState({ failed: false });
   };
+
+  override componentDidMount(): void {
+    if (!this.state.failed) {
+      void this.props.capture?.resolve(this.props.errorKey ?? "render:app");
+    }
+  }
+
+  override componentDidUpdate(
+    previousProps: ErrorBoundaryProps,
+    previousState: ErrorBoundaryState,
+  ): void {
+    if (
+      !this.state.failed &&
+      (previousState.failed || previousProps.errorKey !== this.props.errorKey)
+    ) {
+      void this.props.capture?.resolve(this.props.errorKey ?? "render:app");
+    }
+  }
+
+  override componentDidCatch(
+    error: Error,
+    info: { componentStack?: string | null },
+  ): void {
+    void this.props.capture?.capture({
+      level: "error",
+      key: this.props.errorKey ?? "render:app",
+      title: "A page could not render",
+      message: error.message,
+      source: "frontend",
+      path: this.props.path ?? null,
+      details: {
+        stack: error.stack ?? null,
+        componentStack: info.componentStack ?? null,
+      },
+      retry: this.reset,
+    });
+  }
 
   override render(): ReactNode {
     const { Fallback, children } = this.props;

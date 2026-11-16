@@ -1,0 +1,98 @@
+import type { Locator, Page } from "@playwright/test";
+
+export class ErrorsPageObject {
+  constructor(private readonly page: Page) {}
+
+  async gotoMissingNote(): Promise<void> {
+    await this.page.goto("/notes/00000000-0000-4000-8000-000000000000");
+  }
+
+  async gotoGallery(): Promise<void> {
+    await this.page.goto("/components");
+  }
+
+  async reload(): Promise<void> {
+    await this.page.reload();
+  }
+
+  async open(): Promise<void> {
+    await this.page
+      .getByRole("button", { name: "Error history", exact: true })
+      .click();
+    await this.dialog.waitFor();
+  }
+
+  async close(): Promise<void> {
+    await this.dialog
+      .getByRole("button", { name: "Close", exact: true })
+      .click();
+    await this.dialog.waitFor({ state: "hidden" });
+  }
+
+  get dialog(): Locator {
+    return this.page.getByRole("dialog", {
+      name: "Error history",
+      exact: true,
+    });
+  }
+
+  get gallery(): Locator {
+    return this.page.getByRole("region", {
+      name: "Error history",
+      exact: true,
+    });
+  }
+
+  get openCount(): Locator {
+    return this.page.getByLabel(/^\d+ open errors$/);
+  }
+
+  get toast(): Locator {
+    return this.page.getByRole("dialog", { name: /^(GET|PUT) .* failed$/ });
+  }
+
+  get rows(): Locator {
+    return this.page
+      .getByRole("list", { name: "Tracked errors", exact: true })
+      .getByRole("listitem");
+  }
+
+  get empty(): Locator {
+    return this.page.getByText("No errors match these filters", {
+      exact: true,
+    });
+  }
+
+  get resolvedBadge(): Locator {
+    return this.rows.getByText("Resolved", { exact: true });
+  }
+
+  get dismissedBadge(): Locator {
+    return this.rows.getByText("Dismissed", { exact: true });
+  }
+
+  async filter(name: "level" | "state" | "time", value: string): Promise<void> {
+    await this.page
+      .getByRole("combobox", { name: `Error ${name}`, exact: true })
+      .click();
+    await this.page.getByRole("option", { name: value, exact: true }).click();
+  }
+
+  async dismissFirst(): Promise<void> {
+    await this.rows
+      .first()
+      .getByRole("button", { name: /^Dismiss / })
+      .click();
+  }
+
+  async openDetails(): Promise<void> {
+    await this.rows
+      .first()
+      .getByRole("button", { name: "Debug details", exact: true })
+      .click();
+  }
+
+  get details(): Locator {
+    return this.page.getByLabel(/^Debug details for /);
+  }
+}

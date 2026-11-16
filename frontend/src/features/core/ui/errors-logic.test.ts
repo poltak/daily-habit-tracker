@@ -1,0 +1,328 @@
+import { describe, expect, it, onTestFinished } from "vitest";
+import { ErrorsLogic } from "./errors-logic.js";
+import { toastManager } from "./coss/toast.js";
+import type { ErrorCapture } from "../services/types.js";
+import {
+  setupLogicTest,
+  type LogicTestParams,
+  type TestDatabase,
+} from "../tests/full-application.js";
+
+const REPORT: ErrorCapture = {
+  level: "error",
+  key: "export:report",
+  title: "The export failed",
+  message: "The server could not make the file",
+  source: "backend",
+  path: "/reports",
+  details: {
+    requestId: "test-request",
+    status: 503,
+    stack: "Error: Export failed",
+  },
+};
+
+function setupTest(params: LogicTestParams = {}) {
+  return setupLogicTest(
+    params,
+    (app) =>
+      new ErrorsLogic({
+        ...app.frontend,
+        userId: params.authenticated === false ? null : app.owner.id,
+        notifications: toastManager,
+      }),
+  );
+}
+
+function readErrors(db: TestDatabase) {
+  return db
+    .selectFrom("trackedError")
+    .selectAll()
+    .orderBy("createdAt")
+    .orderBy("id")
+    .execute();
+}
+
+describe("ErrorsLogic", () => {
+  it("captures every level, updates one open row, and keeps the server history", async () => {
+    const { logic, frontend, backend, owner, transport } = await setupTest();
+    expect(logic.state.errors).toEqual([]);
+    expect(logic.state.syncState).toEqual("success");
+    expect(await readErrors(backend.db)).toEqual([]);
+    const held = transport.holdNextRequest();
+    const capture = frontend.services.errorCapture.capture(REPORT);
+    expect(logic.state.syncState).toEqual("running");
+    expect(logic.state.errors).toMatchObject([{ ...REPORT, count: 1 }]);
+    await held.reached;
+    expect(await readErrors(backend.db)).toEqual([]);
+    held.release();
+    await capture;
+    expect(logic.state.syncState).toEqual("success");
+    const [first] = await readErrors(backend.db);
+    expect(first).toMatchObject({
+      ...REPORT,
+      userId: owner.id,
+      count: 1,
+      resolvedAt: null,
+      dismissedAt: null,
+    });
+    await frontend.services.errorCapture.capture({
+      ...REPORT,
+      message: "The export failed again",
+      level: "warning",
+    });
+    await frontend.services.errorCapture.capture({
+      ...REPORT,
+      key: "notice",
+      level: "info",
+    });
+    const rows = await readErrors(backend.db);
+    expect(rows).toHaveLength(2);
+    expect(rows.find((row) => row.key === REPORT.key)).toMatchObject({
+      id: first?.id,
+      count: 2,
+      level: "warning",
+      message: "The export failed again",
+      firstSeenAt: first?.firstSeenAt,
+    });
+    const load = logic.load();
+    expect(logic.state.loadState).toEqual("running");
+    await load;
+    expect(logic.state.loadState).toEqual("success");
+    expect(logic.state.errors).toHaveLength(2);
+    expect(
+      logic.state.errors.find((row) => row.key === REPORT.key)?.count,
+    ).toEqual(2);
+  });
+
+  it("keeps an offline capture and saves it after the connection returns without a report loop", async () => {
+    const { logic, frontend, backend, transport } = await setupTest();
+    transport.goOffline();
+    await frontend.services.errorCapture.capture(REPORT);
+    expect(logic.state.syncState).toEqual("error");
+    expect(logic.state.syncError).toContain("No connection");
+    expect(logic.state.errors).toHaveLength(1);
+    expect(await readErrors(backend.db)).toEqual([]);
+    transport.goOnline();
+    await logic.load();
+    expect(logic.state.syncState).toEqual("success");
+    expect(logic.state.syncError).toEqual(null);
+    expect(logic.state.errors).toHaveLength(1);
+    expect(await readErrors(backend.db)).toMatchObject([
+      { key: REPORT.key, count: 1 },
+    ]);
+  });
+
+  it("captures request failures with their request ID and resolves them when the same request succeeds", async () => {
+    const { logic, frontend, backend, transport } = await setupTest();
+    const refused = await frontend.api.session.$post({
+      json: { email: "not-an-address", password: "" },
+    });
+    expect(refused.status).toEqual(400);
+    expect(logic.state.errors).toMatchObject([
+      {
+        source: "backend",
+        details: {
+          status: 400,
+          requestId: refused.headers.get("X-Request-Id"),
+        },
+      },
+    ]);
+    transport.failNextRequestAtGateway(503);
+    await frontend.api.me.$get();
+    const requestKey = "request:GET:/api/me";
+    expect(
+      logic.state.errors.find((error) => error.key === requestKey),
+    ).toMatchObject({
+      message: "Request failed with status 503",
+      resolvedAt: null,
+    });
+    await frontend.api.me.$get();
+    expect(
+      logic.state.errors.find((error) => error.key === requestKey)?.resolvedAt,
+    ).not.toEqual(null);
+    expect(
+      (await readErrors(backend.db)).find((error) => error.key === requestKey)
+        ?.resolvedAt,
+    ).toBeInstanceOf(Date);
+    transport.goOffline();
+    await expect(frontend.api.me.$get()).rejects.toThrow("No connection");
+    expect(
+      logic.state.errors.filter((error) => error.key === requestKey),
+    ).toHaveLength(2);
+    transport.goOnline();
+    await frontend.api.me.$get();
+    expect(
+      logic.state.errors
+        .filter((error) => error.key === requestKey)
+        .every((error) => error.resolvedAt !== null),
+    ).toEqual(true);
+  });
+
+  it("uses one toast ID for repeats and lets its Retry action resolve the error", async () => {
+    const { logic, frontend, backend } = await setupTest();
+    const notices: { id: string; actionProps?: { onClick?: () => void } }[] =
+      [];
+    onTestFinished(
+      toastManager[" subscribe"]((event) => {
+        if (event.action === "add") {
+          notices.push(event.options);
+        }
+      }),
+    );
+    await frontend.services.errorCapture.capture({
+      ...REPORT,
+      retry: () => Promise.resolve(),
+    });
+    await frontend.services.errorCapture.capture(REPORT);
+    expect(notices).toHaveLength(2);
+    expect(notices[0]?.id).toEqual(notices[1]?.id);
+    expect(logic.state.retryKeys).toEqual([REPORT.key]);
+    notices[1]?.actionProps?.onClick?.();
+    expect(logic.state.retryState).toEqual("running");
+    await expect.poll(() => logic.state.retryState).toEqual("success");
+    expect(logic.state.errors[0]?.resolvedAt).not.toEqual(null);
+    expect(logic.state.retryKeys).toEqual([]);
+    expect((await readErrors(backend.db))[0]?.resolvedAt).toBeInstanceOf(Date);
+    await frontend.services.errorCapture.capture(REPORT);
+    expect(await readErrors(backend.db)).toHaveLength(2);
+    expect(
+      logic.state.errors.filter((error) => error.resolvedAt === null),
+    ).toHaveLength(1);
+  });
+
+  it("keeps an error open when its retry fails and updates its count", async () => {
+    const { logic, frontend, backend } = await setupTest();
+    await frontend.services.errorCapture.capture({
+      ...REPORT,
+      retry: () => {
+        throw new Error("Still unavailable");
+      },
+    });
+    const retry = logic.retry(REPORT.key);
+    expect(logic.state.retryState).toEqual("running");
+    await retry;
+    expect(logic.state.retryState).toEqual("error");
+    expect(logic.state.retryError).toEqual("Still unavailable");
+    expect(logic.state.errors).toMatchObject([
+      { count: 2, resolvedAt: null, message: "Still unavailable" },
+    ]);
+    expect(await readErrors(backend.db)).toMatchObject([
+      { count: 2, resolvedAt: null },
+    ]);
+    await logic.retry("no-retry");
+    expect(logic.state.retryState).toEqual("success");
+  });
+
+  it("dismisses an open error, keeps it in history, and starts a new row for the next failure", async () => {
+    const { logic, frontend, backend } = await setupTest();
+    await frontend.services.errorCapture.capture(REPORT);
+    const id = logic.state.errors[0]?.id ?? "";
+    expect(logic.state.errors[0]?.dismissedAt).toEqual(null);
+    const dismiss = logic.dismiss(id);
+    expect(logic.state.syncState).toEqual("running");
+    await dismiss;
+    expect(logic.state.syncState).toEqual("success");
+    expect(logic.state.errors[0]?.dismissedAt).not.toEqual(null);
+    expect((await readErrors(backend.db))[0]?.dismissedAt).toBeInstanceOf(Date);
+    await frontend.services.errorCapture.capture(REPORT);
+    expect(logic.state.errors).toHaveLength(2);
+    await logic.dismiss("missing");
+    expect(await readErrors(backend.db)).toHaveLength(2);
+    logic.setListOpen(true);
+    expect(logic.state.listOpen).toEqual(true);
+    logic.setListOpen(false);
+    expect(logic.state.listOpen).toEqual(false);
+  });
+
+  it("does not change history on a failed dismissal and can send it again", async () => {
+    const { logic, frontend, backend, transport } = await setupTest();
+    await frontend.services.errorCapture.capture(REPORT);
+    transport.goOffline();
+    await logic.dismiss(logic.state.errors[0]?.id ?? "");
+    expect(logic.state.syncState).toEqual("error");
+    expect(logic.state.errors[0]?.dismissedAt).toEqual(null);
+    expect((await readErrors(backend.db))[0]?.dismissedAt).toEqual(null);
+    transport.goOnline();
+    await logic.sync();
+    expect(logic.state.syncState).toEqual("success");
+    expect((await readErrors(backend.db))[0]?.dismissedAt).toBeInstanceOf(Date);
+  });
+
+  it("keeps records private to their user, including a dismissal with a foreign ID", async () => {
+    const { logic, frontend, backend } = await setupTest();
+    const other = await backend.services.auth.createAccount({
+      email: "other@example.test",
+      name: "Other",
+      password: "another-test-password",
+    });
+    const foreign = await backend.logic.errors.capture({
+      ...REPORT,
+      user: other,
+    });
+    await logic.load();
+    expect(logic.state.errors).toEqual([]);
+    const refused = await frontend.api.errors[":errorId"].dismiss.$post({
+      param: { errorId: foreign.id },
+    });
+    expect(refused.status).toEqual(404);
+    await frontend.services.errorCapture.resolve(REPORT.key);
+    expect(await readErrors(backend.db)).toMatchObject([
+      { id: foreign.id, userId: other.id, resolvedAt: null, dismissedAt: null },
+    ]);
+    await frontend.services.errorCapture.capture(REPORT);
+    expect(await readErrors(backend.db)).toHaveLength(2);
+    expect(logic.state.errors).toHaveLength(1);
+  });
+
+  it("refuses invalid reports and a session that has expired without recursively reporting saves", async () => {
+    const { logic, frontend, backend } = await setupTest();
+    await frontend.services.errorCapture.capture({ ...REPORT, key: "" });
+    expect(logic.state.syncState).toEqual("error");
+    expect(await readErrors(backend.db)).toEqual([]);
+    expect(logic.state.errors).toHaveLength(1);
+    await backend.db.deleteFrom("session").execute();
+    await logic.load();
+    expect(logic.state.loadState).toEqual("error");
+    expect(logic.state.loadError).toEqual("Sign in to continue");
+    expect(logic.state.errors).toHaveLength(1);
+  });
+
+  it("shows visitor errors without saving them to a user's history and stops after cleanup", async () => {
+    const { logic, frontend, backend } = await setupTest({
+      authenticated: false,
+    });
+    await frontend.services.errorCapture.capture(REPORT);
+    expect(logic.state.errors).toHaveLength(1);
+    expect(await readErrors(backend.db)).toEqual([]);
+    await frontend.services.errorCapture.resolve(REPORT.key);
+    expect(logic.state.errors[0]?.resolvedAt).not.toEqual(null);
+    await logic.cleanup();
+    await frontend.services.errorCapture.capture({
+      ...REPORT,
+      key: "after-cleanup",
+    });
+    expect(logic.state.errors).toHaveLength(1);
+    expect(await readErrors(backend.db)).toEqual([]);
+  });
+
+  it("serializes captures that arrive together and preserves both generations around a resolution", async () => {
+    const { logic, frontend, backend, transport } = await setupTest();
+    const held = transport.holdNextRequest();
+    const first = frontend.services.errorCapture.capture(REPORT);
+    await held.reached;
+    const second = frontend.services.errorCapture.capture(REPORT);
+    const resolved = frontend.services.errorCapture.resolve(REPORT.key);
+    const third = frontend.services.errorCapture.capture(REPORT);
+    expect(logic.state.errors).toHaveLength(2);
+    held.release();
+    await Promise.all([first, second, resolved, third]);
+    expect(await readErrors(backend.db)).toMatchObject([
+      { count: 2, resolvedAt: expect.any(Date) },
+      { count: 1, resolvedAt: null },
+    ]);
+    expect(
+      logic.state.errors.filter((error) => error.id.startsWith("local:")),
+    ).toEqual([]);
+  });
+});

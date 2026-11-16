@@ -1,5 +1,6 @@
 import type { ApiType } from "backend/api";
 import { hc } from "hono/client";
+import type { ErrorCaptureServiceInterface } from "../../core/services/types.js";
 
 const NO_CONNECTION =
   "No connection. Check your internet connection and try again.";
@@ -9,6 +10,7 @@ export interface ApiClientProps {
   baseUrl: string;
   fetch?: typeof globalThis.fetch;
   onSessionRejected?: () => void;
+  errorCapture?: ErrorCaptureServiceInterface | undefined;
 }
 
 /**
@@ -19,16 +21,50 @@ export function createApiClient({
   baseUrl,
   fetch,
   onSessionRejected,
+  errorCapture,
 }: ApiClientProps) {
   if (!URL.canParse(baseUrl)) {
     throw new Error(`The API base URL is not absolute: "${baseUrl}"`);
   }
   const transport = fetch ?? globalThis.fetch.bind(globalThis);
+  const historyPath = new URL(`${baseUrl.replace(/\/+$/, "")}/api/errors`)
+    .pathname;
   const authenticatedFetch: typeof globalThis.fetch = async (input, init) => {
+    const url = new URL(input instanceof Request ? input.url : String(input));
+    const method =
+      init?.method ?? (input instanceof Request ? input.method : "GET");
+    const key = `request:${method}:${url.pathname}`;
+    // Never capture the history transport itself: a failed save must not report itself.
+    const capture =
+      url.pathname === historyPath || url.pathname.startsWith(`${historyPath}/`)
+        ? undefined
+        : errorCapture;
     let response: Response;
     try {
       response = await transport(input, init);
     } catch (error) {
+      if (
+        !(error instanceof DOMException && error.name === "AbortError") &&
+        !init?.signal?.aborted &&
+        !(input instanceof Request && input.signal.aborted)
+      ) {
+        await capture?.capture({
+          level: "error",
+          key,
+          title: `${method} ${url.pathname} failed`,
+          message:
+            error instanceof TypeError
+              ? NO_CONNECTION
+              : error instanceof Error
+                ? error.message
+                : String(error),
+          source: "frontend",
+          path: url.pathname,
+          details: {
+            stack: error instanceof Error ? (error.stack ?? null) : null,
+          },
+        });
+      }
       // fetch rejects with a TypeError without a connection. Its message differs in each browser.
       if (error instanceof TypeError) {
         throw new Error(NO_CONNECTION, { cause: error });
@@ -37,6 +73,24 @@ export function createApiClient({
     }
     if (await isSessionRejected(response)) {
       onSessionRejected?.();
+    }
+    if (!response.ok) {
+      const { message, code } = await readApiError(response.clone());
+      await capture?.capture({
+        level: "error",
+        key,
+        title: `${method} ${url.pathname} failed`,
+        message,
+        source: "backend",
+        path: url.pathname,
+        details: {
+          status: response.status,
+          code: code ?? null,
+          requestId: response.headers.get("X-Request-Id"),
+        },
+      });
+    } else {
+      await capture?.resolve(key);
     }
     return response;
   };

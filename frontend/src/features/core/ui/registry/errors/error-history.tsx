@@ -1,0 +1,270 @@
+import { ChevronDownIcon, CircleCheckIcon } from "lucide-react";
+import type { TrackedErrorView } from "../../../../errors/types.js";
+import { isOpenError } from "../../../../errors/types.js";
+import { useLogic } from "../../../logic/use-logic.js";
+import { Badge } from "../../coss/badge.js";
+import { Button } from "../../coss/button.js";
+import {
+  Collapsible,
+  CollapsiblePanel,
+  CollapsibleTrigger,
+} from "../../coss/collapsible.js";
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "../../coss/empty.js";
+import { Frame, FramePanel } from "../../coss/frame.js";
+import {
+  Select,
+  SelectItem,
+  SelectPopup,
+  SelectTrigger,
+  SelectValue,
+} from "../../coss/select.js";
+import { ErrorHistoryLogic } from "../../error-history-logic.js";
+
+const DEPS = { storage: {}, services: {}, api: {} };
+const LEVELS = [
+  { value: "all", label: "All levels" },
+  { value: "info", label: "Info" },
+  { value: "warning", label: "Warning" },
+  { value: "error", label: "Error" },
+] as const;
+const STATES = [
+  { value: "all", label: "All states" },
+  { value: "open", label: "Open" },
+  { value: "resolved", label: "Resolved" },
+  { value: "dismissed", label: "Dismissed" },
+] as const;
+const TIMES = [
+  { value: "all", label: "All time" },
+  { value: "day", label: "Last 24 hours" },
+  { value: "week", label: "Last 7 days" },
+] as const;
+const LEVEL_VARIANTS = {
+  info: "success",
+  warning: "warning",
+  error: "destructive",
+} as const;
+
+interface ErrorHistoryProps {
+  errors: readonly TrackedErrorView[];
+  retryKeys?: readonly string[];
+  busy?: boolean;
+  onDismiss?: (id: string) => void;
+  onRetry?: (key: string) => void;
+}
+
+export function ErrorHistory({
+  errors,
+  retryKeys = [],
+  busy = false,
+  onDismiss,
+  onRetry,
+}: ErrorHistoryProps) {
+  const { logic, state } = useLogic({
+    LogicClass: ErrorHistoryLogic,
+    deps: DEPS,
+  });
+  const visible = logic.visibleErrors(errors);
+  return (
+    <div className="flex min-w-0 flex-col gap-4">
+      <fieldset
+        className="grid gap-2 sm:grid-cols-3"
+        aria-label="Error filters"
+      >
+        <Select
+          items={LEVELS}
+          value={state.level}
+          onValueChange={(value) => {
+            if (value) {
+              logic.setLevel(value);
+            }
+          }}
+        >
+          <SelectTrigger aria-label="Error level">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectPopup>
+            {LEVELS.map((item) => (
+              <SelectItem key={item.value} value={item.value}>
+                {item.label}
+              </SelectItem>
+            ))}
+          </SelectPopup>
+        </Select>
+        <Select
+          items={STATES}
+          value={state.status}
+          onValueChange={(value) => {
+            if (value) {
+              logic.setStatus(value);
+            }
+          }}
+        >
+          <SelectTrigger aria-label="Error state">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectPopup>
+            {STATES.map((item) => (
+              <SelectItem key={item.value} value={item.value}>
+                {item.label}
+              </SelectItem>
+            ))}
+          </SelectPopup>
+        </Select>
+        <Select
+          items={TIMES}
+          value={state.time}
+          onValueChange={(value) => {
+            if (value) {
+              logic.setTime(value);
+            }
+          }}
+        >
+          <SelectTrigger aria-label="Error time">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectPopup>
+            {TIMES.map((item) => (
+              <SelectItem key={item.value} value={item.value}>
+                {item.label}
+              </SelectItem>
+            ))}
+          </SelectPopup>
+        </Select>
+      </fieldset>
+      <Frame>
+        <FramePanel>
+          {visible.length === 0 ? (
+            <Empty>
+              <EmptyHeader>
+                <EmptyMedia variant="icon">
+                  <CircleCheckIcon aria-hidden="true" />
+                </EmptyMedia>
+                <EmptyTitle>No errors match these filters</EmptyTitle>
+                <EmptyDescription>
+                  Change a filter to see other errors.
+                </EmptyDescription>
+              </EmptyHeader>
+            </Empty>
+          ) : (
+            <ul
+              className="flex min-w-0 flex-col gap-4"
+              aria-label="Tracked errors"
+            >
+              {visible.map((error) => (
+                <li
+                  key={error.id}
+                  className="flex min-w-0 flex-col gap-3 border-b pb-4 last:border-0 last:pb-0"
+                  aria-label={error.title}
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <h3 className="min-w-0 flex-1 text-sm font-medium wrap-anywhere">
+                      {error.title}
+                    </h3>
+                    <div className="flex flex-wrap gap-1">
+                      <Badge variant={LEVEL_VARIANTS[error.level]}>
+                        {error.level}
+                      </Badge>
+                      <Badge variant="outline">
+                        {error.dismissedAt
+                          ? "Dismissed"
+                          : error.resolvedAt
+                            ? "Resolved"
+                            : "Open"}
+                      </Badge>
+                    </div>
+                  </div>
+                  <p className="text-sm whitespace-pre-wrap wrap-anywhere">
+                    {error.message}
+                  </p>
+                  <dl className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+                    <div>
+                      <dt className="inline">Count: </dt>
+                      <dd className="inline">{error.count}</dd>
+                    </div>
+                    <div>
+                      <dt className="inline">First seen: </dt>
+                      <dd className="inline">
+                        <time dateTime={error.firstSeenAt}>
+                          {new Date(error.firstSeenAt).toLocaleString()}
+                        </time>
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="inline">Last seen: </dt>
+                      <dd className="inline">
+                        <time dateTime={error.lastSeenAt}>
+                          {new Date(error.lastSeenAt).toLocaleString()}
+                        </time>
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="inline">Source: </dt>
+                      <dd className="inline">{error.source}</dd>
+                    </div>
+                    {error.path && (
+                      <div className="min-w-0 wrap-anywhere">
+                        <dt className="inline">Path: </dt>
+                        <dd className="inline">{error.path}</dd>
+                      </div>
+                    )}
+                  </dl>
+                  <Collapsible>
+                    <div className="flex flex-wrap gap-2">
+                      <CollapsibleTrigger
+                        render={<Button size="sm" variant="ghost" />}
+                      >
+                        <ChevronDownIcon aria-hidden="true" /> Debug details
+                      </CollapsibleTrigger>
+                      {isOpenError(error) &&
+                        onRetry &&
+                        retryKeys.includes(error.key) && (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            loading={busy}
+                            aria-label={`Retry ${error.title}`}
+                            onClick={() => onRetry(error.key)}
+                          >
+                            Retry
+                          </Button>
+                        )}
+                      {isOpenError(error) && onDismiss && (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          disabled={busy}
+                          aria-label={`Dismiss ${error.title}`}
+                          onClick={() => onDismiss(error.id)}
+                        >
+                          Dismiss
+                        </Button>
+                      )}
+                    </div>
+                    <CollapsiblePanel>
+                      <pre
+                        className="mt-3 overflow-x-auto rounded-lg bg-muted p-3 font-mono text-xs whitespace-pre-wrap wrap-anywhere"
+                        aria-label={`Debug details for ${error.title}`}
+                      >
+                        {JSON.stringify(
+                          { key: error.key, ...error.details },
+                          null,
+                          2,
+                        )}
+                      </pre>
+                    </CollapsiblePanel>
+                  </Collapsible>
+                </li>
+              ))}
+            </ul>
+          )}
+        </FramePanel>
+      </Frame>
+    </div>
+  );
+}

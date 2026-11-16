@@ -1,0 +1,80 @@
+import { expect } from "@playwright/test";
+import { test } from "./black-box-test.js";
+import { ErrorsPageObject } from "./errors-page-object.js";
+import { NotesNavigationPageObject } from "../../notes/black-box-tests/notes-navigation-page-object.js";
+
+test("a failed request shows a toast and can be dismissed from stored history", async ({
+  page,
+}) => {
+  const errors = new ErrorsPageObject(page);
+  const notes = new NotesNavigationPageObject(page);
+  await errors.gotoMissingNote();
+  await expect(errors.toast).toHaveCount(1);
+  await expect(errors.openCount).toHaveText("1");
+  await errors.open();
+  await expect(errors.rows).toHaveCount(1);
+  await errors.openDetails();
+  await expect(errors.details).toContainText('"status": 404');
+  await expect(errors.details).toContainText('"requestId":');
+  await errors.dismissFirst();
+  await expect(errors.empty).toBeVisible();
+  await errors.filter("state", "Dismissed");
+  await expect(errors.rows).toHaveCount(1);
+  await expect(errors.dismissedBadge).toBeVisible();
+  await errors.close();
+  await expect(errors.openCount).toHaveCount(0);
+  await notes.goto("/notes");
+  await errors.reload();
+  await errors.open();
+  await errors.filter("state", "Dismissed");
+  await expect(errors.rows).toHaveCount(1);
+});
+
+test("a later successful request resolves an offline failure and removes the sidebar count", async ({
+  page,
+  context,
+}) => {
+  const errors = new ErrorsPageObject(page);
+  const notes = new NotesNavigationPageObject(page);
+  await notes.goto("/notes");
+  await notes.addNote("Error recovery", "A note that can be saved again.");
+  await notes.editNote("Error recovery");
+  await context.setOffline(true);
+  await notes.saveNote("Changed offline");
+  await expect(notes.saveError).toContainText("No connection");
+  await expect(errors.toast).toHaveCount(1);
+  await expect(errors.openCount).toHaveText("1");
+  await context.setOffline(false);
+  await notes.saveNote("Changed online");
+  await expect(notes.heading).toBeVisible();
+  await expect(errors.openCount).toHaveCount(0);
+  await errors.open();
+  await expect(errors.empty).toBeVisible();
+  await errors.filter("state", "Resolved");
+  await expect(errors.rows).toHaveCount(1);
+  await expect(errors.resolvedBadge).toBeVisible();
+  await errors.close();
+  await errors.reload();
+  await errors.open();
+  await errors.filter("state", "Resolved");
+  await expect(errors.rows).toHaveCount(1);
+});
+
+test("the gallery filters each error level and shows the empty state", async ({
+  page,
+}) => {
+  const errors = new ErrorsPageObject(page);
+  await errors.gotoGallery();
+  await expect(errors.rows).toHaveCount(3);
+  await errors.filter("level", "Info");
+  await expect(errors.rows).toHaveCount(1);
+  await expect(errors.rows).toContainText("A newer copy is available");
+  await errors.filter("level", "Warning");
+  await expect(errors.rows).toContainText("The connection is slow");
+  await errors.filter("level", "Error");
+  await expect(errors.rows).toContainText("Notes could not load");
+  await errors.filter("time", "Last 24 hours");
+  await expect(errors.rows).toHaveCount(1);
+  await errors.filter("state", "Resolved");
+  await expect(errors.empty).toBeVisible();
+});

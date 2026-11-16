@@ -16,10 +16,12 @@ import { FakeTimerService } from "../../timers/services/fake-timer-service.js";
 import { SoftPasskeyService } from "../../auth/services/soft-passkey-service.js";
 import { FakeWindowFocusService } from "../../window-focus/services/fake-window-focus-service.js";
 import { MemoryKeyValueStore } from "./memory-key-value-store.js";
+import { BrowserErrorCaptureService } from "../services/browser-error-capture-service.js";
 
 export interface TestApp extends App {
   browserStorage: MemoryKeyValueStore;
   services: {
+    errorCapture: BrowserErrorCaptureService;
     logger: MemoryLoggerService;
     /** The clock of the device. A test moves it with `advance`. */
     clock: FakeClockService;
@@ -53,6 +55,7 @@ export function createApp({
 }: TestAppProps): TestApp {
   const apiAccessEvents = new EventEmitter<ApiAccessEvent>();
   const browserStorage = new MemoryKeyValueStore();
+  const errorCapture = new BrowserErrorCaptureService();
   return {
     browserStorage,
     storage: {
@@ -60,6 +63,7 @@ export function createApp({
       settings: new SettingsStorage({ store: browserStorage }),
     },
     services: {
+      errorCapture,
       logger: new MemoryLoggerService(),
       clock: new FakeClockService(),
       device: new FakeDeviceService(),
@@ -79,6 +83,7 @@ export function createApp({
     api: createApiClient({
       fetch,
       baseUrl,
+      errorCapture,
       onSessionRejected: () =>
         apiAccessEvents.emitDetached({ type: "sessionRejected" }),
     }),
