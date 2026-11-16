@@ -10,6 +10,11 @@ describe("ErrorHistoryLogic", () => {
     );
     logic.announceDismissal("Example");
     expect(logic.state.dismissedTitle).toEqual("Example");
+    const first = logic.state.dismissalNumber;
+    logic.announceDismissal("Example");
+    expect(logic.state.dismissalNumber).toEqual(first + 1);
+    logic.announceDismissal("");
+    expect(logic.state.dismissedTitle).toEqual("");
     for (const level of ["info", "warning", "error"] as const) {
       await frontend.api.errors.$post({
         json: {

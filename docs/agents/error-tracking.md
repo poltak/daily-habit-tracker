@@ -112,7 +112,7 @@ error service. The API responses use the same private, no-cache headers as
 other signed-in data. An account deletion removes its error history.
 
 An offline report stays in memory until a later capture, resolution, or reload
-of the list sends the pending changes. The Sheet shows a failed save and lets
+of the list sends the pending changes. A live toast shows a failed save and lets
 the user try again. Closing the browser discards reports that the server has
 not received. A project that needs durable offline delivery must choose its
 own local retention and privacy rules.

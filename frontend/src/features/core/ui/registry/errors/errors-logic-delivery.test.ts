@@ -28,6 +28,71 @@ function setupTest(params: LogicTestParams = {}) {
 }
 
 describe("Error delivery", () => {
+  for (const operation of ["capture", "dismiss"] as const) {
+    it(`does not show a ${operation} failure after cleanup`, async () => {
+      const { logic, backend, transport } = await setupTest();
+      if (operation === "dismiss") {
+        await logic.capture(REPORT);
+      }
+      const notices: unknown[] = [];
+      onTestFinished(
+        toastManager[" subscribe"]((event) => {
+          if (event.action === "add") {
+            notices.push(event.options);
+          }
+        }),
+      );
+      const before = await backend.db
+        .selectFrom("trackedError")
+        .selectAll()
+        .execute();
+      const held = transport.holdNextRequest();
+      const pending =
+        operation === "capture"
+          ? logic.capture(REPORT)
+          : logic.dismiss(logic.state.errors[0]?.id ?? "");
+      await held.reached;
+      expect(logic.state.syncState).toEqual("running");
+      const during = notices.length;
+      await logic.cleanup();
+      held.release();
+      await pending;
+      expect(notices).toHaveLength(during);
+      expect(
+        await backend.db.selectFrom("trackedError").selectAll().execute(),
+      ).toEqual(before);
+    });
+  }
+
+  it("keeps a refused history save warning visible", async () => {
+    const { logic, backend } = await setupTest();
+    const added: { id: string }[] = [];
+    const closed: string[] = [];
+    onTestFinished(
+      toastManager[" subscribe"]((event) => {
+        if (event.action === "add") {
+          added.push(event.options);
+        }
+        if (event.action === "close") {
+          closed.push(event.options.id);
+        }
+      }),
+    );
+    expect(logic.state.errors).toEqual([]);
+    const pending = logic.capture({ ...REPORT, title: "x".repeat(201) });
+    expect(logic.state.syncState).toEqual("running");
+    await pending;
+    expect(logic.state.errors).toHaveLength(1);
+    expect(added).toMatchObject([
+      { title: `${"x".repeat(80)}…` },
+      { title: `"${"x".repeat(80)}…" could not be saved to history` },
+    ]);
+    expect(closed).not.toContain(added[1]?.id);
+    expect(
+      await backend.db.selectFrom("trackedError").selectAll().execute(),
+    ).toEqual([]);
+  });
+
   it("increments one row atomically for simultaneous requests and shows the server's count", async () => {
     const { logic, frontend, backend } = await setupTest();
     const responses = await Promise.all(

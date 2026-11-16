@@ -77,9 +77,8 @@ export function ErrorHistory({
   const visible = logic.visibleErrors(errors);
   return (
     <div data-error-history className="flex min-w-0 flex-col gap-4">
-      <div
+      <output
         className="sr-only"
-        role="status"
         aria-label="Dismissal status"
         aria-live="polite"
         aria-atomic="true"
@@ -89,7 +88,7 @@ export function ErrorHistory({
             key={state.dismissalNumber}
           >{`Dismissed ${state.dismissedTitle}`}</span>
         )}
-      </div>
+      </output>
       <fieldset
         className="grid gap-2 sm:grid-cols-3"
         aria-label="Error filters"
@@ -283,22 +282,24 @@ export function ErrorHistory({
                               const index = buttons.indexOf(button);
                               const target =
                                 buttons[index + 1] ?? buttons[index - 1];
-                              let dismissal: void | Promise<void>;
+                              let dismissal: void | Promise<void> = undefined;
                               flushSync(() => {
                                 dismissal = onDismiss(error.id);
                                 logic.announceDismissal(error.title);
                               });
                               void Promise.resolve(dismissal).then(() => {
-                                requestAnimationFrame(() => {
-                                  const restored =
-                                    root?.querySelector<HTMLButtonElement>(
-                                      `button[data-dismiss-error="${CSS.escape(error.renderId ?? error.id)}"]`,
-                                    );
-                                  if (restored) {
-                                    logic.announceDismissal("");
-                                    restored.focus();
-                                  }
-                                });
+                                requestAnimationFrame(() =>
+                                  requestAnimationFrame(() => {
+                                    const restored =
+                                      root?.querySelector<HTMLButtonElement>(
+                                        `button[data-dismiss-error="${CSS.escape(error.renderId ?? error.id)}"]`,
+                                      );
+                                    if (restored) {
+                                      logic.announceDismissal("");
+                                      restored.focus();
+                                    }
+                                  }),
+                                );
                               });
                               // The sheet restores focus in the first frame after a control leaves.
                               requestAnimationFrame(() =>

@@ -251,6 +251,7 @@ export class ErrorsLogic extends Logic<ErrorsProps, ErrorsState> {
       return this.syncPromise ?? Promise.resolve();
     }
     this.syncPromise = this.executeTask("sync", async () => {
+      let rejected = false;
       while (this.pending.length > 0 && !this.signal.aborted) {
         const change = this.pending[0];
         if (!change) {
@@ -260,6 +261,9 @@ export class ErrorsLogic extends Logic<ErrorsProps, ErrorsState> {
           await this.send(change);
           this.pending.shift();
         } catch (failure) {
+          if (this.signal.aborted) {
+            return;
+          }
           if (change.type === "dismiss") {
             this.pending.shift();
             this.setState({
@@ -302,13 +306,16 @@ export class ErrorsLogic extends Logic<ErrorsProps, ErrorsState> {
             failure.status >= 400 &&
             failure.status < 500
           ) {
+            rejected = true;
             this.pending.shift();
             continue;
           }
           throw failure;
         }
       }
-      this.closeToast("history-sync");
+      if (!rejected) {
+        this.closeToast("history-sync");
+      }
     });
     return this.syncPromise;
   }
