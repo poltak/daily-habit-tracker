@@ -35,7 +35,7 @@ export function themeSpacing(workspace: string): Set<string> {
         }
         depth--;
       } else if (name && depth === themeDepth) {
-        if (value?.trim() === "initial") {
+        if (value?.replace(/\/\*[\s\S]*?\*\//g, "").trim() === "initial") {
           if (name === "*") {
             names.clear();
           } else {

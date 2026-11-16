@@ -141,10 +141,11 @@ Do not add headings during a control conversion. Do not import
 Base UI in product pages. Use Lucide icons. Keep link destinations, new-tab
 indicators, keyboard use, accessible names, and focus rings.
 
-Own markup has no bracket values, including variants. Gap, space, and padding use only 0, 0.5, 1,
-1.5, 2, 2.5, 3, 3.5, 4, 6, or 8. Do not override stock control typography or
-sizes. Use flex or grid for layout, not cards inside cards for spacing.
-Named spacing values must have a `--spacing-<name>` token in a theme file's `@theme` block.
+Own markup has no bracket values, including variants. Gap, space, and padding use
+0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 6, or 8, or a named spacing token. A named token
+must have a `--spacing-<name>` value in the `@theme` block of a theme file.
+Do not override stock control typography or sizes. Use flex or grid for layout,
+not cards inside cards for spacing.
 
 Use Form errors, Field name, and FieldError, as p-form-1 does. Base UI connects
 labels, controls, and errors. Do not wire their IDs, invalid state, descriptions,

@@ -53,7 +53,7 @@ Check each of these against the diff:
 - Use the form, row, loading, and focus rules in `ui-components.md`.
 - A product page imports no Base UI package. Icons come from the configured
   library, currently Lucide. There are no bracket values. Gap, space, and
-  padding use only the small scale in `ui-components.md`.
+  padding use the small scale or a named theme token, as `ui-components.md` says.
 - Each new color works in the light theme and in the dark theme. Look at the
   change in both when a surface, a border, or a fill changed.
 - Before changing or deleting a shared theme token, inspect its consumers,

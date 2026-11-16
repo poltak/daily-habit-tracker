@@ -116,6 +116,7 @@ test("numeric theme tokens do not extend the permitted numeric scale", async (co
 test("project theme resets remove named spacing tokens", async (context) => {
   for (const reset of [
     "--spacing-safe-top: initial;",
+    "--spacing-safe-top: initial /* reset */;",
     "--spacing-*: initial;",
   ]) {
     assert.deepEqual(
