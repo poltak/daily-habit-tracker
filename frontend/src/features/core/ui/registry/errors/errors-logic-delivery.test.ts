@@ -230,6 +230,18 @@ describe("Error delivery", () => {
 
   it("drops the retry callback when a repeated dismissal reaches the server", async () => {
     const { logic, frontend, backend, transport } = await setupTest();
+    const added: { id: string }[] = [];
+    const closed: string[] = [];
+    onTestFinished(
+      toastManager[" subscribe"]((event) => {
+        if (event.action === "add") {
+          added.push(event.options);
+        }
+        if (event.action === "close") {
+          closed.push(event.options.id);
+        }
+      }),
+    );
     await frontend.services.errorCapture.capture({
       ...REPORT,
       retry: () => Promise.resolve(),
@@ -238,11 +250,17 @@ describe("Error delivery", () => {
     transport.goOffline();
     await logic.dismiss(logic.state.errors[0]?.id ?? "");
     expect(logic.state.retryKeys).toEqual([REPORT.key]);
+    const failureId = added.find((notice) =>
+      notice.id.includes("dismiss-failure:"),
+    )?.id;
+    expect(failureId).toBeDefined();
+    expect(closed).not.toContain(failureId);
     transport.goOnline();
     await logic.dismiss(
       logic.state.errors.find((row) => row.key === REPORT.key)?.id ?? "",
     );
     expect(logic.state.retryKeys).toEqual([]);
+    expect(closed).toContain(failureId);
     expect(
       (
         await backend.db

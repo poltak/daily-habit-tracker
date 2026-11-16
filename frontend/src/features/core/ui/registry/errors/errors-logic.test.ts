@@ -318,7 +318,7 @@ describe("ErrorsLogic", () => {
     expect(
       (await readErrors(backend.db)).find((row) => row.id === id)?.dismissedAt,
     ).toBeInstanceOf(Date);
-    expect(closed).not.toContain(notices[0]?.id);
+    expect(closed).toContain(notices[0]?.id);
     await logic.cleanup();
     expect(closed).toContain(notices[0]?.id);
     expect(closed).toContain(notices[1]?.id);

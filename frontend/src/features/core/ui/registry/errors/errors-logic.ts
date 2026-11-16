@@ -378,6 +378,7 @@ export class ErrorsLogic extends Logic<ErrorsProps, ErrorsState> {
       });
       this.retries.delete(error.key);
       this.closeToast(error.key);
+      this.closeToast(`dismiss-failure:${error.key}`);
     }
   }
 
