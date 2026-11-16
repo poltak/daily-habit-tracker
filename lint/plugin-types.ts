@@ -40,7 +40,7 @@ interface ObjectMember extends Node {
   value?: AstNode;
 }
 
-export interface Template extends Node {
+interface Template extends Node {
   value: { raw: string };
 }
 
@@ -126,7 +126,7 @@ export interface Property extends Node {
   value?: AstNode;
 }
 
-export interface Literal extends Node {
+interface Literal extends Node {
   value: unknown;
 }
 

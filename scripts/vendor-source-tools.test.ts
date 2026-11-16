@@ -30,6 +30,7 @@ async function fixture(context: TestContext) {
   context.after(() => rm(root, { recursive: true, force: true }));
   for (const file of [
     ".oxlintrc.json",
+    ".eslintignore",
     ".prettierignore",
     ".gitattributes",
     "lint",

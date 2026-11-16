@@ -21,7 +21,7 @@ test("spacing utilities accept named tokens from each theme file", async (contex
             --spacing-safe-top: env(safe-area-inset-top);
             --spacing-safe-bottom: env(safe-area-inset-bottom);
           }`,
-          [page]: `export const classes = "pt-safe-top md:pb-safe-bottom! hover:!ps-safe-top gap-x-safe-top space-y-safe-bottom";`,
+          [page]: `export const classes = cn("pt-safe-top md:pb-safe-bottom! hover:!ps-safe-top gap-x-safe-top space-y-safe-bottom");`,
         }),
       ),
       [],
@@ -39,7 +39,7 @@ test("named spacing accepts theme options and tokens after nested keyframes", as
           --spacing-safe-top: env(safe-area-inset-top);
         }
         @theme static { --spacing-2xl: 8rem }`,
-        [page]: "export const classes = `pt-safe-top gap-2xl`;",
+        [page]: "export const classes = cn(`pt-safe-top gap-2xl`);",
       }),
     ),
     [],
@@ -52,7 +52,7 @@ test("undefined spacing names fail even when another token exists", async (conte
       await lint(context, {
         [theme + "project.css"]:
           "@theme { --spacing-safe-top: env(safe-area-inset-top); }",
-        [page]: 'export const classes = "pb-safe-bottom";',
+        [page]: 'export const classes = cn("pb-safe-bottom");',
       }),
     ),
     [`${page}: stack(page-classes)`],
@@ -69,7 +69,7 @@ test("theme tokens do not permit bracket values or variants", async (context) =>
         await lint(context, {
           [theme + "project.css"]:
             "@theme { --spacing-safe-top: env(safe-area-inset-top); }",
-          [page]: `export const classes = "${classes}";`,
+          [page]: `export const classes = cn("${classes}");`,
         }),
       ).length > 0,
       classes,
@@ -92,7 +92,7 @@ test("spacing tokens outside theme blocks or inside comments and strings fail", 
       pageClasses(
         await lint(context, {
           [theme + "project.css"]: css,
-          [page]: 'export const classes = "pt-safe-top";',
+          [page]: 'export const classes = cn("pt-safe-top");',
         }),
       ),
       [`${page}: stack(page-classes)`],
@@ -106,7 +106,7 @@ test("numeric theme tokens do not extend the permitted numeric scale", async (co
     pageClasses(
       await lint(context, {
         [theme + "project.css"]: "@theme { --spacing-5: 1.25rem; }",
-        [page]: 'export const classes = "p-5";',
+        [page]: 'export const classes = cn("p-5");',
       }),
     ),
     [`${page}: stack(page-classes)`],
@@ -124,7 +124,7 @@ test("project theme resets remove named spacing tokens", async (context) => {
         await lint(context, {
           [theme + "worldbrain.css"]: "@theme { --spacing-safe-top: 1rem; }",
           [theme + "project.css"]: `@theme { ${reset} }`,
-          [page]: 'export const classes = "pt-safe-top";',
+          [page]: 'export const classes = cn("pt-safe-top");',
         }),
       ),
       [`${page}: stack(page-classes)`],

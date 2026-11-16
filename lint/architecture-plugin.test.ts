@@ -171,6 +171,23 @@ test("lets only Logic start a transaction", async (context) => {
   ]);
 });
 
+test("IndexedDB and unrelated transactions are not backend database transactions", async (context) => {
+  const problems = await lint(context, {
+    "frontend/src/features/audio/storage/audio-storage.ts": `export class AudioStorage {
+      constructor(private readonly deps: { db: IDBDatabase }) {}
+      save() { return this.deps.db.transaction("audio", "readwrite"); }
+    }`,
+    "backend/src/features/notes/storage/notes-storage.ts": `export class NotesStorage {
+      constructor(private readonly deps: { unrelated: { transaction(): void } }) {}
+      save() { return this.deps.unrelated.transaction(); }
+    }`,
+  });
+  assert.deepEqual(
+    problems.filter((problem) => problem.includes("transaction-scope")),
+    [],
+  );
+});
+
 test("keeps log messages constant", async (context) => {
   const problems = await lint(context, {
     ...coreFiles("backend"),

@@ -2,7 +2,10 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import test from "node:test";
-import { lint, repoRoot } from "./lint-fixture.ts";
+import { lint, oxlint, repoRoot } from "./lint-fixture.ts";
+import { spawnSync } from "node:child_process";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import os from "node:os";
 
 const page = "frontend/src/features/notes/ui/page.tsx";
 const part = (name: string) =>
@@ -95,11 +98,11 @@ test("bracket values fail in JSX, class functions, variants, and templates", asy
     'export const View = () => <div className="hover:w-[13px]" />;',
     'export const classes = cn("h-[3rem]");',
     'export const classes = cva("p-2", { variants: { tone: { wide: "gap-[7px]" } } });',
-    "export const classes = `p-2 ${variant} [padding:3px]`;",
-    'export const classes = "[&:hover]:bg-[#fff]";',
-    'export const classes = "in-data-[slot=sidebar-inset]:px-3";',
-    'export const classes = "md:in-data-[slot=sidebar-inset]:px-8";',
-    'export const classes = "[&:hover]:p-2";',
+    "export const classes = cn(`p-2 ${variant} [padding:3px]`);",
+    'export const classes = cn("[&:hover]:bg-[#fff]");',
+    'export const classes = cn("in-data-[slot=sidebar-inset]:px-3");',
+    'export const classes = cn("md:in-data-[slot=sidebar-inset]:px-8");',
+    'export const classes = cn("[&:hover]:p-2");',
   ]) {
     assert.ok(
       onlyUi(await lint(context, { [page]: source })).length > 0,
@@ -113,7 +116,7 @@ test("padding and spacing use the small scale, including variants and logical di
     onlyUi(
       await lint(context, {
         [page]:
-          'export const classes = "gap-0 gap-x-1.5 space-y-3 space-x-reverse p-2.5 ps-3.5 md:px-4 hover:gap-6 data-open:pe-8! hover:py-0.5";',
+          'export const classes = cn("gap-0 gap-x-1.5 space-y-3 space-x-reverse p-2.5 ps-3.5 md:px-4 hover:gap-6 data-open:pe-8! hover:py-0.5");',
       }),
     ),
     [],
@@ -129,7 +132,9 @@ test("padding and spacing use the small scale, including variants and logical di
   ]) {
     assert.deepEqual(
       onlyUi(
-        await lint(context, { [page]: `export const classes = "${token}";` }),
+        await lint(context, {
+          [page]: `export const classes = cn("${token}");`,
+        }),
       ),
       [`${page}: stack(page-classes)`],
     );
@@ -160,7 +165,7 @@ test("migrated controls have no legacy import or class exceptions", async (conte
       "info-tip",
     ].map((name) => [
       `frontend/src/features/core/ui/components/${name}.tsx`,
-      `import { Control } from "@base-ui/react/${name === "badge" ? "use-render" : name}"; export const classes = "w-[13px]";`,
+      `import { Control } from "@base-ui/react/${name === "badge" ? "use-render" : name}"; export const classes = cn("w-[13px]");`,
     ]),
   );
   assert.equal(onlyUi(await lint(context, files)).length, 16);
@@ -184,13 +189,44 @@ test("the frontend alias keeps feature and layer boundaries", async (context) =>
   assert.ok(!problems.some((problem) => problem.includes("ui/core.tsx")));
 });
 
-test("lint skips generated coss files and keeps local state out of other UI", async (context) => {
-  const config = JSON.parse(
-    await readFile(path.join(repoRoot, ".oxlintrc.json"), "utf8"),
-  ) as { ignorePatterns: string[] };
-  assert.ok(
-    config.ignorePatterns.includes("frontend/src/features/core/ui/coss/**"),
+test("lint skips generated files with direct and extended configs", async (context) => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), "lint-ignore-"));
+  context.after(() => rm(directory, { recursive: true, force: true }));
+  await writeFile(
+    path.join(directory, ".eslintignore"),
+    await readFile(path.join(repoRoot, ".eslintignore")),
   );
+  await writeFile(
+    path.join(directory, ".oxlintrc.json"),
+    JSON.stringify({ rules: { "no-debugger": "warn" } }),
+  );
+  await writeFile(
+    path.join(directory, "oxlint.project.json"),
+    JSON.stringify({ extends: ["./.oxlintrc.json"] }),
+  );
+  for (const layer of ["coss/chat", "vendor/example/nested", "registry"]) {
+    const file = `frontend/src/features/core/ui/${layer}/example.tsx`;
+    await mkdir(path.dirname(path.join(directory, file)), { recursive: true });
+    await writeFile(path.join(directory, file), "debugger;");
+  }
+  for (const config of [".oxlintrc.json", "oxlint.project.json"]) {
+    const result = spawnSync(
+      oxlint,
+      ["--config", config, "--deny-warnings", "--format", "json", "frontend"],
+      { cwd: directory, encoding: "utf8" },
+    );
+    assert.equal(result.status, 1, result.stderr);
+    const output = JSON.parse(result.stdout) as {
+      diagnostics: { filename: string }[];
+    };
+    assert.deepEqual(
+      output.diagnostics.map((problem) => problem.filename),
+      ["frontend/src/features/core/ui/registry/example.tsx"],
+    );
+  }
+});
+
+test("local state stays out of own UI", async (context) => {
   const source =
     'import * as React from "react"; export function View() { const [open] = React.useState(false); return <div>{open}</div>; }';
   const problems = await lint(context, {
@@ -199,4 +235,32 @@ test("lint skips generated coss files and keeps local state out of other UI", as
   });
   assert.ok(problems.includes(`${part("core")}: stack(no-component-state)`));
   assert.ok(problems.includes(`${page}: stack(no-component-state)`));
+});
+
+test("class examples in prose and selectors are not class attributes", async (context) => {
+  assert.deepEqual(
+    onlyUi(
+      await lint(context, {
+        [page]: `export const View = () => <p>{"p-tabs-10, gap-5 [&:hover]:p-2"}</p>;
+      export const help = \`p-tabs-14. [padding:3px]\`;
+      export const selector = '[role="option"]:not([aria-disabled="true"])';`,
+      }),
+    ),
+    [],
+  );
+});
+
+test("class attributes and aliased class functions still enforce tokens", async (context) => {
+  for (const source of [
+    'export const View = () => <div className={ready ? "gap-5" : "gap-2"} />;',
+    'export const View = () => <div class="gap-5" />;',
+    'import { clsx as classes } from "clsx"; export const style = classes({ "gap-5": ready });',
+    'export const style = cva("p-2", { variants: { size: { large: "gap-5" } } });',
+  ]) {
+    assert.equal(
+      onlyUi(await lint(context, { [page]: source })).length,
+      1,
+      source,
+    );
+  }
 });

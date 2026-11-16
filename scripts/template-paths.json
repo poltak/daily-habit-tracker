@@ -50,6 +50,7 @@
   "templateOwned": [
     "AGENTS.md",
     ".gitattributes",
+    ".eslintignore",
     ".prettierignore",
     "knip.jsonc",
     "docs/agents/README.md",
@@ -169,6 +170,7 @@
     "registry.json",
     "scripts/registry.test.ts",
     "scripts/check-registry.ts",
+    "scripts/ui-entry-points.test.ts",
     "scripts/check-coss.ts",
     "scripts/check-vendor-source.ts",
     "scripts/check-vendor-source.test.ts",
@@ -183,6 +185,7 @@
     "scripts/check-coss-css.ts",
     "scripts/check-coss-css.test.ts",
     "frontend/src/features/core/tests/browser/coss-css.spec.ts",
+    "frontend/src/features/core/tests/browser/coss-css-page.ts",
     "scripts/check-coss.test.ts",
     "workflows/workflow-check-coss.yaml",
     "scripts/pr-ready.ts",

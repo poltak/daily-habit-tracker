@@ -289,6 +289,12 @@
   },
   "overrides": [
     {
+      "files": [
+        "frontend/src/features/core/ui/registry/audio/{waveform,live-waveform}.tsx"
+      ],
+      "rules": { "jsx-a11y/prefer-tag-over-role": "off" }
+    },
+    {
       "files": ["frontend/src/**", "common/src/**"],
       "rules": {
         "no-restricted-imports": [
@@ -458,10 +464,5 @@
       }
     }
   ],
-  "ignorePatterns": [
-    "**/dist/**",
-    "**/coverage/**",
-    "frontend/src/features/core/ui/coss/**",
-    "frontend/src/features/core/ui/vendor/**"
-  ]
+  "ignorePatterns": ["**/dist/**", "**/coverage/**"]
 }

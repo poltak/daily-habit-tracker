@@ -274,9 +274,9 @@ const isTransactionCall = (node: CallExpression) =>
   isDepsMember(node.callee, "transaction");
 
 /** True for `this.deps.<name>`. */
-function isDepsMember(node: AstNode, name: string): boolean {
+function isDepsMember(node: AstNode | undefined, name: string): boolean {
   return (
-    node.type === "MemberExpression" &&
+    node?.type === "MemberExpression" &&
     !node.computed &&
     node.property?.name === name &&
     node.object?.type === "MemberExpression" &&
@@ -308,6 +308,9 @@ export const transactionScope: Rule<ArchitectureOptions> = {
   create(context) {
     const options = context.options[0] ?? {};
     const file = currentFile(context);
+    if (!file?.workspace.endsWith("/backend")) {
+      return {};
+    }
     let enclosingTransactionCalls = 0;
     // `this.deps.services.logger` is visited as its object after the member
     // that names the Service, so the allowed objects are found by position.
@@ -322,7 +325,8 @@ export const transactionScope: Rule<ArchitectureOptions> = {
           file?.role === "storage" &&
           node.callee.type === "MemberExpression" &&
           !node.callee.computed &&
-          node.callee.property?.name === "transaction"
+          node.callee.property?.name === "transaction" &&
+          isDepsMember(node.callee.object, "db")
         ) {
           context.report({ node, messageId: "storage" });
         }

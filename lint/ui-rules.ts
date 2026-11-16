@@ -6,12 +6,10 @@ import { themeSpacing } from "./theme-spacing.ts";
 import type {
   AstNode,
   CallExpression,
-  Literal,
   Node,
   Rule,
   RuleContext,
   StackOptions,
-  Template,
 } from "./plugin-types.ts";
 
 const PARTS = /^features\/core\/ui\/(coss|core|registry|project-registry)\//;
@@ -168,14 +166,69 @@ export const pageClasses: Rule<StackOptions> = {
         }
       }
     };
+    const classFunctions = new Set([
+      "cn",
+      "clsx",
+      "cva",
+      "cx",
+      "twMerge",
+      "classNames",
+      "tv",
+    ]);
+    const checked = new Set<Node>();
+    const checkClasses = (node: AstNode | null | undefined) => {
+      if (!node || checked.has(node)) {
+        return;
+      }
+      checked.add(node);
+      if (node.type === "Literal" && typeof node.value === "string") {
+        check(node, node.value);
+      } else if (node.type === "TemplateLiteral") {
+        for (const part of node.quasis ?? []) {
+          check(part, part.value.raw);
+        }
+      }
+      for (const child of [
+        node.expression,
+        node.consequent,
+        node.alternate,
+        node.left,
+        node.right,
+        ...(node.arguments ?? []),
+        ...(node.expressions ?? []),
+        ...(node.elements ?? []),
+      ]) {
+        checkClasses(child);
+      }
+      for (const property of node.properties ?? []) {
+        if (property.key?.value && typeof property.key.value === "string") {
+          check(property, property.key.value);
+        }
+        checkClasses(property.value);
+      }
+    };
     return {
-      Literal(node: Literal) {
-        if (typeof node.value === "string") {
-          check(node, node.value);
+      ImportDeclaration(node) {
+        for (const specifier of node.specifiers) {
+          const imported = specifier.imported?.name ?? specifier.local?.name;
+          if (
+            imported &&
+            classFunctions.has(imported) &&
+            specifier.local?.name
+          ) {
+            classFunctions.add(specifier.local.name);
+          }
         }
       },
-      TemplateElement(node: Template) {
-        check(node, node.value.raw);
+      JSXAttribute(node) {
+        if (["className", "class"].includes(node.name.name ?? "")) {
+          checkClasses(node.value);
+        }
+      },
+      CallExpression(node) {
+        if (node.callee.name && classFunctions.has(node.callee.name)) {
+          checkClasses(node);
+        }
       },
     };
   },
