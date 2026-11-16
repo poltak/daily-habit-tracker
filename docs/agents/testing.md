@@ -164,9 +164,6 @@ A test reaches a project's own test helpers through `backend`. Add them to
 
 The fixture runs on Node.
 
-`failDismissal()` holds the next dismissal. Its returned release function
-answers with status 500.
-
 ### Transport controls
 
 The transport is the function the frontend uses to send a request to the
@@ -380,10 +377,11 @@ How to write a page object:
 
 ### The black box fixture
 
-| Field   | Meaning                                                                                                                                                 |
-| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `page`  | A page with its own backend and database. The fixture signs the owner in, unless the test sets `authenticated: false`. The page has not opened the app. |
-| `owner` | The email, name, and password of the owner account.                                                                                                     |
+| Field             | Meaning                                                                                         |
+| ----------------- | ----------------------------------------------------------------------------------------------- |
+| `page`            | A page with its own backend and database. The owner is signed in unless `authenticated: false`. |
+| `owner`           | The owner's email, name, and password.                                                          |
+| `failDismissal()` | Holds the next dismissal. Its returned release function answers with status 500.                |
 
 A test file sets the options with `test.use()`:
 
