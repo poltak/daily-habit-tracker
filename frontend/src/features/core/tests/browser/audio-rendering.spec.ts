@@ -150,7 +150,8 @@ test("narrow live audio moves each retained sample by one bar step per 50 ms", a
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.clock.install();
+  await page.clock.install({ time: 0 });
+  await page.clock.pauseAt(1000);
   await page.addInitScript(() => {
     const requestFrame = globalThis.requestAnimationFrame.bind(globalThis);
     globalThis.requestAnimationFrame = (callback) =>
@@ -183,9 +184,25 @@ test("narrow live audio moves each retained sample by one bar step per 50 ms", a
     exact: true,
   });
   await waveform.scrollIntoViewIfNeeded();
-  await page.clock.runFor(200);
+  await expect
+    .poll(async () => {
+      await page.clock.runFor(50);
+      return waveform.evaluate((canvas) => {
+        const frames = Reflect.get(canvas, "frames") as
+          { bars: unknown[] }[] | undefined;
+        return frames?.some((frame) => frame.bars.length > 0) ?? false;
+      });
+    })
+    .toBe(true);
   await waveform.evaluate((canvas) => Reflect.set(canvas, "frames", []));
-  await page.clock.runFor(200);
+  await expect
+    .poll(async () => {
+      await page.clock.runFor(200);
+      return waveform.evaluate(
+        (canvas) => (Reflect.get(canvas, "frames") as unknown[]).length,
+      );
+    })
+    .toBeGreaterThan(5);
   const { frames, step, count } = await waveform.evaluate((canvas) => ({
     frames: Reflect.get(canvas, "frames") as {
       time: number;
