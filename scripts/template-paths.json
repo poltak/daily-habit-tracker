@@ -41,7 +41,12 @@
     "backend/src/features/core/database/pglite-extensions.ts",
     "docs/agents/project/",
     "frontend/src/features/core/ui/components/",
-    "frontend/src/features/core/ui/project.css"
+    "frontend/src/features/core/ui/project.css",
+    "frontend/src/features/core/ui/vendor/",
+    "frontend/src/features/core/ui/project-registry/",
+    "registry.project.json",
+    "scripts/coss-components.project.json",
+    "scripts/vendor-components.project.json"
   ],
   "personOnly": [
     "docs/agents/project/reversals.md",

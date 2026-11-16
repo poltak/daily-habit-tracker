@@ -61,9 +61,13 @@ from frontend/package.json, it names that package and stops without writing
 files. Get approval, pin the approved package in frontend/package.json, then
 run the command again. The command never installs npm packages.
 
-The command writes coss names to scripts/coss-components.json and vendor
-names to scripts/vendor-components.json. It preserves existing names and
-removes duplicate names.
+In a project, coss names go in scripts/coss-components.project.json and vendor
+names go in scripts/vendor-components.project.json. These files are optional.
+The template ships neither file. ui:add creates the selected list on first
+use in a project. A template sync keeps
+these lists and vendor source. In the template, where template-version.json
+does not exist, the command writes the lists without .project. It preserves
+existing names and removes duplicate names.
 
 @coss and @audiocn are in frontend/components.json. @shadcn is a built-in CLI
 registry, so the CLI rejects an explicit registry entry with that name. The
@@ -82,31 +86,40 @@ Paths below start at frontend/src/features/core/ui/.
 - core/ is empty by design. There are no WorldBrain wrapper parts.
 - registry/ holds only template parts. List them in the root registry.json.
   Both paths are template-owned.
+- project-registry/ holds project parts. List them in the root
+  registry.project.json, in the same format as registry.json. Both paths are
+  project-owned. The template ships neither path. Create the registry and its
+  source folder with the first authored part. A missing project registry is
+  empty. A sync does not replace an existing project registry or its source.
 
-Use the registry for shared parts that coss does not supply, composed
-shadcn parts, and approved forks. The list names files only in registry/.
-Names must be unique. Show each part on /components. Run
-pnpm run check:registry to check and build the list.
+Use these registries for shared parts that coss does not supply, composed
+shadcn parts, and approved forks. Each list names files only in its own
+folder. Names must be unique across both lists. Show parts from both in
+/components. Run pnpm run check:registry to check and build both lists.
+For an older project, move project items out of registry.json into
+registry.project.json and move their source into project-registry/. The
+template-owned files check flags project items left in registry.json.
 
 Use vendor/<registry>/ for source copied from another shadcn-format registry,
 such as vendor/audiocn/ for audio hooks. Keep each registry's LICENSE file in
 its subfolder. Never edit or format the copied source. Put your own visual
-parts in registry/.
+parts in registry/ for the template, or project-registry/ for a project.
 Wrap the vendor source there. Pages must import the
-registry part, not vendor/ directly. Lint, formatting, and the file-size
-limit skip vendor/. Typecheck still covers it.
+registry part, not vendor/ directly. The vendor folder is project-owned;
+lint, formatting, and the file-size limit skip it. Typecheck still covers it.
 
 For audiocn, ui:add installs only hooks and libraries into vendor/audiocn/.
-Build a coss-styled visual part around the audio logic in registry/.
-Do not install audiocn visuals.
+Build a coss-styled visual part around the audio logic in registry/ for the
+template, or project-registry/ for a project. Do not install audiocn visuals.
 Registry theme output stays in the temporary workspace. It does not change
 the coss theme or add an audio color palette.
 Run pnpm run check:vendor to compare all listed source bytes and the LICENSE
-with upstream. It rejects missing, changed, and extra source.
+with upstream. It rejects missing, changed, and extra source. A sync keeps
+the project list and vendor source.
 
 Use ui:add to install a coss part. Add each template-generated file by exact
-path to templateOwned in scripts/template-paths.json.
-Do not take coss base files over with ownPaths.
+path to templateOwned in scripts/template-paths.json. The project list is
+projectOwned. Do not take coss base files over with ownPaths.
 
 To restore listed source, run pnpm exec node scripts/install-coss.ts or
 pnpm exec node scripts/install-vendor.ts. These lower-level commands do not
@@ -183,7 +196,7 @@ color. Its spinner adds "Loading" to a name without aria-label. Do not add
 a spinner or aria-busy. Set dialog initialFocus to a ref on an owned action,
 not a selector of generated markup.
 
-pnpm run check:coss compares scripts/coss-components.json with the
+pnpm run check:coss compares the combined template and project list with the
 complete generated folder and CSS. It rejects missing, changed, or extra files
 and checks the LICENSE hash. Only a leading use client directive is ignored.
 The check needs the live registry. It does not check adapted particles, project

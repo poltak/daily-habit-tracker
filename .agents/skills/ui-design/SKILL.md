@@ -73,7 +73,8 @@ Check each of these against the diff:
 - When a variant is removed, remove or rename its gallery example. Gallery
   labels must describe the variants that remain.
 - A new product component or variant is on `/components` and in the document.
-  A new registry control is in `registry.json` and on `/components`.
+  A new registry control is in `registry.json` for the template, or
+  `registry.project.json` for a project. Both registries use the gallery rule.
 - A fact in the document that the change made wrong is correct again.
 
 Then run the checks that `AGENTS.md` names for the change. Run

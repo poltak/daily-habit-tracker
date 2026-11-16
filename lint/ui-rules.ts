@@ -14,7 +14,7 @@ import type {
   Template,
 } from "./plugin-types.ts";
 
-const PARTS = /^features\/core\/ui\/(coss|core|registry)\//;
+const PARTS = /^features\/core\/ui\/(coss|core|registry|project-registry)\//;
 const ICON_PACKAGES =
   /^(?:lucide(?:-react)?|@lucide\/|@hugeicons\/|@tabler\/icons|@phosphor-icons\/|phosphor-react|react-icons(?:\/|$)|@radix-ui\/react-icons|@heroicons\/|@iconify\/|@fortawesome\/|@ant-design\/icons|@icons-pack\/react-simple-icons|simple-icons|@mui\/icons-material|@carbon\/icons-react|@remixicon\/react|iconoir-react|react-feather|feather-icons)(?:\/|$)?/;
 const ICON_LIBRARIES: Record<string, string[]> = {
@@ -41,7 +41,7 @@ export const pageImports: Rule = {
     messages: {
       base: "Import a coss or core control, not '{{source}}'. See docs/agents/ui-components.md.",
       vendor:
-        "Wrap '{{source}}' in core/ui/registry/. Import the registry part, not vendor source. See docs/agents/ui-components.md.",
+        "Wrap '{{source}}' in core/ui/registry/ or core/ui/project-registry/. Import the registry part, not vendor source. See docs/agents/ui-components.md.",
       icon: "Import icons from the '{{library}}' iconLibrary in components.json. simple-icons is only for brand logos.",
     },
   },
@@ -70,7 +70,9 @@ export const pageImports: Rule = {
     const visit = (node: Node, source: string) => {
       const imported = resolveImport(filename, source);
       if (
-        !description.inSrc.startsWith("features/core/ui/registry/") &&
+        !/^features\/core\/ui\/(registry|project-registry)\//.test(
+          description.inSrc,
+        ) &&
         imported &&
         (imported === vendorDirectory ||
           imported.startsWith(vendorDirectory + path.sep))
@@ -224,7 +226,7 @@ export const cossTypography: Rule = {
     if (
       !file?.workspace.endsWith("/frontend") ||
       file.isTest ||
-      /^features\/core\/ui\/(coss|registry)\//.test(file.inSrc)
+      /^features\/core\/ui\/(coss|registry|project-registry)\//.test(file.inSrc)
     ) {
       return {};
     }

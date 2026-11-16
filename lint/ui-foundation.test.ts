@@ -36,6 +36,8 @@ test("preset typography permits native text, layout, colors, alignment and forks
     [part("core")]: source,
     [part("registry")]:
       'import { CardDescription } from "../coss/card"; export const View = () => <CardDescription className="text-lg leading-tight" />;',
+    [part("project-registry")]:
+      'import { CardDescription } from "../coss/card"; export const View = () => <CardDescription className="text-lg leading-tight" />;',
   });
   assert.ok(!problems.some((problem) => problem.includes("coss-typography")));
 });
@@ -59,10 +61,9 @@ test("only shared UI layers can import Base UI and use arbitrary classes", async
   const source =
     'import { Button } from "@base-ui/react/button"; export const Example = () => <div className="gap-[13px] p-18 w-[200px]" />;';
   const files = Object.fromEntries(
-    ["coss", "core", "registry", "components"].map((name) => [
-      part(name),
-      source,
-    ]),
+    ["coss", "core", "registry", "project-registry", "components"].map(
+      (name) => [part(name), source],
+    ),
   );
   const problems = onlyUi(await lint(context, files));
   assert.equal(problems.length, 5);

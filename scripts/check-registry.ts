@@ -15,49 +15,72 @@ export interface RegistryItem {
 export async function readRegistries(root: string) {
   root = await realpath(root);
   const names = new Set<string>();
-  const filename = "registry.json";
-  const registry = JSON.parse(
-    await readFile(path.join(root, filename), "utf8"),
-  ) as { items: RegistryItem[] };
-  const directory = "frontend/src/features/core/ui/registry/";
-  const sources = new Set<string>();
-  for (const item of registry.items) {
-    if (names.has(item.name)) {
-      throw new Error(
-        `Duplicate registry item name: ${item.name}. Use a different name in ${filename}.`,
-      );
+  const registries = [];
+  for (const [filename, layer] of [
+    ["registry.json", "registry"],
+    ["registry.project.json", "project-registry"],
+  ] as const) {
+    const text = await readFile(path.join(root, filename), "utf8").catch(
+      (error: NodeJS.ErrnoException) => {
+        if (filename === "registry.project.json" && error.code === "ENOENT") {
+          return undefined;
+        }
+        throw error;
+      },
+    );
+    const registry = JSON.parse(text ?? '{"items":[]}') as {
+      items: RegistryItem[];
+    };
+    if (!Array.isArray(registry.items)) {
+      throw new Error(`${filename}: items must be an array.`);
     }
-    names.add(item.name);
-    for (const file of item.files) {
-      if (
-        !file.path.startsWith(directory) ||
-        path.posix.normalize(file.path) !== file.path ||
-        file.path.includes("\\")
-      ) {
-        throw new Error(`${filename}: ${file.path} must be in ${directory}.`);
-      }
-      const resolved = await realpath(path.join(root, file.path));
-      if (!resolved.startsWith(path.resolve(root, directory) + path.sep)) {
+    const directory = `frontend/src/features/core/ui/${layer}/`;
+    const sources = new Set<string>();
+    for (const item of registry.items) {
+      if (names.has(item.name)) {
         throw new Error(
-          `${filename}: ${file.path} must not link outside ${directory}.`,
+          `Duplicate registry item name: ${item.name}. Use a different name in ${filename}.`,
         );
       }
-      sources.add(file.path);
+      names.add(item.name);
+      for (const file of item.files) {
+        if (
+          !file.path.startsWith(directory) ||
+          path.posix.normalize(file.path) !== file.path ||
+          file.path.includes("\\")
+        ) {
+          throw new Error(
+            `${filename}: ${file.path} must be in ${directory}. Move project items to registry.project.json and project-registry/.`,
+          );
+        }
+        const resolved = await realpath(path.join(root, file.path));
+        if (!resolved.startsWith(path.resolve(root, directory) + path.sep)) {
+          throw new Error(
+            `${filename}: ${file.path} must not link outside ${directory}.`,
+          );
+        }
+        sources.add(file.path);
+      }
+    }
+    for (const file of await readdir(path.join(root, directory), {
+      recursive: true,
+    }).catch((error: NodeJS.ErrnoException) => {
+      if (error.code === "ENOENT") {
+        return [];
+      }
+      throw error;
+    })) {
+      if (/\.(tsx?|css)$/.test(file) && !sources.has(directory + file)) {
+        throw new Error(
+          `${directory}${file}: Add this part to ${filename}. Move project items out of registry.json into registry.project.json and project-registry/.`,
+        );
+      }
+    }
+    if (text !== undefined) {
+      registries.push({ filename, ...registry });
     }
   }
-  for (const file of await readdir(path.join(root, directory), {
-    recursive: true,
-  }).catch((error: NodeJS.ErrnoException) => {
-    if (error.code === "ENOENT") {
-      return [];
-    }
-    throw error;
-  })) {
-    if (/\.(tsx?|css)$/.test(file) && !sources.has(directory + file)) {
-      throw new Error(`${directory}${file}: Add this part to ${filename}.`);
-    }
-  }
-  return [{ filename, ...registry }];
+  return registries;
 }
 
 export async function buildRegistries(root: string, output: string) {

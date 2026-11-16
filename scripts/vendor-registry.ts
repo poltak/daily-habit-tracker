@@ -45,22 +45,33 @@ export function vendorItem(name: string): {
 }
 
 export async function vendorList(root: string) {
-  const filename = "scripts/vendor-components.json";
-  const names: unknown = JSON.parse(
-    await readFile(path.join(root, filename), "utf8"),
+  const lists = await Promise.all(
+    ["", ".project"].map(async (suffix) => {
+      const filename = `scripts/vendor-components${suffix}.json`;
+      const content = await readFile(path.join(root, filename), "utf8").catch(
+        (error: NodeJS.ErrnoException) => {
+          if (error.code === "ENOENT" && suffix) {
+            return "[]";
+          }
+          throw error;
+        },
+      );
+      const names: unknown = JSON.parse(content);
+      if (
+        !Array.isArray(names) ||
+        !names.every((name: unknown) => typeof name === "string")
+      ) {
+        throw new Error(
+          `${filename} must be an array of qualified registry item names.`,
+        );
+      }
+      for (const name of names as string[]) {
+        vendorItem(name);
+      }
+      return names as string[];
+    }),
   );
-  if (
-    !Array.isArray(names) ||
-    !names.every((name: unknown) => typeof name === "string")
-  ) {
-    throw new Error(
-      `${filename} must be an array of qualified registry item names.`,
-    );
-  }
-  for (const name of names as string[]) {
-    vendorItem(name);
-  }
-  return [...new Set(names as string[])];
+  return [...new Set(lists.flat())];
 }
 
 export function verifyVendorLicense(
@@ -150,7 +161,7 @@ export async function checkVendorPackages(
         ))
     ) {
       throw new Error(
-        `${registry}/${name}: Install only unchanged hooks and libraries. Put a coss-styled visual part in registry/.`,
+        `${registry}/${name}: Install only unchanged hooks and libraries. Put a coss-styled visual part in registry/ or project-registry/.`,
       );
     }
     for (const dependency of [
