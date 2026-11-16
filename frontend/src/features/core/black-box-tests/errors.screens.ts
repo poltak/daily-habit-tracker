@@ -208,11 +208,16 @@ test("retry actions", async ({ page }) => {
         },
       ],
     },
+  ]);
+});
+
+test("failed retry alert", async ({ page }) => {
+  await captureScreens(page, [
     {
       route: "/notes",
       url: "/notes",
       state: "errors-retry-failed",
-      responses,
+      retryFailure: true,
       steps: [
         {
           role: "button",
@@ -223,22 +228,8 @@ test("retry actions", async ({ page }) => {
         { role: "dialog", name: "Sidebar", action: "waitFor", width: "phone" },
         { role: "button", name: "Error history, 1 open", action: "click" },
         { role: "dialog", name: "Error history", action: "waitFor" },
-        {
-          role: "button",
-          name: "Try again A page could not render",
-          action: "click",
-        },
-        { role: "button", name: "Close", action: "click" },
-        {
-          role: "heading",
-          name: "This page failed to load",
-          action: "waitFor",
-        },
-        { role: "alert", name: "", action: "waitFor" },
-        {
-          name: "An unexpected error occurred on this page.",
-          action: "waitFor",
-        },
+        { role: "button", name: "Retry The operation failed", action: "click" },
+        { role: "button", name: "Try again", action: "waitFor" },
       ],
     },
   ]);
