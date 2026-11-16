@@ -134,8 +134,10 @@ files are the project's own, but they can loosen a rule. `reversals.md` in
 `docs/agents/project/` is such a file. See
 [Reverse a decision](README.md#reverse-a-decision).
 
-A project needs two settings on GitHub for the check. Make them one time,
-after the first push:
+Set the maintainer variable and the approval label on GitHub one time,
+after the first push. A project with a private template also needs the
+`TEMPLATE_READ_TOKEN` repository secret. See
+[Private template access in CI](#private-template-access-in-ci).
 
 ```sh
 gh variable set TEMPLATE_MAINTAINERS --body "<login>,<login>"
