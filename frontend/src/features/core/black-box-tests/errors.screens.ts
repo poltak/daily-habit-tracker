@@ -62,6 +62,8 @@ test("error history states", async ({ page }) => {
         ...OPEN_HISTORY,
         { role: "combobox", name: "Error level", action: "click" },
         { role: "option", name: "Warning", action: "click" },
+        { role: "button", name: "Debug details", action: "click" },
+        { label: "Debug details for warning example", action: "waitFor" },
       ],
     },
     {
