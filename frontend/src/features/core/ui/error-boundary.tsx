@@ -83,7 +83,8 @@ export class ErrorBoundary extends Component<
       level: "error",
       key: this.props.errorKey ?? "render:app",
       title: "A page could not render",
-      message: "Try again. If the problem continues, reload the page.",
+      message:
+        "Open the page again. If the problem continues, reload the page.",
       source: "frontend",
       path: this.props.path ?? null,
       details: {
