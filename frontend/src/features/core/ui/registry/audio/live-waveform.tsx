@@ -114,14 +114,14 @@ export function LiveWaveform({
       }
       context.clearRect(0, 0, width, height);
       context.fillStyle = view.getComputedStyle(canvas).color;
-      const barWidth = width / (2 * BAR_COUNT - 1);
-      const step = (width - barWidth) / (BAR_COUNT - 1);
+      const step = width / BAR_COUNT;
+      const barWidth = step / 2;
       const shift =
         sample.paused || sample.reducedMotion
           ? 0
           : ((now - samples.lastSample) / SAMPLE_MS) * step;
       for (let index = 0; index < BAR_COUNT; index += 1) {
-        const position = index * step - shift;
+        const position = index * step + barWidth / 2 - shift;
         if (position + barWidth < 0) {
           continue;
         }

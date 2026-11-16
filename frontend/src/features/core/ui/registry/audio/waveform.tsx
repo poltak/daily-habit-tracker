@@ -20,7 +20,7 @@ export function Waveform({
     bars,
     0,
     bars.length,
-    new Float32Array(Math.min(bars.length, 96)),
+    new Float32Array(Math.min(bars.length, 100)),
   );
   const progress = durationMs > 0 ? clamp(positionMs / durationMs, 0, 1) : 0;
   const cuts = new Set(
