@@ -251,9 +251,9 @@ export class ErrorsLogic extends Logic<ErrorsProps, ErrorsState> {
               ),
             });
             const row = this.state.errors.find(
-              (row) =>
-                row.id === change.id ||
-                row.id === this.serverIds.get(change.id),
+              (entry) =>
+                entry.id === change.id ||
+                entry.id === this.serverIds.get(change.id),
             );
             this.deps.notifications.add({
               type: "error",

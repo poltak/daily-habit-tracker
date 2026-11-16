@@ -275,14 +275,18 @@ export function ErrorHistory({
                               onDismiss(error.id);
                               logic.announceDismissal(error.title);
                               requestAnimationFrame(() => {
-                                if (button.isConnected) return;
-                                if (target?.isConnected) target.focus();
-                                else
+                                if (button.isConnected) {
+                                  return;
+                                }
+                                if (target?.isConnected) {
+                                  target.focus();
+                                } else {
                                   root
                                     ?.querySelector<HTMLElement>(
                                       '[data-slot="empty-title"]',
                                     )
                                     ?.focus();
+                                }
                               });
                             }}
                           >

@@ -278,7 +278,9 @@ describe("ErrorsLogic", () => {
     const notices: unknown[] = [];
     onTestFinished(
       toastManager[" subscribe"]((event) => {
-        if (event.action === "add") notices.push(event.options);
+        if (event.action === "add") {
+          notices.push(event.options);
+        }
       }),
     );
     transport.goOffline();
@@ -301,11 +303,15 @@ describe("ErrorsLogic", () => {
     expect(
       logic.state.errors.some((row) => row.key === "errors:dismiss"),
     ).toEqual(false);
-    expect((await readErrors(backend.db))[0]?.dismissedAt).toEqual(null);
+    expect(
+      (await readErrors(backend.db)).find((row) => row.id === id)?.dismissedAt,
+    ).toEqual(null);
     transport.goOnline();
     await logic.dismiss(id);
     expect(logic.state.syncState).toEqual("success");
-    expect((await readErrors(backend.db))[0]?.dismissedAt).toBeInstanceOf(Date);
+    expect(
+      (await readErrors(backend.db)).find((row) => row.id === id)?.dismissedAt,
+    ).toBeInstanceOf(Date);
   });
 
   it("keeps records private to their user, including a dismissal with a foreign ID", async () => {
