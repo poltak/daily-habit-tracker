@@ -22,7 +22,9 @@ the stock Badge variants `success`, `warning`, and `destructive`. `source` is
 `frontend` or `backend`. `path`, `details`, and `retry` are optional. Use JSON
 values in `details`. Never put passwords, session tokens, or credentials there.
 
-Use one stable `key` for one operation on one record. A later capture with the
+A key must name an operation on a route pattern. It must not contain a record id or a feature-specific path.
+
+Use one stable `key` for one operation on one route pattern. A later capture with the
 same key updates the open row's message, level, details, last-seen time, and
 count. It updates the same toast ID and restarts its stock timeout. A capture
 after resolution or dismissal starts a new row. The history keeps both rows.

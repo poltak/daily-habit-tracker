@@ -33,7 +33,16 @@ export function createApiClient({
     const url = new URL(input instanceof Request ? input.url : String(input));
     const method =
       init?.method ?? (input instanceof Request ? input.method : "GET");
-    const route = url.pathname.replace(/(\/api\/notes)\/[^/]+/, "$1/:noteId");
+    const route = url.pathname
+      .split("/")
+      .map((segment) =>
+        /^(?:[0-9]+|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[a-z0-9_-]{20,})$/i.test(
+          segment,
+        )
+          ? ":id"
+          : segment,
+      )
+      .join("/");
     const key = `request:${method}:${route}`;
     // Never capture the history transport itself: a failed save must not report itself.
     const isHistory =
