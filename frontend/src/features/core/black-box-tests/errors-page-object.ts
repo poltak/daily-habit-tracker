@@ -94,6 +94,14 @@ export class ErrorsPageObject {
     await this.page.getByRole("option", { name: value, exact: true }).click();
   }
 
+  dismissButton(index: number): Locator {
+    return this.rows.nth(index).getByRole("button", { name: /^Dismiss / });
+  }
+
+  async dismissAt(index: number): Promise<void> {
+    await this.dismissButton(index).click();
+  }
+
   async dismissFirst(): Promise<void> {
     await this.rows
       .first()

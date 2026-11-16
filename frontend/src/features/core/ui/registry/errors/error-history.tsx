@@ -1,3 +1,4 @@
+import { flushSync } from "react-dom";
 import { ChevronDownIcon, CircleCheckIcon } from "lucide-react";
 import type { TrackedErrorView } from "./types.js";
 import { isOpenError } from "./types.js";
@@ -272,9 +273,11 @@ export function ErrorHistory({
                               const index = buttons.indexOf(button);
                               const target =
                                 buttons[index + 1] ?? buttons[index - 1];
-                              onDismiss(error.id);
-                              logic.announceDismissal(error.title);
-                              requestAnimationFrame(() => {
+                              flushSync(() => {
+                                onDismiss(error.id);
+                                logic.announceDismissal(error.title);
+                              });
+                              queueMicrotask(() => {
                                 if (button.isConnected) {
                                   return;
                                 }

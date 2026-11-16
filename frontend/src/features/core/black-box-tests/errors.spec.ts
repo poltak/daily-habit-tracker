@@ -79,3 +79,29 @@ test("the gallery filters each error level and shows the empty state", async ({
   await errors.filter("state", "Resolved");
   await expect(errors.empty).toBeVisible();
 });
+
+for (const position of [0, 1]) {
+  test(`dismiss moves focus to the ${position === 0 ? "next" : "previous"} row`, async ({
+    page,
+    context,
+  }) => {
+    const errors = new ErrorsPageObject(page);
+    const notes = new NotesNavigationPageObject(page);
+    await notes.goto("/notes");
+    await notes.addNote("Focus example");
+    await notes.editNote("Focus example");
+    await context.setOffline(true);
+    await notes.saveNote("Failed save");
+    await expect(notes.saveError).toContainText("No connection");
+    await notes.notesLink.click();
+    await expect(errors.openCount).toHaveText("2");
+    await context.setOffline(false);
+    await errors.open();
+    await expect(errors.rows).toHaveCount(2);
+    await errors.dismissAt(position);
+    await expect(errors.rows).toHaveCount(1);
+    await expect(errors.dismissButton(0)).toBeFocused();
+    await errors.dismissFirst();
+    await expect(errors.empty).toBeFocused();
+  });
+}
