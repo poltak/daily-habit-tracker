@@ -152,6 +152,55 @@ The check works as follows:
   starts, and the pull request gets no "Agent review" check. Without the
   variable, each job runs and bills at least one minute, also with no secret.
 
+## Local review
+
+Each push to a pull request that is ready for review bills minutes on GitHub.
+`pnpm run review:local` runs the same review on your machine for the current
+branch, so that you or an agent can fix findings before the pull request is
+ready. It posts nothing to GitHub, and the review in CI stays the final check.
+
+The command:
+
+1. Stops with code 2 when the working tree has changes, because the review
+   reads the committed head. Commit first.
+2. Finds the open pull request of the branch with the REST API of GitHub. When
+   there is none, it uses `main` as the base and the subject of the last
+   commit as the title. It cannot check the rules about the description until
+   the pull request exists.
+3. Fetches the base branch, and runs Claude Code and Codex at the same time.
+   They get the prompt and the schema of CI, and the models and the efforts
+   of the `env:` block in `.github/workflows/agent-review.yml`. The scripts
+   that judge the answers are the scripts of CI.
+4. Prints each open finding and each open note, and each issue that this run
+   marked as fixed.
+
+The models use your own logins of Claude Code and Codex, and not the secrets
+of CI. Codex runs in your Codex home, with `--ignore-user-config`, so that
+your `config.toml` does not change the review. The command does not copy your
+login to another Codex home, because a refresh there would stop the refresh
+token of your own login.
+
+The command keeps the open issues and the commit that each model read in
+`agent-review-local/<branch>.json` in the Git directory of the checkout, with
+`/` in the branch name replaced by `__`. The second run gives the open issues
+to the models and reviews only the commits after the first run, as the master
+comment does in CI. A change of the title or the description makes it read
+each change again.
+
+| Exit code | Meaning                                                        |
+| --------- | -------------------------------------------------------------- |
+| 0         | No finding is open, and no model failed. Notes do not fail.    |
+| 1         | At least one finding is open.                                  |
+| 2         | A model failed, the tree has changes, or a setting is missing. |
+
+The local review differs from CI in two ways:
+
+- The versions of your Claude Code and Codex can differ from the versions that
+  the workflow pins.
+- Your global instructions can still load, such as `$CODEX_HOME/AGENTS.md` for
+  Codex and the user instructions of Claude Code, and they can change a
+  result.
+
 ## Settings that the review needs
 
 The review of a repository needs these settings on GitHub. A new repository
