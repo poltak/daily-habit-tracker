@@ -114,8 +114,10 @@ CodeRabbit is advisory. Treat its findings like any other finding, but never
 wait for it and never hold a merge for it.
 
 If a review bot leaves feedback you believe is not worth addressing, reply with
-a written reason and resolve the comment. Use the `leaving-pr-comments` skill
-for every comment posted on the user's behalf.
+a written reason and resolve the comment. A finding of the "Agent review"
+check is different: leave its line conversation open until a later review
+verifies the fix or a maintainer approves the finding, as AGENTS.md says. Use
+the `leaving-pr-comments` skill for every comment posted on the user's behalf.
 
 Screenshots and videos help as well, when you have a way to upload them.
 
@@ -128,7 +130,7 @@ narrows code.
 
 ## Base branch and merging
 
-Keep an eye on changes to `main` and rebase when needed. `pr-wait` reports when
+Keep an eye on changes to `main`, and merge it when needed. `pr-wait` reports when
 new base commits touch this PR's files, and when the PR becomes BEHIND or DIRTY.
 `watch_pull_request` reports conflicts only, so check for BEHIND yourself
 before you call the PR ready.
@@ -140,5 +142,6 @@ when `pr-wait` exits 0, or in T3 Code when the merge gate passes on the latest
 head. Merge only when the user explicitly requested it;
 otherwise report that the PR is ready. Right before a merge, run `git fetch` and
 check the PR again. Never merge when it is BEHIND or DIRTY, or when base commits
-that landed after the last green run touch this PR's files. Rebase, push, and
-wait for green again.
+that landed after the last green run touch this PR's files. Run
+`pnpm run pr:ship` again, which merges `origin/main` and pushes only after the
+local checks pass, and wait for green again.
