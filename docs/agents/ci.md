@@ -62,9 +62,11 @@ and the "Template-owned files" check stay there for that reason. Do not give
 - **CI skips a draft pull request.** Its author still changes a draft, and a
   run for each push used billed minutes for results that nobody needed yet.
   The jobs run when the author marks the pull request as ready, and for each
-  push after that. The "Template-owned files" check still runs for a draft.
-  It takes seconds, and when a push to a draft changes an approved file from
-  the template, the check must remove the approval at that push.
+  push after that. In a project, the "Template-owned files" check still runs
+  for a draft. It takes seconds, and when a push to a draft changes an
+  approved file from the template, the check must remove the approval at that
+  push. The template skips the check, because the template can change each of
+  its files, and each run billed a full minute.
 - **A pull request skips the tests when the same files passed before.** The
   key is a hash of each file of the checkout, without the Markdown files
   outside `frontend`, `backend`, and `common`. A
