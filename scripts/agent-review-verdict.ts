@@ -2,25 +2,14 @@ import {
   LABEL,
   MARKER_FIELDS,
   MINIMIZE_QUERY,
-  SENSITIVE_RULES,
 } from "./agent-review-constants.ts";
-import { acceptances, followUp } from "./agent-review-followup.ts";
-import { generatedFiles } from "./agent-review-generated.ts";
-import {
-  commitWithQuote,
-  mergeFindings,
-  modelResult,
-  quoteIsInFile,
-} from "./agent-review-findings.ts";
-import { scriptFindings } from "./agent-review-script-findings.ts";
+import { acceptances } from "./agent-review-followup.ts";
+import { modelResult } from "./agent-review-findings.ts";
+import { judgeReview } from "./agent-review-judge.ts";
 import { lineComments, markLines } from "./agent-review-lines.ts";
 import { masterBody } from "./agent-review-master.ts";
 import { reviewComment } from "./agent-review-plan.ts";
-import {
-  permitsApproval,
-  reviewIssues,
-  ruleNames,
-} from "./agent-review-rules.ts";
+import { permitsApproval, reviewIssues } from "./agent-review-rules.ts";
 import {
   are,
   callApi,
@@ -35,13 +24,11 @@ import {
   stateOf,
   unpack,
 } from "./agent-review-shared.ts";
-import { scopeOf } from "./agent-review-prompt.ts";
 import { summaryBody } from "./agent-review-summary.ts";
 import type {
   EarlierReview,
   GithubComment,
   Issue,
-  Read,
   ReviewEvent,
   ReviewRecord,
   ReviewState,
@@ -121,60 +108,6 @@ function reviewVerdict(event: ReviewEvent): boolean {
 
   const range = rangeOf(event);
   const earlier = unpack<EarlierReview>(process.env.EARLIER_REVIEW);
-  const allNotes = models.flatMap((model) => model.notes);
-  const found = [
-    ...models.flatMap((model) => model.findings),
-    ...scriptFindings(range),
-  ];
-  const generated = generatedFiles(
-    [...found, ...allNotes].map((finding) => finding.file),
-  );
-  const rules = ruleNames();
-  const deleted = { generated: 0, quote: 0, rule: 0 };
-  // A generated file can still hold a real secret or personal data, so the
-  // sensitive rules apply to it too.
-  const skipGenerated = (finding: {
-    file: string;
-    rule?: string | undefined;
-  }): boolean => {
-    if (generated.has(finding.file) && !SENSITIVE_RULES.has(finding.rule)) {
-      deleted.generated += 1;
-      return false;
-    }
-    return true;
-  };
-  const kept = found
-    .filter(skipGenerated)
-    .map((finding) =>
-      SENSITIVE_RULES.has(finding.rule)
-        ? { ...finding, commit: commitWithQuote(finding, range) }
-        : finding,
-    )
-    .filter((finding) => {
-      const sensitive = SENSITIVE_RULES.has(finding.rule);
-      const reason = !rules.has(finding.rule)
-        ? "rule"
-        : !(sensitive ? finding.commit : quoteIsInFile(finding))
-          ? "quote"
-          : undefined;
-      if (reason) {
-        deleted[reason] += 1;
-        console.log(
-          `Deleted a finding of ${finding.models.join(", ")}, because ${reason === "rule" ? `"${finding.rule}" is not a rule of the review` : `its quote is not in ${finding.file}`}${sensitive ? "." : `: ${flatten(finding.quote).slice(0, 200)}`}`,
-        );
-      }
-      return !reason;
-    });
-  const checkedNotes = allNotes.filter(skipGenerated);
-  const notes = checkedNotes.filter(quoteIsInFile);
-  deleted.quote += checkedNotes.length - notes.length;
-
-  const scope = scopeOf(event, earlier);
-  // A model that failed did not read the changes, so the next review reads
-  // them again, from the commit that each model read.
-  const read: Read = models.every((model) => model.state !== "failed")
-    ? { reviewed: head, base: range.base }
-    : { reviewed: earlier?.reviewed, base: earlier?.base };
   // The plan job read the master comment before the models ran, and a
   // maintainer can have checked a box since then.
   const master = earlier?.master
@@ -187,21 +120,11 @@ function reviewVerdict(event: ReviewEvent): boolean {
     reviews: [],
   };
   const review = state.reviews.length + 1;
-  const earlierGenerated = generatedFiles(
-    state.issues.map((issue) => issue.file),
-  );
-  deleted.generated += state.issues.filter(
-    (issue) =>
-      issue.status !== "fixed" &&
-      earlierGenerated.has(issue.file) &&
-      !SENSITIVE_RULES.has(issue.rule),
-  ).length;
-  const { issues, changes } = followUp({
-    issues: state.issues,
-    generated: earlierGenerated,
-    findings: mergeFindings(kept),
-    notes: mergeFindings(notes),
+  const { issues, changes, blockers, deleted, read, scope } = judgeReview({
     models,
+    range,
+    earlier,
+    state,
     accepted: acceptances({
       repository,
       number: pull.number,
@@ -210,10 +133,8 @@ function reviewVerdict(event: ReviewEvent): boolean {
     }),
     review,
     head,
+    event,
   });
-  const blockers =
-    issues.filter(isOpenFinding).length +
-    models.filter((model) => model.state === "failed").length;
   const thisReview: ReviewRecord = {
     number: review,
     head,
