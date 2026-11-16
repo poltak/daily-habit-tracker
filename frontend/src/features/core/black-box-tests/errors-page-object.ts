@@ -33,6 +33,15 @@ export class ErrorsPageObject {
     await this.dialog.waitFor();
   }
 
+  async reloadHistory(): Promise<void> {
+    const reload = this.dialog.getByRole("button", {
+      name: "Reload history",
+      exact: true,
+    });
+    await reload.click();
+    await reload.waitFor({ state: "hidden" });
+  }
+
   async close(): Promise<void> {
     await this.dialog
       .getByRole("button", { name: "Close", exact: true })

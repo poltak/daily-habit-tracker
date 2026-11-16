@@ -277,20 +277,23 @@ export function ErrorHistory({
                                 onDismiss(error.id);
                                 logic.announceDismissal(error.title);
                               });
-                              queueMicrotask(() => {
-                                if (button.isConnected) {
-                                  return;
-                                }
-                                if (target?.isConnected) {
-                                  target.focus();
-                                } else {
-                                  root
-                                    ?.querySelector<HTMLElement>(
-                                      '[data-slot="empty-title"]',
-                                    )
-                                    ?.focus();
-                                }
-                              });
+                              // The sheet restores focus in the first frame after a control leaves.
+                              requestAnimationFrame(() =>
+                                requestAnimationFrame(() => {
+                                  if (button.isConnected) {
+                                    return;
+                                  }
+                                  if (target?.isConnected) {
+                                    target.focus();
+                                  } else {
+                                    root
+                                      ?.querySelector<HTMLElement>(
+                                        '[data-slot="empty-title"]',
+                                      )
+                                      ?.focus();
+                                  }
+                                }),
+                              );
                             }}
                           >
                             Dismiss

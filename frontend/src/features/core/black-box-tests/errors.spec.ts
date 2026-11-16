@@ -97,6 +97,7 @@ for (const position of [0, 1]) {
     await expect(errors.openCount).toHaveText("2");
     await context.setOffline(false);
     await errors.open();
+    await errors.reloadHistory();
     await expect(errors.rows).toHaveCount(2);
     await errors.dismissAt(position);
     await expect(errors.rows).toHaveCount(1);
