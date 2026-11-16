@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describeFile, importVisitors, resolveImport } from "./paths.ts";
 import type { FileDescription } from "./paths.ts";
+import { themeSpacing } from "./theme-spacing.ts";
 import type {
   AstNode,
   CallExpression,
@@ -131,7 +132,7 @@ export const pageClasses: Rule<StackOptions> = {
       arbitrary:
         "Use a theme utility or a shared control, not '{{token}}'. No bracket values outside the UI layers. See docs/agents/ui-components.md.",
       spacing:
-        "Use one of {{allowed}} for gap, space, and padding, not '{{token}}'. See docs/agents/ui-components.md.",
+        "Use one of {{allowed}} or a named theme spacing token for gap, space, and padding, not '{{token}}'. See docs/agents/ui-components.md.",
     },
   },
   create(context) {
@@ -140,6 +141,7 @@ export const pageClasses: Rule<StackOptions> = {
       return {};
     }
     const allowed = context.options[0]?.spacing ?? [];
+    const namedSpacing = themeSpacing(file.workspace);
     const check = (node: Node, text: string) => {
       for (const token of text.split(/\s+/)) {
         const utility = utilityClass(token);
@@ -152,7 +154,12 @@ export const pageClasses: Rule<StackOptions> = {
         const spacing = utility.match(
           /^-?(?:gap(?:-[xy])?|space-[xy]|p[xytrblse]?)-(.+)$/,
         )?.[1];
-        if (spacing && spacing !== "reverse" && !allowed.includes(spacing)) {
+        if (
+          spacing &&
+          spacing !== "reverse" &&
+          !allowed.includes(spacing) &&
+          !namedSpacing.has(spacing)
+        ) {
           context.report({
             node,
             messageId: "spacing",

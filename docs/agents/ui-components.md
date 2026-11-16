@@ -144,6 +144,7 @@ indicators, keyboard use, accessible names, and focus rings.
 Own markup has no bracket values, including variants. Gap, space, and padding use only 0, 0.5, 1,
 1.5, 2, 2.5, 3, 3.5, 4, 6, or 8. Do not override stock control typography or
 sizes. Use flex or grid for layout, not cards inside cards for spacing.
+Named spacing values must have a `--spacing-<name>` token in a theme file's `@theme` block.
 
 Use Form errors, Field name, and FieldError, as p-form-1 does. Base UI connects
 labels, controls, and errors. Do not wire their IDs, invalid state, descriptions,
