@@ -1,3 +1,4 @@
+import type { ErrorFilters } from "../storage/types.js";
 import { Logic } from "@app/common/features/core/logic/logic";
 import type { ErrorReport } from "@app/common/features/core/errors/types";
 import type { AuthUser } from "../../auth/services/types.js";
@@ -12,8 +13,8 @@ export class ErrorsLogic extends Logic<
     super({ deps, initialState: {} });
   }
 
-  list({ user }: { user: AuthUser }) {
-    return this.deps.storage.errors.list({ userId: user.id });
+  list({ user, ...filters }: ErrorFilters & { user: AuthUser }) {
+    return this.deps.storage.errors.list({ ...filters, userId: user.id });
   }
 
   capture({ user, ...report }: ErrorReport & { user: AuthUser }) {

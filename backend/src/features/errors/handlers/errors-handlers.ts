@@ -21,10 +21,23 @@ export function createErrorsHandlers({
   logic: Pick<BackendLogic, "errors">;
 }) {
   return new Hono<AuthEnvironment>()
-    .get("/", async (context) =>
-      context.json({
-        errors: await logic.errors.list({ user: context.get("auth").user }),
-      }),
+    .get(
+      "/",
+      validator(
+        "query",
+        z.object({
+          level: z.enum(["info", "warning", "error"]).optional(),
+          state: z.enum(["open", "resolved", "dismissed"]).optional(),
+          since: z.iso.datetime().optional(),
+        }),
+      ),
+      async (context) =>
+        context.json({
+          errors: await logic.errors.list({
+            ...context.req.valid("query"),
+            user: context.get("auth").user,
+          }),
+        }),
     )
     .post("/", validator("json", reportSchema), async (context) =>
       context.json(

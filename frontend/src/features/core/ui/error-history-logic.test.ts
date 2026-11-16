@@ -19,7 +19,7 @@ describe("ErrorHistoryLogic", () => {
         },
       });
     }
-    const response = await frontend.api.errors.$get();
+    const response = await frontend.api.errors.$get({ query: {} });
     if (response.status !== 200) {
       throw new Error("Could not read error history");
     }
@@ -34,7 +34,7 @@ describe("ErrorHistoryLogic", () => {
     await frontend.api.errors.resolve.$post({ json: { key: "info" } });
     const errorId = errors.find((error) => error.key === "error")?.id ?? "";
     await frontend.api.errors[":errorId"].dismiss.$post({ param: { errorId } });
-    const updatedResponse = await frontend.api.errors.$get();
+    const updatedResponse = await frontend.api.errors.$get({ query: {} });
     if (updatedResponse.status !== 200) {
       throw new Error("Could not read error history");
     }
@@ -50,6 +50,33 @@ describe("ErrorHistoryLogic", () => {
     expect(logic.visibleErrors(updated).map((error) => error.key)).toEqual([
       "error",
     ]);
+    for (const [state, key] of [
+      ["open", "warning"],
+      ["resolved", "info"],
+      ["dismissed", "error"],
+    ] as const) {
+      const filtered = await frontend.api.errors.$get({
+        query: { state, level: key },
+      });
+      expect(filtered.status).toEqual(200);
+      if (filtered.status !== 200) {
+        throw new Error("Could not filter error history");
+      }
+      expect((await filtered.json()).errors.map((error) => error.key)).toEqual([
+        key,
+      ]);
+    }
+    const future = await frontend.api.errors.$get({
+      query: { since: new Date(Date.now() + 86_400_000).toISOString() },
+    });
+    if (future.status !== 200) {
+      throw new Error("Could not filter error history");
+    }
+    expect((await future.json()).errors).toEqual([]);
+    const invalid = await frontend.api.errors.$get({
+      query: { since: "invalid" },
+    });
+    expect(invalid.status).toEqual(400);
     logic.setStatus("all");
     logic.setTime("day");
     const seenAt = Date.parse(updated[0]?.lastSeenAt ?? "");

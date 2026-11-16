@@ -54,6 +54,9 @@ send does not throw into the caller or produce another report.
   not in the base Logic or the hook. Do not report the same failed request a
   second time. `ErrorsLogic.retry()` shows this pattern for a failed retry.
 
+A failed optimistic save must correct its UI state and call `capture()`.
+Call `resolve(key)` after the same save succeeds.
+
 The API client includes the status, error code, and request ID in a response
 failure's details. It stores the path without the query string. It never
 captures the request body, headers, credentials, or a full URL.

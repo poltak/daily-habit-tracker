@@ -36,6 +36,21 @@ test("error history states", async ({ page }) => {
     {
       route: "/notes",
       url: "/notes",
+      state: "errors-sidebar",
+      steps: [
+        {
+          role: "button",
+          name: "Toggle Sidebar",
+          action: "click",
+          width: "phone",
+        },
+        { role: "dialog", name: "Sidebar", action: "waitFor", width: "phone" },
+        { label: "3 open errors", action: "waitFor" },
+      ],
+    },
+    {
+      route: "/notes",
+      url: "/notes",
       state: "errors-all-levels",
       steps: OPEN_HISTORY,
     },

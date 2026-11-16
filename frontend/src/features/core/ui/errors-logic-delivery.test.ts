@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { requireApiSuccess } from "../../api/client/api-client.js";
 import { ErrorsLogic } from "./errors-logic.js";
 import { toastManager } from "./coss/toast.js";
 import {
@@ -104,6 +105,32 @@ describe("Error delivery", () => {
           .execute()
       )[0]?.dismissedAt,
     ).toBeInstanceOf(Date);
+  });
+
+  it("does not count an API retry failure twice", async () => {
+    const { logic, frontend, backend } = await setupTest();
+    const key = "request:GET:/api/notes/missing";
+    await frontend.services.errorCapture.capture({
+      ...REPORT,
+      key,
+      retry: async () => {
+        const response = await frontend.api.notes[":noteId"].$get({
+          param: { noteId: "missing" },
+        });
+        await requireApiSuccess(response);
+      },
+    });
+    await logic.retry(key);
+    expect(logic.state.retryState).toEqual("error");
+    expect(logic.state.errors).toMatchObject([
+      { key, count: 2, resolvedAt: null },
+    ]);
+    expect(
+      await backend.db
+        .selectFrom("trackedError")
+        .select(["key", "count"])
+        .execute(),
+    ).toEqual([{ key, count: 2 }]);
   });
 
   it("does not capture an aborted request or report a history transport failure", async () => {

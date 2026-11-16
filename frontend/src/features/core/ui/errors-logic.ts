@@ -79,9 +79,12 @@ export class ErrorsLogic extends Logic<ErrorsProps, ErrorsState> {
     await this.executeTask("load", async () => {
       await this.sync();
       const before = this.state.errors;
-      const response = await this.deps.api.errors.$get(undefined, {
-        init: { signal: this.signal },
-      });
+      const response = await this.deps.api.errors.$get(
+        { query: {} },
+        {
+          init: { signal: this.signal },
+        },
+      );
       await requireApiSuccess(response);
       if (response.status !== 200) {
         throw new Error("Unexpected error history response");
@@ -279,7 +282,10 @@ export class ErrorsLogic extends Logic<ErrorsProps, ErrorsState> {
       try {
         await retry();
       } catch (failure) {
-        if (before) {
+        const current = this.state.errors.find(
+          (error) => error.id === before?.id,
+        );
+        if (before && current?.count === before.count) {
           await this.deps.services.errorCapture.capture({
             ...before,
             message:

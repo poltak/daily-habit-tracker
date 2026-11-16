@@ -26,3 +26,9 @@ export interface ErrorsTables {
 }
 
 export type TrackedError = Omit<Selectable<TrackedErrorTable>, "userId">;
+
+export interface ErrorFilters {
+  level?: "info" | "warning" | "error" | undefined;
+  state?: "open" | "resolved" | "dismissed" | undefined;
+  since?: string | undefined;
+}
