@@ -43,8 +43,8 @@ Read https://coss.com/ui/r/p-<name>.json and copy the particle markup into the
 page. Keep its classes and structure. Change only text, data, and handlers.
 Do not install particles into coss/. Copy a shadcn block or chart the same
 way: keep its composition, and use coss parts and coss tokens for its parts.
-Copy a shadcn component that pages share into registry/, keep its license,
-and list it in registry.json. Do not run shadcn add.
+Copy a shared shadcn component into the correct registry below and keep its
+license. Do not run shadcn add.
 
 ## Generated source
 
@@ -53,13 +53,23 @@ Paths below start at frontend/src/features/core/ui/.
 - coss/ contains CLI output and the upstream MIT LICENSE.
 - components/ contains project parts. A template sync keeps them.
 - core/ is empty by design. There are no WorldBrain wrapper parts.
-- registry/ holds shared parts that coss does not supply: a copied shadcn
-  component, or a fork or new control that the person approved.
+- registry/ holds only template parts. List them in the root registry.json.
+  Both paths are template-owned.
+- project-registry/ holds project parts. List them in the root
+  registry.project.json. Both paths are project-owned. A sync never writes them.
+
+Use these registries for shared parts that coss does not supply, copied
+shadcn components, and approved forks. Each list names files only in its own
+folder. Names must be unique across both lists. Show parts from both in
+/components. Run pnpm run check:registry to check and build both lists.
+For an older project, move project items out of registry.json into
+registry.project.json and move their source into project-registry/.
 
 Use vendor/<registry>/ for source copied from another shadcn-format registry,
 such as vendor/audiocn/ for audio hooks. Keep each registry's LICENSE file in
 its subfolder. Never edit or format the copied source. Put your own visual
-parts in registry/ and wrap the vendor source there. Pages must import the
+parts in registry/ for the template, or project-registry/ for a project.
+Wrap the vendor source there. Pages must import the
 registry part, not vendor/ directly. The vendor folder is project-owned;
 lint, formatting, and the file-size limit skip it. Typecheck still covers it.
 

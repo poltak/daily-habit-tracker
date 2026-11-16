@@ -21,7 +21,7 @@
     "check:vendor-source": "node scripts/check-vendor-source.ts",
     "check:coss-css": "node scripts/check-coss-css.ts",
     "check:style-guide": "node scripts/coss-style-guide.ts --check",
-    "check:registry": "shadcn build --output .cache/registry",
+    "check:registry": "node scripts/check-registry.ts",
     "node-version:check": "node scripts/check-node-version.ts",
     "build": "pnpm --filter backend... run build && VITE_API_BASE_URL= pnpm --filter frontend run build",
     "dev": "pnpm --filter backend... run build && node scripts/dev.mjs",

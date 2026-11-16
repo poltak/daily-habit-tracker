@@ -42,6 +42,8 @@
     "docs/agents/project/",
     "frontend/src/features/core/ui/components/",
     "frontend/src/features/core/ui/vendor/",
+    "frontend/src/features/core/ui/project-registry/",
+    "registry.project.json",
     "frontend/src/features/core/ui/project.css",
     "scripts/coss-components.project.json"
   ],
@@ -166,6 +168,7 @@
     "scripts/coss-style-guide.test.ts",
     "registry.json",
     "scripts/registry.test.ts",
+    "scripts/check-registry.ts",
     "scripts/check-coss.ts",
     "scripts/check-vendor-source.ts",
     "scripts/check-vendor-source.test.ts",

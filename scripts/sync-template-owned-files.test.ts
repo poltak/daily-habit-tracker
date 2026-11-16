@@ -21,7 +21,7 @@ import {
 const GUIDE = "docs/agents/guide.md";
 const OWNED = [GUIDE, "docs/agents/tests/", "backend/src/features/notes/"];
 
-test("keeps project vendor source and licenses through a template sync", async (context) => {
+test("keeps project registries, vendor source and licenses through a template sync", async (context) => {
   const { template, project } = await createProject(context);
   const paths = JSON.parse(
     await readFile(path.join(scriptsDirectory, "template-paths.json"), "utf8"),
@@ -29,6 +29,8 @@ test("keeps project vendor source and licenses through a template sync", async (
   const vendor = "frontend/src/features/core/ui/vendor/audiocn/";
   const source = `${vendor}use-audio.ts`;
   const license = `${vendor}LICENSE`;
+  const ownSource = "frontend/src/features/core/ui/project-registry/audio.tsx";
+  const ownRegistry = "registry.project.json";
   await templateCommit({
     template,
     message: "Add vendor ownership rules",
@@ -40,6 +42,8 @@ test("keeps project vendor source and licenses through a template sync", async (
   await write(project, {
     [source]: "upstream audio hook\n",
     [license]: "upstream license\n",
+    [ownSource]: "project audio control\n",
+    [ownRegistry]: '{"items":[{"name":"project-audio"}]}\n',
   });
   commit(project, "Copy licensed audio hooks");
   const tip = await templateCommit({
@@ -49,6 +53,8 @@ test("keeps project vendor source and licenses through a template sync", async (
       "src/app.txt": "one\ntwo\nthree\nfour\nfive\n",
       [source]: "a different upstream version\n",
       [license]: "a different upstream license\n",
+      [ownSource]: "a different project control\n",
+      [ownRegistry]: '{"items":[]}\n',
     },
   });
   sync(project, "plan");
@@ -59,6 +65,14 @@ test("keeps project vendor source and licenses through a template sync", async (
   assert.equal((await readVersion(project)).commit, tip);
   assert.equal(await readProjectFile(project, source), "upstream audio hook\n");
   assert.equal(await readProjectFile(project, license), "upstream license\n");
+  assert.equal(
+    await readProjectFile(project, ownSource),
+    "project audio control\n",
+  );
+  assert.equal(
+    await readProjectFile(project, ownRegistry),
+    '{"items":[{"name":"project-audio"}]}\n',
+  );
 });
 
 test("keeps project coss files and their list while protecting template coss files", async (context) => {

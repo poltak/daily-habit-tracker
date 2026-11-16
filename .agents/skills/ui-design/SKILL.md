@@ -28,8 +28,8 @@ Use the first of these that does the job:
 
 1. The props and variants of a shared component.
 2. Direct composition of coss parts in the page. Do not add a wrapper layer.
-3. A fork in `core/ui/registry/` only with the person's approval. Never add a
-   variant to generated code by hand.
+3. An approved fork in the template or project registry from `ui-components.md`.
+   Never add a variant to generated code by hand.
 4. A WorldBrain or project token for a role that coss does not supply.
    Define it for both themes. Keep it out of the CLI-owned variables file.
 
@@ -73,7 +73,8 @@ Check each of these against the diff:
 - When a variant is removed, remove or rename its gallery example. Gallery
   labels must describe the variants that remain.
 - A new product component or variant is on `/components` and in the document.
-  A new core part or registry control is in `registry.json`.
+  A new registry control is in `registry.json` for the template, or
+  `registry.project.json` for a project. Both registries use the gallery rule.
 - A fact in the document that the change made wrong is correct again.
 
 Then run the checks that `AGENTS.md` names for the change. Run
