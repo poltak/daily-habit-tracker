@@ -1,4 +1,5 @@
-"""Helpers of pr-wait: the gh calls, the parsing, the lock, and the constants."""
+"""The helpers of pr-wait. They are in a second file, because the template
+limits each file to 5,000 tokens."""
 
 from __future__ import annotations
 
@@ -78,7 +79,6 @@ def fail(message: str, code: int = 2) -> NoReturn:
 
 
 def gh(args: list[str], allow: tuple[int, ...] = (0,)) -> subprocess.CompletedProcess[str]:
-    """Run gh. Retries transient failures (HTTP 5xx or 429, network) with backoff."""
     delay = 2
     for attempt in range(5):
         proc = subprocess.run(["gh", *args], capture_output=True, text=True)
@@ -120,7 +120,6 @@ def snippet(body: str, limit: int = 100) -> str:
 
 
 def verdict(body: str) -> str:
-    """The verdict line of a bot summary (Macroscope, Greptile), if it has one."""
     for line in plain(body).splitlines():
         if re.search(r"verdict|confidence score", line, re.IGNORECASE):
             return snippet(line.replace("*", ""), 80)
@@ -161,7 +160,8 @@ def parse_target(raw: str | None, repo: str | None) -> tuple[str, int]:
 
 
 def lock(repo: str, pr: int) -> Any:
-    """Hold a per-PR lock for the life of the process. The OS drops it on exit."""
+    # The OS releases the lock when the process exits, also after a crash, so
+    # no code removes it.
     STATE_DIR.mkdir(parents=True, exist_ok=True)
     handle = open(STATE_DIR / f"{repo.replace('/', '__')}__{pr}.lock", "a+")
     try:
@@ -181,9 +181,8 @@ def lock(repo: str, pr: int) -> Any:
 
 
 def required_checks(repo: str, base: str) -> set[str]:
-    """Required check names for the base branch, from rulesets and classic branch
-    protection. Knowing them up front means a required check that has not started
-    yet counts as pending, instead of green by omission."""
+    # A required check that has not started yet must count as pending. Without
+    # this list, its absence would look green.
     sources = (
         (
             f"repos/{repo}/rules/branches/{base}",

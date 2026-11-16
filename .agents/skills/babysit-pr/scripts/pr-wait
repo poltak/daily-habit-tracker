@@ -121,7 +121,8 @@ class Watcher:
             print(f"#{self.pr} {line}", flush=True)
 
     def emit(self, key: str, line: str) -> None:
-        """Print an event once per PR, across restarts."""
+        # The reported keys stay in the state file, so a restarted watcher does
+        # not print an event again.
         if key in self.reported:
             return
         self.reported.add(key)
@@ -171,7 +172,6 @@ class Watcher:
         return sorted(self.pr_files[head].intersection(moved))
 
     def behind(self, base: str, base_oid: str | None, head: str) -> str:
-        """How far the head is behind its base, for the green and ready lines."""
         if not base_oid:
             return ""
         try:
@@ -225,7 +225,8 @@ class Watcher:
         self.prev_snapshot = snapshot
         green = gate_done and stable and not fail_lines
 
-        # People and bots talking. Edits are never events.
+        # A comment edit is not an event. Only a changed Greptile or Macroscope
+        # summary is, below.
         for comment in comments:
             login, is_bot = who(comment)
             if login in mine or bot_name(login) or (is_bot and any(b in login for b in STATUS_BOTS)):
@@ -291,7 +292,6 @@ class Watcher:
                         text = verdict(s["body"]) or snippet(s["body"])
                         self.emit(f"summary:{s['id']}:{new}", f"{bot} summary changed on {short}: {text} {s['url']}")
 
-        # Base branch and merge state.
         base_oid = ((pr.get("baseRef") or {}).get("target") or {}).get("oid")
         old_base = self.state["base_oid"]
         if base_oid and old_base and base_oid != old_base and not self.baseline:
@@ -313,7 +313,6 @@ class Watcher:
                 self.emit(f"merge:{merge_state}:{head}:{base_oid}", line)
             self.state["merge_state"] = merge_state
 
-        # One summary line per head once all checks finish.
         counts: dict[str, int] = {}
         for c in watched.values():
             counts[c["bucket"]] = counts.get(c["bucket"], 0) + 1
@@ -332,8 +331,8 @@ class Watcher:
         summary = "; ".join(p for p in parts if p)
         checks_key = f"checks:{head}"
 
-        # Decide whether to stop. A green or ready line carries the same summary
-        # as the checks line, so it marks that event as reported.
+        # A green or ready line carries the same summary as the checks line, so
+        # it marks that event as reported.
         if self.until != "any-change":
             if merge_state == "DIRTY":
                 self.finish(1, [dirty_line])
@@ -342,7 +341,6 @@ class Watcher:
             if green and self.until == "green":
                 self.reported.add(checks_key)
                 self.finish(0, [f"green on {short}: {summary}{self.behind(base, base_oid, head)}"])
-            # ready waits for Greptile or Macroscope, never for CodeRabbit.
             if green and reviewed:
                 if unresolved:
                     self.finish(1, [f"blocked by {len(unresolved)} unresolved threads on {short}: {' '.join(unresolved)}"])
