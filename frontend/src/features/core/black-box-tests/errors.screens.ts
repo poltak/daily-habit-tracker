@@ -85,6 +85,42 @@ test("error history states", async ({ page }) => {
       state: "errors-all-levels",
       steps: OPEN_HISTORY,
     },
+    ...(["pending", "failed"] as const).map((status) => ({
+      route: "/notes",
+      url: "/notes",
+      state: `errors-dismiss-${status}`,
+      responses: [
+        {
+          url: "**/api/errors/*/dismiss",
+          status: 500,
+          json: { error: { code: "UNAVAILABLE", message: "Try again later." } },
+          hold: status === "pending",
+        },
+      ],
+      steps: [
+        ...OPEN_HISTORY,
+        {
+          role: "button" as const,
+          name: "Dismiss error example",
+          action: "click" as const,
+        },
+        ...(status === "failed"
+          ? [
+              {
+                role: "dialog" as const,
+                name: '"error example" could not be dismissed',
+                action: "waitFor" as const,
+              },
+            ]
+          : [
+              {
+                role: "button" as const,
+                name: "Dismiss warning example",
+                action: "focus" as const,
+              },
+            ]),
+      ],
+    })),
     {
       route: "/notes",
       url: "/notes",
@@ -205,6 +241,42 @@ test("retry actions", async ({ page }) => {
           role: "button",
           name: "Try again A page could not render",
           action: "waitFor",
+        },
+      ],
+    },
+  ]);
+});
+
+test("render error without a retry after navigation", async ({ page }) => {
+  const { note } = await seedThroughApi<{ note: { id: string } }>(
+    page,
+    "/api/notes",
+    { title: "Recovery page", body: "" },
+  );
+  await captureScreens(page, [
+    {
+      route: "/notes/:noteId",
+      url: `/notes/${note.id}`,
+      state: "errors-render-no-retry",
+      responses: [{ url: "**/api/notes", status: 200, json: { notes: null } }],
+      steps: [
+        { role: "link", name: "Notes", action: "click" },
+        {
+          role: "heading",
+          name: "This page failed to load",
+          action: "waitFor",
+        },
+        { action: "back" },
+        { role: "heading", name: "Edit note", action: "waitFor" },
+        ...OPEN_HISTORY.map((step) =>
+          "name" in step && step.name === "Error history, 3 open"
+            ? { ...step, name: "Error history, 1 open" }
+            : step,
+        ),
+        {
+          role: "button",
+          name: "Dismiss A page could not render",
+          action: "focus",
         },
       ],
     },
