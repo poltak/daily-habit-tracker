@@ -27,7 +27,8 @@
     "frontend/src/features/core/tests/browser/example-pages.spec.ts",
     ".agents/skills/remove-example/",
     ".claude/skills/remove-example",
-    "frontend/src/features/core/black-box-tests/errors*"
+    "frontend/src/features/core/black-box-tests/errors*",
+    "frontend/src/features/core/tests/errors-retry.test.ts"
   ],
   "projectOwned": [
     "README.md",

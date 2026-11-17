@@ -1,11 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { requireApiSuccess } from "../../api/client/api-client.js";
-import { ErrorsLogic } from "../../core/ui/registry/errors/errors-logic.js";
-import { toastManager } from "../../core/ui/coss/toast.js";
-import {
-  setupLogicTest,
-  type LogicTestParams,
-} from "../../core/tests/full-application.js";
+import { ErrorsLogic } from "../ui/registry/errors/errors-logic.js";
+import { toastManager } from "../ui/coss/toast.js";
+import { setupLogicTest, type LogicTestParams } from "./full-application.js";
 
 const REPORT = {
   level: "error",
