@@ -64,6 +64,8 @@ project code to the matching input before you restore the template file:
   input. Pass a project header through `header`, or `null` for no header.
 - Put project documentation in `docs/agents/project/`.
 
+When the project replaces a project part with a template part, delete the part's example from the project gallery.
+
 Keep the project's behavior. Use `own` only when none of these inputs fits,
 after the person agrees. Do not take a path over only to pass `finish`.
 

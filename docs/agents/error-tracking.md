@@ -133,3 +133,5 @@ The template has no scheduled job mechanism. Retention is a project choice.
 A project can add a scheduled deletion of resolved or dismissed rows whose
 closing time is more than 90 days old. Keep open rows until the work resolves,
 the user dismisses them, or the account is deleted.
+
+Take the route pattern from the router match. Do not write it as a fixed string in a Logic that renders on more than one route.

@@ -44,6 +44,8 @@ file, CSS module, or CSS-in-JS.
 
 ## Before you say that the work is done
 
+Before you say the UI work is done, read `horizontalOverflow` in each 390 px JSON of each state that the change touches. A `true` value stops the work.
+
 Check each of these against the diff:
 
 - A new page uses the fitting coss parts, not handmade controls.
