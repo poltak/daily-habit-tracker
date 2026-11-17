@@ -146,12 +146,31 @@ test("keeps a Service call out of a transaction, except a Core Service", async (
     ...coreFiles("frontend"),
     [`${feature("notes")}/logic/notes-logic.ts`]:
       importLogic +
-      "export class NotesLogic extends Logic {\n  logged() {\n    return this.deps.transaction(() => this.deps.services.logger.warn('x'));\n  }\n  mail() {\n    return this.deps.transaction(() => this.deps.services.mail.send());\n  }\n  cached() {\n    return this.deps.transaction(() => this.deps.services.mail.isConfigured);\n  }\n  destructured() {\n    return this.deps.transaction(() => {\n      const { mail } = this.deps.services;\n      return mail;\n    });\n  }\n  outside() {\n    return this.deps.services.mail.send();\n  }\n}\n",
+      "export class NotesLogic extends Logic {\n  logged() {\n    return this.deps.transaction(() => this.deps.services.logger.warn('x'));\n  }\n  mail() {\n    return this.deps.transaction(() => this.deps.services.mail.send());\n  }\n  cached() {\n    return this.deps.transaction(() => this.deps.services.mail.isConfigured);\n  }\n  destructured() {\n    return this.deps.transaction(() => {\n      const { mail } = this.deps.services;\n      return mail;\n    });\n  }\n  passed() {\n    return this.deps.transaction(() => use(this.deps.services.mail));\n  }\n  destructuredCall() {\n    return this.deps.transaction(() => {\n      const { mail } = this.deps.services;\n      return mail.send();\n    });\n  }\n  outside() {\n    return this.deps.services.mail.send();\n  }\n}\n",
   });
 
   assert.deepEqual(problems, [
     "backend/src/features/notes/logic/notes-logic.ts: architecture(transaction-scope)",
+    "backend/src/features/notes/logic/notes-logic.ts: architecture(transaction-scope)",
+    "backend/src/features/notes/logic/notes-logic.ts: architecture(transaction-scope)",
+    "backend/src/features/notes/logic/notes-logic.ts: architecture(transaction-scope)",
   ]);
+});
+
+test("allows a cached Service property read inside a transaction", async (context) => {
+  const problems = await lint(context, {
+    ...coreFiles("backend"),
+    ...coreFiles("frontend"),
+    [`${feature("notes")}/logic/notes-logic.ts`]:
+      importLogic +
+      `export class NotesLogic extends Logic {
+        cached() {
+          return this.deps.transaction(() => this.deps.services.transcription.isConfigured);
+        }
+      }`,
+  });
+
+  assert.deepEqual(problems, []);
 });
 
 test("lets only Logic start a transaction", async (context) => {

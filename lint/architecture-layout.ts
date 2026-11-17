@@ -315,21 +315,6 @@ export const transactionScope: Rule<ArchitectureOptions> = {
         if (isTransactionCall(node)) {
           enclosingTransactionCalls += 1;
         }
-        if (enclosingTransactionCalls > 0) {
-          let member = node.callee;
-          while (member?.type === "MemberExpression") {
-            if (isDepsMember(member.object, "services")) {
-              if (
-                member.computed ||
-                !(options.coreServices ?? []).includes(member.property?.name)
-              ) {
-                context.report({ node, messageId: "service" });
-              }
-              break;
-            }
-            member = member.object!;
-          }
-        }
         if (
           file?.role === "storage" &&
           node.callee.type === "MemberExpression" &&
@@ -351,6 +336,33 @@ export const transactionScope: Rule<ArchitectureOptions> = {
         }
         if (isDepsMember(node, "storage")) {
           context.report({ node, messageId: "outside" });
+        }
+        const parent = node.parent as AstNode | undefined;
+        if (isDepsMember(node, "services")) {
+          if (parent?.type !== "MemberExpression" || parent.object !== node) {
+            context.report({ node, messageId: "service" });
+          }
+        }
+        if (
+          isDepsMember(node.object, "services") &&
+          (node.computed ||
+            !(options.coreServices ?? []).includes(node.property.name))
+        ) {
+          let access: AstNode = node;
+          let consumer = parent;
+          while (
+            consumer?.type === "MemberExpression" &&
+            consumer.object === access
+          ) {
+            access = consumer;
+            consumer = consumer.parent as AstNode | undefined;
+          }
+          if (
+            access === node ||
+            (consumer?.type === "CallExpression" && consumer.callee === access)
+          ) {
+            context.report({ node, messageId: "service" });
+          }
         }
       },
     };
