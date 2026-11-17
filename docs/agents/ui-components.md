@@ -88,6 +88,8 @@ screen, but paints once when the theme changes. It reduces painting to four
 updates per second when the device requests reduced motion. `AudioPlayer` is controlled. Its
 owner supplies playback, seeking, and milliseconds. It opens no microphone
 and creates no media element. Its slider exposes seconds to screen readers.
+Set `timeLabel` to replace the visible time with a React node. The slider keeps
+its accessible value in seconds.
 `Waveform` and `LiveWaveform` keep `min-w-0` but do not grow as flex items
 by default. In a flex row that needs the waveform to fill the remaining space,
 add `className="flex-1"` at the call site.

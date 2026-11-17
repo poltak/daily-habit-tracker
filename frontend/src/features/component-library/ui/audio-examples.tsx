@@ -90,6 +90,7 @@ export function AudioExamples({ logic }: { logic: ComponentLibraryLogic }) {
               bars={BARS}
               durationMs={60000}
               positionMs={state.audioPositionMs}
+              timeLabel={`Session ${Math.floor(state.audioPositionMs / 1000) + 30} / 90 s`}
               playing={state.audioPlaying}
               onToggle={() => logic.toggleAudio()}
               onSeek={(position) => logic.seekAudio(position)}
