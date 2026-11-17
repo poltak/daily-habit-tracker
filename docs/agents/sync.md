@@ -266,3 +266,23 @@ baseline commit. For a private template, set the project repository secret
 `TEMPLATE_READ_TOKEN` to a token with Contents read access to the template.
 The fetch uses that token only for Git authentication. Pull request API calls
 still use the workflow token. For a public template, no extra token is needed.
+
+Set this secret in each project repository. The token needs Contents read
+access to the private template repository. A token fetch changes a GitHub SSH
+URL to HTTPS. It does not change the URL in `template-version.json`.
+
+The Checks job in `ci.yml` gets no secret. It runs
+`check:starter-reasons` when the baseline is local or a fetch succeeds.
+If the baseline is missing and a fetch without a token fails, the command
+prints a notice and skips. The protected "Template-owned files" workflow
+still checks the pull request's starter reasons with the token. It reads
+the pull request as data and never runs its code. A missing token or a
+failed fetch makes that protected check fail.
+
+Local checks and sync verification do not skip. Run them with access to the
+template. Sync commands also need access to the template remote.
+The current template has no `template:check-scripts` command or
+`template:sync` check in `pnpm run check`. If a project still has those old
+checks, remove them when it takes the current scripts and package scripts
+through a sync. The protected workflow checks changes to the sync scripts
+as template-owned files.

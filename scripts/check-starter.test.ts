@@ -220,3 +220,118 @@ test("fetches a missing template baseline before checking reasons", async (conte
   assert.equal(checkSharedStarter(project), 1);
   assert.equal(git(project, "rev-parse", `${baseline}^{commit}`), baseline);
 });
+
+test("ordinary CI skips only an unavailable baseline without credentials", async (context) => {
+  const { project } = await createProject(context);
+  await write(project, {
+    "template-version.json": json({
+      template: path.join(project, "missing-template"),
+      commit: "a".repeat(40),
+      skipped: [],
+    }),
+  });
+  const run = (environment: Record<string, string>) =>
+    spawnSync(process.execPath, ["scripts/check-starter.ts"], {
+      cwd: project,
+      encoding: "utf8",
+      env: {
+        ...GIT_ENVIRONMENT,
+        TEMPLATE_READ_TOKEN: "",
+        GH_TOKEN: "",
+        TEMPLATE_SYNC_VERIFY_COMMIT: "",
+        GITHUB_ACTIONS: "true",
+        GITHUB_EVENT_NAME: "pull_request",
+        ...environment,
+      },
+    });
+  const skipped = run({});
+  assert.equal(skipped.status, 0, skipped.stderr);
+  assert.match(skipped.stdout, /::notice.*Skipped check:starter-reasons/);
+  assert.match(skipped.stdout, /protected Template-owned files workflow/);
+  assert.doesNotMatch(skipped.stdout, /Checked reasons/);
+  for (const environment of [
+    { GITHUB_ACTIONS: "false" },
+    { GITHUB_EVENT_NAME: "pull_request_target" },
+    { TEMPLATE_READ_TOKEN: "test-token" },
+    { GH_TOKEN: "test-token" },
+    { TEMPLATE_SYNC_VERIFY_COMMIT: "a".repeat(40) },
+  ]) {
+    const failed = run(environment);
+    assert.equal(failed.status, 1, failed.stdout + failed.stderr);
+    assert.doesNotMatch(failed.stdout, /::notice/);
+  }
+});
+
+test("CI runs the full check with a local or reachable baseline", async (context) => {
+  const { project, template, start } = await createProject(context);
+  const baseline = await templateCommit({
+    template,
+    message: "Change the starter",
+    files: { "src/app.txt": "new baseline\n" },
+  });
+  for (const commit of [start, baseline]) {
+    await write(project, {
+      "scripts/template-paths.json": json({
+        ...TEMPLATE_PATHS,
+        sharedStarter: ["src/"],
+      }),
+      "template-version.json": json({ template, commit, skipped: [] }),
+      "src/app.txt": "project change\n",
+    });
+    const result = spawnSync(process.execPath, ["scripts/check-starter.ts"], {
+      cwd: project,
+      encoding: "utf8",
+      env: {
+        ...GIT_ENVIRONMENT,
+        GITHUB_ACTIONS: "true",
+        GITHUB_EVENT_NAME: "pull_request",
+        TEMPLATE_READ_TOKEN: "",
+        GH_TOKEN: "",
+        TEMPLATE_SYNC_VERIFY_COMMIT: "",
+      },
+    });
+    assert.equal(result.status, 1, result.stdout + result.stderr);
+    assert.match(result.stderr, /src\/app.txt: Record why/);
+    assert.doesNotMatch(result.stdout, /::notice/);
+  }
+});
+
+test("a token fetch uses HTTPS for GitHub SSH template URLs", async (context) => {
+  for (const url of [
+    "git@github.com:example/template.git",
+    "ssh://git@github.com/example/template.git",
+  ]) {
+    const { project, template } = await createProject(context);
+    const baseline = await templateCommit({
+      template,
+      message: "Add a baseline",
+      files: { "new.txt": "baseline\n" },
+    });
+    // Only the HTTPS URL can reach this local repository.
+    git(
+      project,
+      "config",
+      `url.${template}.insteadOf`,
+      "https://github.com/example/template.git",
+    );
+    await write(project, {
+      "template-version.json": json({
+        template: url,
+        commit: baseline,
+        skipped: [],
+      }),
+    });
+    const result = spawnSync(process.execPath, ["scripts/check-starter.ts"], {
+      cwd: project,
+      encoding: "utf8",
+      env: {
+        ...GIT_ENVIRONMENT,
+        TEMPLATE_READ_TOKEN: "test-token",
+        TEMPLATE_SYNC_VERIFY_COMMIT: "",
+      },
+    });
+    assert.equal(result.status, 0, result.stdout + result.stderr);
+    assert.match(result.stdout, /Checked reasons/);
+    assert.equal(git(project, "rev-parse", `${baseline}^{commit}`), baseline);
+  }
+});

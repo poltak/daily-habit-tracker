@@ -13,6 +13,7 @@ function git(root: string, ...args: string[]) {
     cwd: root,
     encoding: "utf8",
     maxBuffer: 32 * 1024 * 1024,
+    stdio: "pipe",
   });
 }
 
@@ -35,6 +36,8 @@ function api(route: string) {
   );
 }
 
+class TemplateBaselineUnavailable extends Error {}
+
 function templateTree(root: string, version: VersionFile): Map<string, string> {
   if (!/^[a-f0-9]{40}$/.test(version.commit)) {
     throw new Error(
@@ -49,28 +52,41 @@ function templateTree(root: string, version: VersionFile): Map<string, string> {
         `${VERSION_FILE}: template must name the template repository.`,
       );
     }
-    execFileSync(
-      "git",
-      [
-        "-c",
-        "credential.helper=",
-        "-c",
-        "credential.helper=!gh auth git-credential",
-        "fetch",
-        "--no-tags",
-        version.template,
-        version.commit,
-      ],
-      {
-        cwd: root,
-        stdio: "pipe",
-        env: {
-          ...process.env,
-          GH_TOKEN: process.env.TEMPLATE_READ_TOKEN || process.env.GH_TOKEN,
-          GIT_TERMINAL_PROMPT: "0",
+    const token = process.env.TEMPLATE_READ_TOKEN || process.env.GH_TOKEN;
+    const url = token
+      ? version.template
+          .replace(/^git@github\.com:/, "https://github.com/")
+          .replace(/^ssh:\/\/git@github\.com\//, "https://github.com/")
+      : version.template;
+    try {
+      execFileSync(
+        "git",
+        [
+          "-c",
+          "credential.helper=",
+          "-c",
+          "credential.helper=!gh auth git-credential",
+          "fetch",
+          "--no-tags",
+          url,
+          version.commit,
+        ],
+        {
+          cwd: root,
+          stdio: "pipe",
+          env: {
+            ...process.env,
+            GH_TOKEN: token,
+            GIT_TERMINAL_PROMPT: "0",
+          },
         },
-      },
-    );
+      );
+    } catch (error) {
+      throw new TemplateBaselineUnavailable(
+        "Cannot fetch the template baseline. Check template access and TEMPLATE_READ_TOKEN.",
+        { cause: error },
+      );
+    }
   }
   return new Map(
     git(root, "ls-tree", "-r", "-z", version.commit)
@@ -246,7 +262,20 @@ if (
     );
     console.log(`Checked reasons for ${count} changed shared starter files.`);
   } catch (error) {
-    console.error(error instanceof Error ? error.message : String(error));
-    process.exitCode = 1;
+    if (
+      error instanceof TemplateBaselineUnavailable &&
+      process.env.GITHUB_ACTIONS === "true" &&
+      process.env.GITHUB_EVENT_NAME !== "pull_request_target" &&
+      !process.env.TEMPLATE_READ_TOKEN &&
+      !process.env.GH_TOKEN &&
+      !process.env.TEMPLATE_SYNC_VERIFY_COMMIT
+    ) {
+      console.log(
+        "::notice title=Template baseline unavailable::Skipped check:starter-reasons because the template baseline is not local and the fetch failed without a token. The protected Template-owned files workflow checks pull requests with TEMPLATE_READ_TOKEN. Set that secret in this project repository, or run pnpm run check:starter-reasons locally with template access.",
+      );
+    } else {
+      console.error(error instanceof Error ? error.message : String(error));
+      process.exitCode = 1;
+    }
   }
 }
