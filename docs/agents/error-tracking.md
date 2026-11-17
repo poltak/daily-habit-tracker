@@ -24,6 +24,8 @@ values in `details`. Never put passwords, session tokens, or credentials there.
 
 A key must name an operation on a route pattern. It must not contain a record id or a feature-specific path.
 
+In a Logic that renders on more than one route, take the frontend route pattern for the `key` from the router match, as `routes.tsx` does with `matchRoutes` for `render:` keys. Do not write the pattern as a fixed string.
+
 Use one stable `key` for one operation on one route pattern. A later capture with the
 same key updates the open row's message, level, details, last-seen time, and
 count. It updates the same toast ID and restarts its stock timeout. A capture
@@ -73,6 +75,10 @@ Automatic request captures cover network failures and 5xx responses. They use a 
   failure so `executeTask` sets that error. The Logic must call
   `resolve(operationKey)` after success. Other calls keep automatic capture.
   The client removes `capture` before it calls the transport.
+- `AuthLogic.checkSession()` turns off automatic capture while signed out.
+  The session gate shows a failed initial check on the page. When a signed-in
+  user refreshes the session, the request keeps automatic capture and
+  resolution, because the session gate keeps the current page open.
 
 A failed [optimistic save](optimistic-ui.md) must correct its UI state. Call
 `capture()` only when `isReportableApiFailure(failure)` returns `true`.
@@ -133,5 +139,3 @@ The template has no scheduled job mechanism. Retention is a project choice.
 A project can add a scheduled deletion of resolved or dismissed rows whose
 closing time is more than 90 days old. Keep open rows until the work resolves,
 the user dismisses them, or the account is deleted.
-
-Take the route pattern from the router match. Do not write it as a fixed string in a Logic that renders on more than one route.
