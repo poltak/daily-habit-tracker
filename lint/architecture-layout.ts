@@ -268,8 +268,6 @@ export const fileLayout: Rule<ArchitectureOptions> = {
   },
 };
 
-const startOf = (node: AstNode) => node.range?.[0] ?? node.start;
-
 const isTransactionCall = (node: CallExpression) =>
   isDepsMember(node.callee, "transaction");
 
@@ -312,14 +310,25 @@ export const transactionScope: Rule<ArchitectureOptions> = {
       return {};
     }
     let enclosingTransactionCalls = 0;
-    // `this.deps.services.logger` is visited as its object after the member
-    // that names the Service, so the allowed objects are found by position.
-    const allowedServices = new Set<number | undefined>();
-
     return {
       CallExpression(node: CallExpression) {
         if (isTransactionCall(node)) {
           enclosingTransactionCalls += 1;
+        }
+        if (enclosingTransactionCalls > 0) {
+          let member = node.callee;
+          while (member?.type === "MemberExpression") {
+            if (isDepsMember(member.object, "services")) {
+              if (
+                member.computed ||
+                !(options.coreServices ?? []).includes(member.property?.name)
+              ) {
+                context.report({ node, messageId: "service" });
+              }
+              break;
+            }
+            member = member.object!;
+          }
         }
         if (
           file?.role === "storage" &&
@@ -342,20 +351,6 @@ export const transactionScope: Rule<ArchitectureOptions> = {
         }
         if (isDepsMember(node, "storage")) {
           context.report({ node, messageId: "outside" });
-        }
-        if (isDepsMember(node.object, "services") && !node.computed) {
-          const name = node.property.name;
-          if (
-            (options.coreServices ?? []).some((service) => service === name)
-          ) {
-            allowedServices.add(startOf(node.object));
-          }
-        }
-        if (
-          isDepsMember(node, "services") &&
-          !allowedServices.has(startOf(node))
-        ) {
-          context.report({ node, messageId: "service" });
         }
       },
     };
