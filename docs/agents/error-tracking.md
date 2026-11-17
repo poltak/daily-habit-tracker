@@ -115,7 +115,7 @@ Both parts are in `registry.json`.
 
 `ErrorHistory` has no heading. A caller can put it in a `Frame` with a
 `FrameHeader` and `FrameTitle`. Set `emptyState="compact"` to show one muted
-line without a card or padding when no rows match. An empty list also hides
+line without a card or padding when no rows match. An empty list in compact mode also hides
 the filters. Omit the prop to keep the full empty state.
 
 ErrorsLogic keeps a local display ID when the server assigns the stored ID.

@@ -102,6 +102,10 @@ An unavailable player shows only the border-color baseline and the text 'Audio u
 It has no seek slider and no time readout. Use the audiocn player hook in an audio Service
 or an approved registry integration when the app needs media playback.
 
+`ErrorHistory` has no heading. A caller can supply a `FrameHeader` and
+`FrameTitle`. Set `emptyState="compact"` for one muted line without extra
+padding when the list is empty. Omit it to keep the full empty state.
+
 `routes.tsx` is editable app wiring in `sharedStarter`. A project changes its
 routes and signed-in layout there. The session gate wraps protected routes.
 `ComponentLibraryPage` accepts `sections` for a project gallery and `header`
