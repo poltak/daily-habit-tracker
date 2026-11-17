@@ -127,7 +127,12 @@ export function AudioPlayer({
           }
         />
       </div>
-      <span className="text-xs text-muted-foreground tabular-nums whitespace-nowrap">
+      <span
+        className={cn(
+          "text-xs text-muted-foreground tabular-nums",
+          timeLabel === undefined ? "whitespace-nowrap" : "min-w-0 text-end",
+        )}
+      >
         {timeLabel === undefined
           ? `${formatTime(position / 1000)} / ${formatTime(duration / 1000)}`
           : timeLabel}
