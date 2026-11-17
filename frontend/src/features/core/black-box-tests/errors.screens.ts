@@ -178,6 +178,7 @@ test("error history states", async ({ page }) => {
   ]);
 });
 
+// errors-logic.test.ts checks that a failed offline sync adds no history toast.
 test("offline history has no second toast", async ({ page }) => {
   await captureScreens(page, [
     {
