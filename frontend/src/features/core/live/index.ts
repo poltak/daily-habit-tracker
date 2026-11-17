@@ -1,4 +1,4 @@
-import { BrowserConnectionService } from "../services/browser-connection-service.js";
+import { BrowserConnectionService } from "../../connection/services/browser-connection-service.js";
 import {
   createApiClient,
   type ApiClientProps,

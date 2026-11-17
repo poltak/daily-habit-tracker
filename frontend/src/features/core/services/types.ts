@@ -19,7 +19,3 @@ export interface ErrorCaptureServiceInterface {
   forgetRetry(key: string): Promise<void>;
   listen(listener: EventListener<ErrorCaptureEvent>): Unsubscribe;
 }
-
-export interface ConnectionServiceInterface {
-  listenOnline(listener: () => void): Unsubscribe;
-}
