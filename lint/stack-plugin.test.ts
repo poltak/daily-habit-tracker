@@ -159,9 +159,43 @@ test("requires encodeApiParam for each path parameter in the frontend", async (c
     "frontend/src/features/notes/ui/other.ts: stack(encode-api-params)",
     "frontend/src/features/notes/ui/raw.ts: stack(encode-api-params)",
     "frontend/src/features/notes/ui/request-raw.ts: stack(encode-api-params)",
-    "frontend/src/features/notes/ui/spread.ts: stack(encode-api-params)",
     "frontend/src/features/notes/ui/variable-raw.ts: stack(encode-api-params)",
   ]);
+});
+
+test("resolves constant aliases and checks known spreads", async (context) => {
+  const cases: Record<string, string> = {
+    alias:
+      "const encoded = encodeURIComponent(id); const next = encoded; return client.get({ param: { id: next } });",
+    helper:
+      "const encoded = encodeApiParam(id); return client.get({ param: { id: encoded } });",
+    raw: "const raw = id; return client.get({ param: { id: raw } });",
+    mutable:
+      "let encoded = encodeApiParam(id); return client.get({ param: { id: encoded } });",
+    spread:
+      "const param = { id: encodeApiParam(id) }; return client.get({ param: { ...param } });",
+    rawSpread: "const raw = { id }; return client.get({ param: { ...raw } });",
+    methodSpread: "return client.get({ param: { ...this.param() } });",
+    mixed: "return client.get({ param: { ...this.param(), id } });",
+    shadow:
+      "const encoded = encodeApiParam(id); { const encoded = id; return client.get({ param: { id: encoded } }); }",
+  };
+  const problems = await lint(
+    context,
+    Object.fromEntries(
+      Object.entries(cases).map(([name, body]) => [
+        `frontend/src/features/notes/ui/${name}.ts`,
+        `export function run(client: any, id: string) { ${body} }`,
+      ]),
+    ),
+  );
+  assert.deepEqual(
+    problems,
+    ["mixed", "mutable", "raw", "rawSpread", "shadow"].map(
+      (name) =>
+        `frontend/src/features/notes/ui/${name}.ts: stack(encode-api-params)`,
+    ),
+  );
 });
 
 test("allows the zod validator only in core handlers", async (context) => {

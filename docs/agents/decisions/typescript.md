@@ -42,3 +42,9 @@
   could run the same rules. Rules about technology choices sit in their own
   plugin, apart from rules about the architecture's shape. oxlint marks its JS
   plugin support as alpha, so recheck these rules when upgrading oxlint.
+
+- **The path-parameter rule checks values it can trace.** It follows constant
+  aliases in the same scope and checks object spreads when their object is
+  known. It does not infer values returned by a method or an unknown spread.
+  Those helpers must encode their own values. Explicit parameter values still
+  need encoding beside an unknown spread.

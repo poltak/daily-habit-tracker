@@ -168,6 +168,23 @@ const isRequestObject = (node: AstNode | null | undefined) =>
   node?.type === "ObjectExpression" &&
   (node.properties ?? []).some((member) => isParamObjectKey(member));
 
+const scopeOf = (node: Node): Node => {
+  let scope = node.parent;
+  while (
+    scope?.parent &&
+    ![
+      "BlockStatement",
+      "Program",
+      "ArrowFunctionExpression",
+      "FunctionExpression",
+      "FunctionDeclaration",
+    ].includes(scope.type)
+  ) {
+    scope = scope.parent;
+  }
+  return scope ?? node;
+};
+
 const encodeApiParams: Rule = {
   meta: {
     type: "problem",
@@ -189,17 +206,46 @@ const encodeApiParams: Rule = {
       return {};
     }
 
-    const check = (params: AstNode | null | undefined) => {
-      if (params?.type !== "ObjectExpression") {
+    const constants = new Map<Node, Map<string, AstNode | null | undefined>>();
+    const pending: AstNode[] = [];
+    const resolve = (
+      value: AstNode | null | undefined,
+      scope: Node,
+      seen = new Set<string>(),
+    ): AstNode | null | undefined => {
+      if (value?.type !== "Identifier" || !value.name || seen.has(value.name)) {
+        return value;
+      }
+      const init = constants.get(scope)?.get(value.name);
+      if (!init) {
+        return value;
+      }
+      seen.add(value.name);
+      return resolve(init, scope, seen);
+    };
+    const checked = new Set<AstNode>();
+    const check = (
+      params: AstNode | null | undefined,
+      scope: Node,
+      seen = checked,
+    ) => {
+      params = resolve(params, scope);
+      if (params?.type !== "ObjectExpression" || seen.has(params)) {
         return;
       }
+      seen.add(params);
       for (const member of params.properties ?? []) {
-        const value = member.value;
+        if (member.type === "SpreadElement") {
+          check(member.argument, scope, seen);
+          continue;
+        }
+        const value = resolve(member.value, scope);
         const encoded =
-          member.type === "Property" &&
           value?.type === "CallExpression" &&
           value.callee?.type === "Identifier" &&
-          value.callee.name === "encodeApiParam";
+          ["encodeApiParam", "encodeURIComponent"].includes(
+            value.callee.name ?? "",
+          );
         if (!encoded) {
           context.report({ node: member, messageId: "encode" });
         }
@@ -209,19 +255,38 @@ const encodeApiParams: Rule = {
     return {
       Property(node: Property) {
         if (!node.computed && (node.key.name ?? node.key.value) === "param") {
-          check(node.value);
+          if (node.value) {
+            pending.push(node.value);
+          }
         }
       },
       // A call can take `{ param }`, with the object made before the call.
       // A variable with that name can also hold the whole request,
       // `{ param: { … } }`, and `Property` checks its `param` already.
+      "Program:exit"() {
+        for (const params of pending) {
+          check(params, scopeOf(params));
+        }
+      },
       VariableDeclarator(node: VariableDeclarator) {
+        if (
+          node.id.type === "Identifier" &&
+          node.id.name &&
+          (node.parent as Node & { kind?: string })?.kind === "const"
+        ) {
+          const scope = scopeOf(node);
+          const values = constants.get(scope) ?? new Map();
+          values.set(node.id.name, node.init);
+          constants.set(scope, values);
+        }
         if (
           node.id.type === "Identifier" &&
           node.id.name === "param" &&
           !isRequestObject(node.init)
         ) {
-          check(node.init);
+          if (node.init) {
+            pending.push(node.init);
+          }
         }
       },
     };
