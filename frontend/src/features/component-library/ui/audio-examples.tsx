@@ -83,10 +83,27 @@ export function AudioExamples({ logic }: { logic: ComponentLibraryLogic }) {
               getLevel={() => logic.sampleAudioLevel()}
             />
           </div>
-          <div className="grid gap-2">
+          <section aria-label="Audio player" className="grid gap-2">
             <h3 className="text-sm font-medium">Audio player</h3>
             <AudioPlayer
               label="Sample audio position"
+              bars={BARS}
+              durationMs={60000}
+              positionMs={state.audioPositionMs}
+              playing={state.audioPlaying}
+              onToggle={() => logic.toggleAudio()}
+              onSeek={(position) => logic.seekAudio(position)}
+            />
+          </section>
+          <section
+            aria-label="Audio player with a custom time label"
+            className="grid gap-2"
+          >
+            <h3 className="text-sm font-medium">
+              Audio player with a custom time label
+            </h3>
+            <AudioPlayer
+              label="Recording audio time"
               bars={BARS}
               durationMs={60000}
               positionMs={state.audioPositionMs}
@@ -95,7 +112,7 @@ export function AudioExamples({ logic }: { logic: ComponentLibraryLogic }) {
               onToggle={() => logic.toggleAudio()}
               onSeek={(position) => logic.seekAudio(position)}
             />
-          </div>
+          </section>
           <div className="grid gap-2">
             <h3 className="text-sm font-medium">Unavailable audio</h3>
             <AudioPlayer
