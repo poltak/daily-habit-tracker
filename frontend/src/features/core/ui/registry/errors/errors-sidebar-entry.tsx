@@ -8,6 +8,7 @@ import { Button } from "../../coss/button.js";
 import {
   SidebarMenu,
   SidebarMenuButton,
+  SidebarMenuBadge,
   SidebarMenuItem,
   useSidebar,
 } from "../../coss/sidebar.js";
@@ -33,12 +34,16 @@ export function ErrorsSidebarEntry() {
                 }}
               >
                 <TriangleAlertIcon aria-hidden="true" />
-                {count > 0 && <Badge variant="warning">{count}</Badge>}
               </SidebarMenuButton>
             }
           />
           <TooltipPopup>Error history</TooltipPopup>
         </Tooltip>
+        {count > 0 && (
+          <SidebarMenuBadge>
+            <Badge variant="warning">{count}</Badge>
+          </SidebarMenuBadge>
+        )}
       </SidebarMenuItem>
     </SidebarMenu>
   );
