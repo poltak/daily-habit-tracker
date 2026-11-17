@@ -27,6 +27,43 @@ function setupTest(params: LogicTestParams = {}) {
 }
 
 describe("Error delivery", () => {
+  it("shows a retry toast when the history API is unavailable", async () => {
+    const { logic, backend, transport } = await setupTest();
+    const notices: { actionProps?: { onClick?: () => void } }[] = [];
+    onTestFinished(
+      toastManager[" subscribe"]((event) => {
+        if (event.action === "add") {
+          notices.push(event.options);
+        }
+      }),
+    );
+    expect(logic.state.errors).toEqual([]);
+    expect(
+      await backend.db.selectFrom("trackedError").selectAll().execute(),
+    ).toEqual([]);
+    transport.failNextRequestAtGateway(503);
+    const capture = logic.capture(REPORT);
+    expect(logic.state.syncState).toEqual("running");
+    await capture;
+    expect(logic.state.syncState).toEqual("error");
+    expect(notices).toMatchObject([
+      { title: REPORT.title },
+      {
+        title: '"The export failed" could not be saved to history',
+        actionProps: { children: "Retry history" },
+      },
+    ]);
+    expect(
+      await backend.db.selectFrom("trackedError").selectAll().execute(),
+    ).toEqual([]);
+    notices[1]?.actionProps?.onClick?.();
+    await logic.sync();
+    expect(logic.state.syncState).toEqual("success");
+    expect(
+      await backend.db.selectFrom("trackedError").select("key").execute(),
+    ).toEqual([{ key: REPORT.key }]);
+  });
+
   for (const operation of ["capture", "dismiss"] as const) {
     it(`does not show a ${operation} failure after cleanup`, async () => {
       const { logic, backend, transport } = await setupTest();
@@ -187,7 +224,7 @@ describe("Error delivery", () => {
   });
 
   it("keeps a failed resolution in the send queue without adding history", async () => {
-    const { logic, backend, transport } = await setupTest();
+    const { logic, frontend, backend, transport } = await setupTest();
     await logic.capture(REPORT);
     const before = await backend.db
       .selectFrom("trackedError")
@@ -207,14 +244,13 @@ describe("Error delivery", () => {
     await resolving;
     expect(logic.state.syncState).toEqual("error");
     expect(logic.state.errors).toHaveLength(1);
-    expect(notices).toMatchObject([
-      { title: '"The export failed" could not be saved to history' },
-    ]);
+    expect(notices).toEqual([]);
     expect(
       await backend.db.selectFrom("trackedError").selectAll().execute(),
     ).toEqual(before);
     transport.goOnline();
-    notices[0]?.actionProps?.onClick?.();
+    frontend.services.connection.goOnline();
+    expect(logic.state.syncState).toEqual("running");
     await logic.sync();
     expect(logic.state.syncState).toEqual("success");
     expect(

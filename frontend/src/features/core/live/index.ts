@@ -1,3 +1,4 @@
+import { BrowserConnectionService } from "../services/browser-connection-service.js";
 import {
   createApiClient,
   type ApiClientProps,
@@ -53,6 +54,7 @@ export function createApp({
     passkeys: new BrowserPasskeyService(),
     theme: new BrowserThemeService(),
     timers: new BrowserTimerService(),
+    connection: new BrowserConnectionService(),
     windowFocus: new BrowserWindowFocusService(),
   };
 

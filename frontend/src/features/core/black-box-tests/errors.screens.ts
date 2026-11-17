@@ -178,6 +178,28 @@ test("error history states", async ({ page }) => {
   ]);
 });
 
+test("offline history has no second toast", async ({ page }) => {
+  await captureScreens(page, [
+    {
+      route: "/notes",
+      url: "/notes",
+      state: "errors-offline-no-history-toast",
+      offlineBeforeSteps: true,
+      steps: [
+        {
+          role: "button",
+          name: "Toggle Sidebar",
+          action: "click",
+          width: "phone",
+        },
+        { role: "dialog", name: "Sidebar", action: "waitFor", width: "phone" },
+        { role: "button", name: "Sign out", action: "click" },
+        { role: "alert", name: "", action: "waitFor" },
+      ],
+    },
+  ]);
+});
+
 test("request failure toast", async ({ page }) => {
   await captureScreens(page, [
     {

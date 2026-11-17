@@ -1,3 +1,4 @@
+import { FakeConnectionService } from "../services/fake-connection-service.js";
 import { createApiClient } from "../../api/client/api-client.js";
 import type { App, NavigationLockEvent, PageNoticeEvent } from "../types.js";
 import { EventEmitter } from "@app/common/features/core/events/event-emitter";
@@ -39,6 +40,7 @@ export interface TestApp extends App {
     /** Repeating timers that a test fires by hand. */
     timers: FakeTimerService;
     windowFocus: FakeWindowFocusService;
+    connection: FakeConnectionService;
   };
 }
 
@@ -74,6 +76,7 @@ export function createApp({
       timers: new FakeTimerService(),
       // The page's origin is the one of the backend in these tests.
       passkeys: new SoftPasskeyService({ origin: new URL(baseUrl).origin }),
+      connection: new FakeConnectionService(),
       windowFocus: new FakeWindowFocusService(),
     },
     apiAccessEvents,

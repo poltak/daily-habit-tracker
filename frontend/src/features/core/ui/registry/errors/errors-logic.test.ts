@@ -98,14 +98,29 @@ describe("ErrorsLogic", () => {
 
   it("keeps an offline capture and saves it after the connection returns without a report loop", async () => {
     const { logic, frontend, backend, transport } = await setupTest();
+    const notices: unknown[] = [];
+    onTestFinished(
+      toastManager[" subscribe"]((event) => {
+        if (event.action === "add") {
+          notices.push(event.options);
+        }
+      }),
+    );
+    expect(logic.state.syncState).toEqual("success");
+    expect(await readErrors(backend.db)).toEqual([]);
     transport.goOffline();
-    await frontend.services.errorCapture.capture(REPORT);
+    const capturing = frontend.services.errorCapture.capture(REPORT);
+    expect(logic.state.syncState).toEqual("running");
+    await capturing;
     expect(logic.state.syncState).toEqual("error");
     expect(logic.state.syncError).toContain("No connection");
     expect(logic.state.errors).toHaveLength(1);
     expect(await readErrors(backend.db)).toEqual([]);
+    expect(notices).toMatchObject([{ title: REPORT.title }]);
     transport.goOnline();
-    await logic.load();
+    frontend.services.connection.goOnline();
+    expect(logic.state.syncState).toEqual("running");
+    await logic.sync();
     expect(logic.state.syncState).toEqual("success");
     expect(logic.state.syncError).toEqual(null);
     expect(logic.state.errors).toHaveLength(1);

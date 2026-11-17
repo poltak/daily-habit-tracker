@@ -15,7 +15,10 @@ import type { ThemeServiceInterface } from "../settings/services/types.js";
 import type { SettingsStorage } from "../settings/storage/settings-storage.js";
 import type { TimerServiceInterface } from "../timers/services/types.js";
 import type { WindowFocusServiceInterface } from "../window-focus/services/types.js";
-import type { ErrorCaptureServiceInterface } from "./services/types.js";
+import type {
+  ConnectionServiceInterface,
+  ErrorCaptureServiceInterface,
+} from "./services/types.js";
 
 export interface FrontendStorage {
   days: DaysStorage;
@@ -41,6 +44,7 @@ export interface FrontendServices extends FrontendCoreServices {
   theme: ThemeServiceInterface;
   timers: TimerServiceInterface;
   windowFocus: WindowFocusServiceInterface;
+  connection: ConnectionServiceInterface;
 }
 
 /** What the owner waits for before leaving a page. It sets the text of the notice. */
