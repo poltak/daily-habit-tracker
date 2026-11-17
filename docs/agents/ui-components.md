@@ -258,10 +258,10 @@ runs it too.
 
 ## Chat and drag and drop
 
-The template includes stock coss chat. Motion is pinned to 14.0.0. Import chat
-parts from coss/chat/. The gallery shows incoming and outgoing messages and
-the typing indicator. Markdown is not installed. react-markdown and remark-gfm
-need approval.
+The template includes stock coss chat. Motion is pinned in frontend/package.json.
+Import chat parts from coss/chat/. The gallery shows incoming and outgoing
+messages and the typing indicator. Markdown is not installed. react-markdown
+and remark-gfm need approval.
 
 Use registry/sortable/sortable-list.tsx for a vertical sortable list. Supply
 items, getId, getLabel, renderItem, and onReorder. IDs must be unique and stable.
