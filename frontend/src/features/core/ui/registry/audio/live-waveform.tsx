@@ -1,3 +1,4 @@
+import { cn } from "../../coss/lib/utils.js";
 import { useEffect, useEffectEvent, useRef } from "react";
 import { useReducedMotion } from "../../vendor/audiocn/hooks/use-reduced-motion.js";
 import { useVisibility } from "../../vendor/audiocn/hooks/use-visibility.js";
@@ -14,6 +15,7 @@ import type {
 
 export interface LiveWaveformProps {
   label: string;
+  className?: string;
   getLevel?: () => number;
   source?: FrameSource<VisualFrame>;
   paused?: boolean;
@@ -24,6 +26,7 @@ const BAR_COUNT = 100;
 
 export function LiveWaveform({
   label,
+  className,
   getLevel,
   source,
   paused = false,
@@ -183,7 +186,10 @@ export function LiveWaveform({
       role="img"
       aria-label={label}
       data-paused={paused || undefined}
-      className="block h-10 w-full text-primary data-paused:text-muted-foreground"
+      className={cn(
+        "block h-8 w-full min-w-0 flex-1 text-primary data-paused:text-muted-foreground",
+        className,
+      )}
     />
   );
 }

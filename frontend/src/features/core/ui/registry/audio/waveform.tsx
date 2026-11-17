@@ -1,9 +1,11 @@
+import { cn } from "../../coss/lib/utils.js";
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { resampleLevels } from "../../vendor/audiocn/lib/audio/bands.js";
 import { clamp } from "../../vendor/audiocn/lib/audio/decibels.js";
 
 export interface WaveformProps {
   label: string;
+  className?: string;
   bars: readonly number[];
   durationMs?: number;
   positionMs?: number;
@@ -14,6 +16,7 @@ const EMPTY_MARKS: readonly number[] = [];
 
 export function Waveform({
   label,
+  className,
   bars,
   durationMs = 0,
   positionMs = 0,
@@ -88,7 +91,7 @@ export function Waveform({
     <svg
       ref={svgRef}
       role="img"
-      className="block h-10 w-full fill-none"
+      className={cn("block h-8 w-full min-w-0 flex-1 fill-none", className)}
       viewBox="0 0 1 40"
       preserveAspectRatio="none"
       aria-label={label}
