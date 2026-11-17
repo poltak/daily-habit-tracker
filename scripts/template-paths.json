@@ -434,6 +434,7 @@
     "frontend/src/features/core/tests/index.ts",
     "frontend/src/features/core/tests/memory-key-value-store.ts",
     "frontend/src/features/core/tests/test-owner.ts",
+    "frontend/src/features/connection/services/",
     "frontend/src/features/core/types.ts",
     "frontend/src/features/window-focus/services/browser-window-focus-service.ts",
     "frontend/src/features/window-focus/services/fake-window-focus-service.ts",
