@@ -65,9 +65,7 @@ export class ErrorsPageObject {
   }
 
   get openCount(): Locator {
-    return this.page.getByRole("button", {
-      name: /^Error history, [1-9]\d* open$/,
-    });
+    return this.page.getByLabel("Open error count", { exact: true });
   }
 
   get toast(): Locator {

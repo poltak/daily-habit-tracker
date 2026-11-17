@@ -43,9 +43,9 @@ test("captures window errors and rejected promises without an outside error serv
       exact: true,
     }),
   ).toBeVisible();
-  await expect(
-    page.getByRole("button", { name: "Error history, 2 open", exact: true }),
-  ).toHaveText("2");
+  await expect(page.getByLabel("Open error count", { exact: true })).toHaveText(
+    "2",
+  );
   await page
     .getByRole("button", { name: "Error history, 2 open", exact: true })
     .click();
