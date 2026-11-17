@@ -410,6 +410,7 @@
     "frontend/src/features/auth/black-box-tests/sign-up.spec.ts",
     "frontend/src/features/auth/types.ts",
     "frontend/src/features/auth/ui/auth-context.tsx",
+    "frontend/src/features/auth/ui/auth-logic-session-capture.test.ts",
     "frontend/src/features/auth/ui/auth-logic.test.ts",
     "frontend/src/features/auth/ui/auth-logic.ts",
     "frontend/src/features/auth/ui/login-page.tsx",
