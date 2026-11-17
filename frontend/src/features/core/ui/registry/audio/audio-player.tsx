@@ -101,7 +101,7 @@ export function AudioPlayer({
         />
         <TooltipPopup side="bottom">{action}</TooltipPopup>
       </Tooltip>
-      <div className="grid min-w-0 flex-1 gap-2" onKeyDownCapture={seekWithKey}>
+      <div className="grid flex-1 gap-2" onKeyDownCapture={seekWithKey}>
         <Waveform
           label={`${label} waveform`}
           bars={bars}

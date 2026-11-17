@@ -1,9 +1,10 @@
 import type { Locator, Page } from "@playwright/test";
 
-type ScreenLocator =
+type ScreenLocator = (
   | { role: Parameters<Page["getByRole"]>[0]; name: string }
   | { label: string }
-  | { name: string };
+  | { name: string }
+) & { within?: { role: Parameters<Page["getByRole"]>[0]; name: string } };
 
 export type ScreenStep = (
   | { action: "back" }
@@ -18,13 +19,19 @@ export type ScreenStep = (
 ) & { width?: "desktop" | "phone" };
 
 function screenLocator(page: Page, locator: ScreenLocator): Locator {
+  const root = locator.within
+    ? page.getByRole(locator.within.role, {
+        name: locator.within.name,
+        exact: true,
+      })
+    : page;
   if ("role" in locator) {
-    return page.getByRole(locator.role, { name: locator.name, exact: true });
+    return root.getByRole(locator.role, { name: locator.name, exact: true });
   }
   if ("label" in locator) {
-    return page.getByLabel(locator.label, { exact: true });
+    return root.getByLabel(locator.label, { exact: true });
   }
-  return page.getByText(locator.name, { exact: true });
+  return root.getByText(locator.name, { exact: true });
 }
 
 export async function runScreenSteps(
