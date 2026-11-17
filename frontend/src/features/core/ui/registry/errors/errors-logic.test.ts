@@ -129,6 +129,25 @@ describe("ErrorsLogic", () => {
     ]);
   });
 
+  it("retries after a reconnect during an active history send", async () => {
+    const { logic, frontend, backend, transport } = await setupTest();
+    expect(logic.state.syncState).toEqual("success");
+    expect(await readErrors(backend.db)).toEqual([]);
+    transport.goOffline();
+    const capturing = logic.capture(REPORT);
+    expect(logic.state.syncState).toEqual("running");
+    expect(logic.state.errors).toMatchObject([{ key: REPORT.key, count: 1 }]);
+    transport.goOnline();
+    frontend.services.connection.goOnline();
+    await capturing;
+    expect(logic.state.syncState).toEqual("success");
+    expect(logic.state.syncError).toEqual(null);
+    expect(logic.state.errors).toHaveLength(1);
+    expect(await readErrors(backend.db)).toMatchObject([
+      { key: REPORT.key, count: 1 },
+    ]);
+  });
+
   it("captures request failures with their request ID and resolves them when the same request succeeds", async () => {
     const { logic, frontend, backend, transport } = await setupTest();
     const refused = await frontend.api.session.$post({

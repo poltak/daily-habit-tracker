@@ -53,6 +53,7 @@ export class ErrorsLogic extends Logic<ErrorsProps, ErrorsState> {
   private readonly serverIds = new Map<string, string>();
   private historyLoaded = false;
   private readonly earlyResolutions = new Set<string>();
+  private syncAfterReconnect = false;
   private syncPromise: Promise<void> | undefined;
 
   constructor(deps: ErrorsProps) {
@@ -77,7 +78,11 @@ export class ErrorsLogic extends Logic<ErrorsProps, ErrorsState> {
   protected override async onInitialize(): Promise<void> {
     this.registerCleanup(
       this.deps.services.connection.listenOnline(() => {
-        void this.sync();
+        if (this.state.syncState === "running") {
+          this.syncAfterReconnect = true;
+        } else {
+          void this.sync();
+        }
       }),
     );
     this.registerCleanup(
@@ -328,6 +333,11 @@ export class ErrorsLogic extends Logic<ErrorsProps, ErrorsState> {
       }
       if (!rejected) {
         this.closeToast("history-sync");
+      }
+    }).then(async () => {
+      if (this.syncAfterReconnect && !this.signal.aborted) {
+        this.syncAfterReconnect = false;
+        await this.sync();
       }
     });
     return this.syncPromise;
