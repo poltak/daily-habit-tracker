@@ -114,9 +114,7 @@ The component library shows `ErrorHistory` with fake records for all levels.
 Both parts are in `registry.json`.
 
 `ErrorHistory` has no heading. A caller can put it in a `Frame` with a
-`FrameHeader` and `FrameTitle`. Set `emptyState="compact"` to show one muted
-line without a card or padding when no rows match. An empty list in compact mode also hides
-the filters. Omit the prop to keep the full empty state.
+`FrameHeader` and `FrameTitle`. Set `emptyState="compact"` to show one muted line, with no card, when no rows show. With no errors, it also hides the filters. When filters hide all rows, the filters stay and the line says 'No errors match these filters'.
 
 ErrorsLogic keeps a local display ID when the server assigns the stored ID.
 ErrorHistory uses it as the row key so a send does not replace a focused control.

@@ -103,8 +103,7 @@ It has no seek slider and no time readout. Use the audiocn player hook in an aud
 or an approved registry integration when the app needs media playback.
 
 `ErrorHistory` has no heading. A caller can supply a `FrameHeader` and
-`FrameTitle`. Set `emptyState="compact"` for one muted line without extra
-padding when the list is empty. Omit it to keep the full empty state.
+`FrameTitle`. Set `emptyState="compact"` to show one muted line, with no card, when no rows show. With no errors, it also hides the filters. When filters hide all rows, the filters stay and the line says 'No errors match these filters'.
 
 `routes.tsx` is editable app wiring in `sharedStarter`. A project changes its
 routes and signed-in layout there. The session gate wraps protected routes.
