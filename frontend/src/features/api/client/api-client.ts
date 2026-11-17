@@ -1,9 +1,31 @@
 import type { ApiType } from "backend/api";
-import { hc } from "hono/client";
+import { hc, type ClientRequestOptions } from "hono/client";
 import type { ErrorCaptureServiceInterface } from "../../core/services/types.js";
 
 const NO_CONNECTION =
   "No connection. Check your internet connection and try again.";
+
+export interface ApiRequestInit extends RequestInit {
+  capture?: boolean;
+}
+
+type ApiRequestOptions = Omit<ClientRequestOptions, "init"> & {
+  init?: ApiRequestInit;
+};
+
+type WithCaptureOptions<T> = {
+  [
+    K in keyof T
+  ]: K extends `$${"get" | "post" | "put" | "patch" | "delete" | "head" | "options"}`
+    ? T[K] extends (...args: infer A) => infer R
+      ? (
+          ...args: { [I in keyof A]: I extends "1" ? ApiRequestOptions : A[I] }
+        ) => R
+      : T[K]
+    : T[K] extends (...args: never[]) => unknown
+      ? T[K]
+      : WithCaptureOptions<T[K]>;
+};
 
 export interface ApiClientProps {
   /** An absolute URL. `$url()` of the client fails on a relative one. */
@@ -29,7 +51,11 @@ export function createApiClient({
   const transport = fetch ?? globalThis.fetch.bind(globalThis);
   const historyPath = new URL(`${baseUrl.replace(/\/+$/, "")}/api/errors`)
     .pathname;
-  const authenticatedFetch: typeof globalThis.fetch = async (input, init) => {
+  const authenticatedFetch = async (
+    input: RequestInfo | URL,
+    init?: ApiRequestInit,
+  ): Promise<Response> => {
+    const { capture: shouldCapture = true, ...requestInit } = init ?? {};
     const url = new URL(input instanceof Request ? input.url : String(input));
     const method =
       init?.method ?? (input instanceof Request ? input.method : "GET");
@@ -48,10 +74,10 @@ export function createApiClient({
     const isHistory =
       url.pathname === historyPath ||
       url.pathname.startsWith(`${historyPath}/`);
-    const capture = isHistory ? undefined : errorCapture;
+    const capture = isHistory || !shouldCapture ? undefined : errorCapture;
     let response: Response;
     try {
-      response = await transport(input, init);
+      response = await transport(input, requestInit);
     } catch (error) {
       if (
         !(error instanceof DOMException && error.name === "AbortError") &&
@@ -109,10 +135,11 @@ export function createApiClient({
     }
     return response;
   };
-  return hc<ApiType>(`${baseUrl.replace(/\/+$/, "")}/api`, {
+  const client = hc<ApiType>(`${baseUrl.replace(/\/+$/, "")}/api`, {
     init: { credentials: "include" },
     fetch: authenticatedFetch,
   });
+  return client as WithCaptureOptions<typeof client>;
 }
 
 export type BackendApi = ReturnType<typeof createApiClient>;

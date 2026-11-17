@@ -28,3 +28,35 @@ fails, keep the row removed and show the cleanup error.
 
 Each action decides what it can correct. This is a pattern, not a required
 helper. The Logic base class and `useLogic` do not change.
+
+When the Logic reports its own request failure, pass
+`{ init: { capture: false } }` in the request options. This prevents a second
+toast and history row from the API client. Use the same operation key for
+capture and resolution. Calls without this option keep automatic reporting.
+Inside the task callback, use this pattern after the optimistic state change:
+
+```ts
+try {
+  const response = await this.deps.api.notes[":noteId"].$put(
+    { param: { noteId: encodeApiParam(noteId) }, json: changes },
+    { init: { signal: this.signal, capture: false } },
+  );
+  await requireApiSuccess(response);
+} catch (failure) {
+  // Restore only the state that this save changed.
+  restoreChangedState();
+  if (!this.signal.aborted) {
+    await this.deps.services.errorCapture.capture({
+      level: "error",
+      key: "notes:save",
+      title: "The note could not be saved",
+      message: failure instanceof Error ? failure.message : String(failure),
+      source: "frontend",
+    });
+  }
+  throw failure;
+}
+await this.deps.services.errorCapture.resolve("notes:save");
+```
+
+Keep failed input so the user can correct it or try the save again.

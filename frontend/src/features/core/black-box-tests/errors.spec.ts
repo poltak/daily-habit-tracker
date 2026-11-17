@@ -43,7 +43,7 @@ test("a later successful request resolves an offline failure and removes the sid
   await context.setOffline(true);
   await notes.saveNote("Changed offline");
   await expect(notes.saveError).toContainText("No connection");
-  await expect(errors.toast).toHaveCount(1);
+  await expect(notes.saveFailureToast).toHaveCount(1);
   await expect(errors.openCount).toHaveText("1");
   await context.setOffline(false);
   await notes.saveNote("Changed online");

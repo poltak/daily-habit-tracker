@@ -321,7 +321,7 @@ export class ErrorsLogic extends Logic<ErrorsProps, ErrorsState> {
   }
 
   private async send(change: PendingChange): Promise<void> {
-    const options = { init: { signal: this.signal } };
+    const options = { init: { signal: this.signal, capture: false } };
     if (change.type === "capture") {
       const { retry: _retry, ...report } = change.report;
       const response = await this.deps.api.errors.$post(
