@@ -141,6 +141,11 @@ export const withConflicts = ({
   files.length > 0
     ? {
         ...version,
-        conflicts: [...(version.conflicts ?? []), { commit, files }],
+        conflicts: [
+          ...(version.conflicts ?? []).filter(
+            (entry) => entry.commit !== commit,
+          ),
+          { commit, files },
+        ],
       }
     : version;

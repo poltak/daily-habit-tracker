@@ -143,7 +143,6 @@ async function settle({
     );
   }
 
-  rmSync(stoppedFile(), { force: true });
   // `finish` reports these. Until then the version file keeps them, as it does
   // `unchanged`, so a `git reset` to before the sync also removes this record.
   const version = withConflicts({
@@ -163,6 +162,7 @@ async function settle({
         unchanged: [...(version.unchanged ?? []), commit.commit],
       },
     });
+    rmSync(stoppedFile(), { force: true });
     return undefined;
   }
   if (stopped.conflicts.length > 0) {
@@ -187,6 +187,7 @@ async function settle({
     ],
     input: `${read("log", "-1", "--format=%B", commit.commit)}\n\n(cherry picked from commit ${commit.commit})\n`,
   });
+  rmSync(stoppedFile(), { force: true });
   return read("rev-parse", "HEAD");
 }
 
