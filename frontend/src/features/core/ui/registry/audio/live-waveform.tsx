@@ -187,7 +187,7 @@ export function LiveWaveform({
       aria-label={label}
       data-paused={paused || undefined}
       className={cn(
-        "block h-8 w-full min-w-0 flex-1 text-primary data-paused:text-muted-foreground",
+        "block h-8 w-full min-w-0 text-primary data-paused:text-muted-foreground",
         className,
       )}
     />

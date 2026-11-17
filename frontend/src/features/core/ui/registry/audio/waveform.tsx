@@ -91,7 +91,7 @@ export function Waveform({
     <svg
       ref={svgRef}
       role="img"
-      className={cn("block h-8 w-full min-w-0 flex-1 fill-none", className)}
+      className={cn("block h-8 w-full min-w-0 fill-none", className)}
       viewBox="0 0 1 40"
       preserveAspectRatio="none"
       aria-label={label}

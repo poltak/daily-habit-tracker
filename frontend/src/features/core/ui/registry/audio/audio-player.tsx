@@ -1,3 +1,4 @@
+import { cn } from "../../coss/lib/utils.js";
 import type { KeyboardEvent } from "react";
 import { Pause, Play } from "lucide-react";
 import { clamp } from "../../vendor/audiocn/lib/audio/decibels.js";
@@ -27,6 +28,7 @@ export type AudioPlayerProps = WaveformProps & { stepMs?: number } & (
 
 export function AudioPlayer({
   label,
+  className,
   bars,
   durationMs = 0,
   positionMs = 0,
@@ -67,7 +69,7 @@ export function AudioPlayer({
   };
   if (unavailable) {
     return (
-      <div className="grid gap-2">
+      <div className={cn("grid gap-2", className)}>
         <Waveform label={`${label} waveform`} bars={[]} />
         <span className="text-sm text-muted-foreground">Audio unavailable</span>
       </div>
@@ -75,7 +77,7 @@ export function AudioPlayer({
   }
   const action = playing ? "Pause the audio" : "Play the audio";
   return (
-    <div className="flex items-center gap-2">
+    <div className={cn("flex items-center gap-2", className)}>
       <Tooltip>
         <TooltipTrigger
           render={

@@ -349,7 +349,7 @@ export async function render(root: string): Promise<string> {
     "shadow, or spacing. Classes with bracket values are left out, because own",
     "markup does not use them. `ui-components.md` has the rules.",
     "",
-    "An inline waveform in a control row has the height of the row's controls (`h-8`). It must not change the row height when recording starts.",
+    "An inline waveform in a control row must not be taller than the controls of the row. `Waveform` and `LiveWaveform` are `h-8` by default. Do not give them a larger height in a row, because the row then grows when recording starts.",
     "",
     "## Color tokens",
     "",

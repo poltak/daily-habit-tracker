@@ -40,7 +40,7 @@ export function ErrorsSidebarEntry() {
           <TooltipPopup>Error history</TooltipPopup>
         </Tooltip>
         {count > 0 && (
-          <SidebarMenuBadge aria-label="Open error count">
+          <SidebarMenuBadge aria-hidden="true">
             <Badge variant="warning">{count}</Badge>
           </SidebarMenuBadge>
         )}

@@ -88,6 +88,9 @@ screen, but paints once when the theme changes. It reduces painting to four
 updates per second when the device requests reduced motion. `AudioPlayer` is controlled. Its
 owner supplies playback, seeking, and milliseconds. It opens no microphone
 and creates no media element. Its slider exposes seconds to screen readers.
+`Waveform` and `LiveWaveform` keep `min-w-0` but do not grow as flex items
+by default. In a flex row that needs the waveform to fill the remaining space,
+add `className="flex-1"` at the call site.
 A waveform draws at most one bar for each 4 px of width, so bars stay separate at 390 px.
 The live waveform draws the newest samples, one per bar at 50 ms per sample.
 Its time window is the bar count times 50 ms, up to five seconds.
