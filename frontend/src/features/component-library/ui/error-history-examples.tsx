@@ -1,3 +1,9 @@
+import {
+  Frame,
+  FrameHeader,
+  FrameTitle,
+  FramePanel,
+} from "../../core/ui/coss/frame.js";
 import type { TrackedErrorView } from "../../core/ui/registry/errors/types.js";
 import {
   Card,
@@ -74,8 +80,18 @@ export function ErrorHistoryExamples() {
             debug details.
           </CardDescription>
         </CardHeader>
-        <CardPanel>
+        <CardPanel className="grid gap-4">
           <ErrorHistory errors={EXAMPLE_ERRORS} />
+          <section aria-label="Compact error history">
+            <Frame>
+              <FrameHeader>
+                <FrameTitle>Compact error history</FrameTitle>
+              </FrameHeader>
+              <FramePanel>
+                <ErrorHistory errors={[]} emptyState="compact" />
+              </FramePanel>
+            </Frame>
+          </section>
         </CardPanel>
       </Card>
     </section>

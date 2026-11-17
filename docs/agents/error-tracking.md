@@ -113,6 +113,11 @@ exists only in the current browser session; the server never stores functions.
 The component library shows `ErrorHistory` with fake records for all levels.
 Both parts are in `registry.json`.
 
+`ErrorHistory` has no heading. A caller can put it in a `Frame` with a
+`FrameHeader` and `FrameTitle`. Set `emptyState="compact"` to show one muted
+line without a card or padding when no rows match. An empty list also hides
+the filters. Omit the prop to keep the full empty state.
+
 ErrorsLogic keeps a local display ID when the server assigns the stored ID.
 ErrorHistory uses it as the row key so a send does not replace a focused control.
 
