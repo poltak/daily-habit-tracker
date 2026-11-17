@@ -65,12 +65,17 @@ Automatic request captures cover network failures and 5xx responses. They use a 
   not in the base Logic or the hook. Do not report the same failed request a
   second time. If the Logic reports a request failure, pass
   `{ init: { capture: false } }` as the request options. This turns off
-  automatic capture and resolution for that request. The Logic must call
+  automatic capture and resolution for that request. Use
+  `isReportableApiFailure` from `features/api/client/api-client` before capture.
+  It reports network failures and 5xx responses, and excludes aborted requests.
+  Expected 4xx refusals, such as validation, not found, and conflict, keep
+  their field or form error without a toast or history row. Rethrow the
+  failure so `executeTask` sets that error. The Logic must call
   `resolve(operationKey)` after success. Other calls keep automatic capture.
   The client removes `capture` before it calls the transport.
 
-A failed [optimistic save](optimistic-ui.md) must correct its UI state and call
-`capture()`.
+A failed [optimistic save](optimistic-ui.md) must correct its UI state. Call
+`capture()` only when `isReportableApiFailure(failure)` returns `true`.
 Call `resolve(key)` after the same save succeeds. The short code example in
 [optimistic UI](optimistic-ui.md#example) shows the request option and the
 operation key.

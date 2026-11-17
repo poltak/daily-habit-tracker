@@ -179,6 +179,13 @@ export class ApiRequestError extends Error {
   }
 }
 
+export function isReportableApiFailure(failure: unknown): boolean {
+  if (failure instanceof DOMException && failure.name === "AbortError") {
+    return false;
+  }
+  return !(failure instanceof ApiRequestError) || failure.status >= 500;
+}
+
 function isApiRequestIssue(value: unknown): value is ApiRequestIssue {
   return (
     typeof value === "object" &&
