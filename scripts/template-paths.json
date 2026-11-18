@@ -60,6 +60,7 @@
     "knip.jsonc",
     "docs/agents/README.md",
     "docs/agents/code-architecture.md",
+    "docs/agents/ui-logic.md",
     "docs/agents/decisions.md",
     "docs/agents/setup.md",
     "docs/agents/testing.md",

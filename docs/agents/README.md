@@ -12,6 +12,8 @@ local parts. [UI components](ui-components.md) has the rules.
 
 - [Code architecture](code-architecture.md): the rules. Read before changing
   code in any workspace.
+- [UI Logic in React](ui-logic.md): how a component owns and observes a UI
+  Logic. Read before changing how a component uses a Logic.
 - [Database](database.md): the rules for transactions and for the schema. Read
   before changing a table, a migration, or a transaction.
 - [Testing](testing.md): what a test contains and how to write one. Read
