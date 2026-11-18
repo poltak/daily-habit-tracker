@@ -15,7 +15,7 @@ import { Logic } from "@app/common/features/core/logic/logic";
 import { LogicPlugin } from "@app/common/features/core/logic/logic-plugin";
 import { createApp } from "../tests/index.js";
 import { FrontendAppProvider } from "../ui/frontend-app-context.js";
-import { useLogic, useLogicInstance } from "./use-logic.js";
+import { useLogic, useLogicInstance, useLogicValue } from "./use-logic.js";
 
 afterEach(cleanup);
 
@@ -208,6 +208,71 @@ class PendingLogic extends Logic<PendingDeps, CounterState> {
   protected override async onCleanup(): Promise<void> {
     this.deps.trace.push("pending:cleanup");
   }
+}
+
+interface InputsDeps extends CounterDeps {
+  initialInputs: { start: number };
+}
+
+class InputsLogic extends Logic<InputsDeps, CounterState> {
+  readonly constructorDeps: InputsDeps;
+
+  constructor(deps: InputsDeps) {
+    super({ deps, initialState: { value: deps.initialInputs.start } });
+    this.constructorDeps = deps;
+  }
+
+  protected override async onInitialize(): Promise<void> {
+    this.deps.trace.push(`init:${this.deps.label}`);
+  }
+
+  protected override async onCleanup(): Promise<void> {
+    this.deps.trace.push(`cleanup:${this.deps.label}`);
+  }
+}
+
+interface InputsViewProps {
+  deps: CounterDeps;
+  start: number;
+  onLogic: (logic: InputsLogic) => void;
+}
+
+function InputsView({ deps, start, onLogic }: InputsViewProps) {
+  const { logic, state } = useLogic({
+    LogicClass: InputsLogic,
+    deps,
+    initialInputs: { start },
+  });
+
+  useEffect(() => {
+    onLogic(logic);
+  }, [logic, onLogic]);
+
+  return <output>{state.value}</output>;
+}
+
+class TwoFieldLogic extends Logic<
+  CounterDeps,
+  { value: number; other: number }
+> {
+  constructor(deps: CounterDeps) {
+    super({ deps, initialState: { value: 0, other: 0 } });
+  }
+
+  increment(): void {
+    this.setState({ value: this.state.value + 1 });
+  }
+
+  incrementOther(): void {
+    this.setState({ other: this.state.other + 1 });
+  }
+}
+
+const selectValue = (state: Readonly<{ value: number }>) => state.value;
+
+function ValueObserver({ logic }: { logic: TwoFieldLogic }) {
+  const value = useLogicValue(logic, selectValue);
+  return <output>{value}</output>;
 }
 
 function LogicObserver({ logic, id }: { logic: CounterLogic; id: string }) {
@@ -425,6 +490,52 @@ describe("useLogic", () => {
   });
 });
 
+describe("useLogic initialInputs", () => {
+  it("passes initialInputs to the constructor and keeps the instance when only they change", async () => {
+    const deps = { label: "inputs", trace: [] as string[] };
+    const instances: InputsLogic[] = [];
+    const onLogic = (logic: InputsLogic) => instances.push(logic);
+    const { rerender } = renderInApp(
+      <InputsView deps={deps} start={5} onLogic={onLogic} />,
+    );
+    await waitFor(() => expect(deps.trace).toContain("init:inputs"));
+    const logic = instances.at(-1);
+    expect(logic?.constructorDeps).toEqual({
+      ...deps,
+      initialInputs: { start: 5 },
+    });
+    expect(screen.getByRole("status").textContent).toBe("5");
+
+    rerender(<InputsView deps={deps} start={9} onLogic={onLogic} />);
+    expect(instances.at(-1)).toBe(logic);
+    expect(screen.getByRole("status").textContent).toBe("5");
+    expect(deps.trace).toEqual(["init:inputs"]);
+  });
+
+  it("gives a new instance for new deps the current initialInputs and cleans up the old one", async () => {
+    const firstDeps = { label: "first", trace: [] as string[] };
+    const secondDeps = { label: "second", trace: [] as string[] };
+    const instances: InputsLogic[] = [];
+    const onLogic = (logic: InputsLogic) => instances.push(logic);
+    const { rerender } = renderInApp(
+      <InputsView deps={firstDeps} start={5} onLogic={onLogic} />,
+    );
+    await waitFor(() => expect(firstDeps.trace).toContain("init:first"));
+    const firstLogic = instances.at(-1);
+
+    rerender(<InputsView deps={firstDeps} start={7} onLogic={onLogic} />);
+    rerender(<InputsView deps={secondDeps} start={9} onLogic={onLogic} />);
+    await waitFor(() => {
+      expect(firstDeps.trace).toContain("cleanup:first");
+      expect(secondDeps.trace).toContain("init:second");
+    });
+    const secondLogic = instances.at(-1);
+    expect(secondLogic).not.toBe(firstLogic);
+    expect(secondLogic?.constructorDeps.initialInputs).toEqual({ start: 9 });
+    expect(screen.getByRole("status").textContent).toBe("9");
+  });
+});
+
 describe("useLogic cancellation", () => {
   it("does not report an error when unmounting before initialization finishes", async () => {
     const initialization = createDeferred<void>();
@@ -502,5 +613,26 @@ describe("useLogicInstance", () => {
 
     unmount();
     await logic.cleanup();
+  });
+});
+
+describe("useLogicValue", () => {
+  it("renders again only when the selected field changes", () => {
+    const logic = new TwoFieldLogic({ label: "value", trace: [] });
+    let renders = 0;
+    render(
+      <React.Profiler id="value" onRender={() => (renders += 1)}>
+        <ValueObserver logic={logic} />
+      </React.Profiler>,
+    );
+    expect(renders).toBe(1);
+
+    act(() => logic.incrementOther());
+    expect(logic.state.other).toBe(1);
+    expect(renders).toBe(1);
+
+    act(() => logic.increment());
+    expect(screen.getByRole("status").textContent).toBe("1");
+    expect(renders).toBe(2);
   });
 });
