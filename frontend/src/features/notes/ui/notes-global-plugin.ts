@@ -131,6 +131,9 @@ export class NotesGlobalPlugin extends LogicPlugin<
     this.resets += 1;
     this.notesLoad.reset();
     this.noteLoad.reset();
+    // A delete that a reset overtook does not restore its note on failure,
+    // so the next list must show the note until the server removes it.
+    this.pendingDeletes.clear();
     this.setState(initialState());
   }
 

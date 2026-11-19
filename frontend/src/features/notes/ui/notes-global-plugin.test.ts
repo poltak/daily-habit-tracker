@@ -309,6 +309,23 @@ describe("NotesGlobalPlugin tests", () => {
     expect(logic.state.notes).toEqual([second]);
   });
 
+  it("should show a note again after a reset during its delete", async () => {
+    const app = await setupTest();
+    const { logic, transport } = app;
+    const first = await seedNote(app, FIRST);
+    await logic.reader.ensureNotes();
+
+    const held = transport.holdNextRequest();
+    const removeP = logic.reader.removeNote(first.id);
+    await held.reached;
+    logic.reset();
+    await logic.reader.ensureNotes();
+
+    expect(logic.state.notes).toEqual([first]);
+    held.release();
+    await removeP;
+  });
+
   it("should not change the list for a write that a reset overtook", async () => {
     const app = await setupTest();
     const { logic, transport } = app;
