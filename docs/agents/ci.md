@@ -94,6 +94,28 @@ and the "Template-owned files" check stay there for that reason. Do not give
   job: one billed minute for each run, and about 12 seconds more before the
   tests start.
 
+## Checks with a baseline
+
+Some checks compare the code with a list of known exceptions in a committed
+baseline file. A new exception fails the check. When an exception goes away,
+the check passes and asks you to tighten the baseline. `pnpm run check` and
+the checks job of CI run each of them, because each is a `check:` script.
+
+- **`check:react-compiler`** runs React Compiler over each source file of
+  `frontend/src` and `common/src`, as the build does, and lists each
+  component or hook that the compiler skips, with the reason.
+  `scripts/baselines/react-compiler.json` has the skips that are known. A
+  skipped component renders its whole subtree again on each render, and a
+  read of a value that does not change under the compiler stays hidden. The
+  build stops on a compile error already, but only in a file that a page
+  imports. The check also finds a skip in a file that no page imports yet,
+  such as the six skips in the chat and composer parts of coss, and a
+  function that a `"use no memo"` directive turns off. In Memex, the
+  production app made from this template, the check found 196 skips, and
+  most of them could be fixed. Change the code so that the compiler compiles
+  it. Only a person decides that a skip may stay. Then run
+  `pnpm run check:react-compiler --update` and commit the baseline.
+
 ## Private template baselines
 
 No job in `ci.yml` gets `TEMPLATE_READ_TOKEN`. A project's starter reason

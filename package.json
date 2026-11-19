@@ -12,6 +12,7 @@
     "check:build": "pnpm --filter frontend run build",
     "check:hooks": "pnpm run test:hooks",
     "check:lint-rules": "pnpm run test:lint-rules",
+    "check:react-compiler": "node scripts/check-react-compiler.ts",
     "check:pnpm-version": "node scripts/check-pnpm-version.ts",
     "check:scripts": "node --test scripts/check-pnpm-version.test.ts scripts/create-migration.test.ts scripts/server-imports.test.ts scripts/workflows.test.ts",
     "check:import": "pnpm run test:import",

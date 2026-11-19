@@ -40,6 +40,7 @@
     "frontend/src/features/core/ui/vendor/",
     "frontend/src/features/core/ui/project-registry/",
     "registry.project.json",
+    "scripts/baselines/",
     "scripts/coss-components.project.json",
     "scripts/vendor-components.project.json"
   ],
@@ -124,6 +125,7 @@
     "scripts/agent-review.ts",
     "scripts/check-migrations.ts",
     "scripts/check-migrations.test.ts",
+    "scripts/check-react-compiler.ts",
     "scripts/check-staged-file-size.ts",
     "scripts/check-staged-file-size.test.ts",
     "scripts/check-staged-secrets.ts",
