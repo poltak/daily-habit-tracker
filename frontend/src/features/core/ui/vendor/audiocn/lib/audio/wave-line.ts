@@ -97,7 +97,7 @@ const fillScope = (
   samples: ArrayLike<number>,
   out: Float32Array,
   count: number,
-  gain: number,
+  gain: number
 ) => {
   const start = triggerIndex(samples);
   const span = Math.floor(samples.length * 0.75) - 1;
@@ -178,7 +178,7 @@ export const createWaveLine = ({
     if (mode === "scope" && samples && samples.length > 1) {
       scopePeak = Math.max(
         peakOf(samples, samples.length),
-        scopePeak * SCOPE_PEAK_RELEASE,
+        scopePeak * SCOPE_PEAK_RELEASE
       );
       const gain =
         sensitivity * Math.min(SCOPE_MAX_GAIN, SCOPE_TARGET / (scopePeak || 1));
@@ -199,7 +199,7 @@ export const createWaveLine = ({
     const release = LOUDNESS_RELEASE ** (elapsedMs / FRAME_MS);
     state.loudness = Math.max(
       peakOf(state.heights, state.count),
-      state.loudness * release,
+      state.loudness * release
     );
   };
 

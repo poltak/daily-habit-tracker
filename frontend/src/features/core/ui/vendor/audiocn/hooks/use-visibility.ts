@@ -11,7 +11,7 @@ import type { RefObject } from "react";
  */
 export const useVisibility = (
   target: RefObject<Element | null>,
-  onChange?: (visible: boolean) => void,
+  onChange?: (visible: boolean) => void
 ): RefObject<boolean> => {
   const visibleRef = useRef(true);
   const handleChange = useEffectEvent((visible: boolean) => {

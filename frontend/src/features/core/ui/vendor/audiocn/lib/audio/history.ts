@@ -4,7 +4,7 @@ export const appendHistory = (
   frame: VisualFrame,
   level: number,
   nowMs: number,
-  intervalMs: number,
+  intervalMs: number
 ): void => {
   const interval = Number.isFinite(intervalMs) ? Math.max(0, intervalMs) : 0;
   const elapsed = nowMs - (frame.historyUpdatedAt ?? 0);

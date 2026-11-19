@@ -65,7 +65,7 @@ export function useChatScroll({
     const viewport = viewportRef.current;
     atBottomRef.current = Boolean(
       viewport &&
-      viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight < 64,
+        viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight < 64,
     );
   };
 

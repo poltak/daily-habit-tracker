@@ -41,7 +41,7 @@ const tick = (nowMs: number) => {
  */
 export const subscribeFrame = (
   listener: FrameListener,
-  phase: FramePhase = "paint",
+  phase: FramePhase = "paint"
 ): (() => void) => {
   listeners[phase].add(listener);
   if (

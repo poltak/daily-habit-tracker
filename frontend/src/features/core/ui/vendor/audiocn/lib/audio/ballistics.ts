@@ -1,7 +1,4 @@
-import {
-  dbToGain,
-  gainToDb,
-} from "@/features/core/ui/vendor/audiocn/lib/audio/decibels";
+import { dbToGain, gainToDb } from "@/features/core/ui/vendor/audiocn/lib/audio/decibels";
 
 /** How a meter moves between readings. All times are in milliseconds. */
 export interface BallisticsOptions {
@@ -26,7 +23,7 @@ export type BallisticsPreset = keyof typeof BALLISTICS;
 export type BallisticsInput = BallisticsPreset | Partial<BallisticsOptions>;
 
 export const resolveBallistics = (
-  input: BallisticsInput = "peak",
+  input: BallisticsInput = "peak"
 ): BallisticsOptions => {
   if (typeof input === "string") {
     return BALLISTICS[input];

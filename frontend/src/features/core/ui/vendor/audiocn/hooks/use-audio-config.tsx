@@ -4,10 +4,7 @@ import { createContext, useContext, useMemo } from "react";
 import type { ReactNode } from "react";
 
 import type { BallisticsInput } from "@/features/core/ui/vendor/audiocn/lib/audio/ballistics";
-import type {
-  MeterZone,
-  Orientation,
-} from "@/features/core/ui/vendor/audiocn/lib/audio/types";
+import type { MeterZone, Orientation } from "@/features/core/ui/vendor/audiocn/lib/audio/types";
 
 export type AudioSize = "sm" | "default" | "lg";
 
@@ -72,7 +69,7 @@ export const AudioConfigProvider = ({
       parent,
       size,
       zones,
-    ],
+    ]
   );
 
   return (

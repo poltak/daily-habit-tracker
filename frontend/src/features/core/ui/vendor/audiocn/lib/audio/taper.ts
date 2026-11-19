@@ -1,7 +1,4 @@
-import {
-  clamp,
-  DEFAULT_MIN_DB,
-} from "@/features/core/ui/vendor/audiocn/lib/audio/decibels";
+import { clamp, DEFAULT_MIN_DB } from "@/features/core/ui/vendor/audiocn/lib/audio/decibels";
 import type { Taper } from "@/features/core/ui/vendor/audiocn/lib/audio/types";
 
 const DEFAULT_FADER_MAX_DB = 6;
@@ -88,7 +85,7 @@ export type TaperInput = "linear" | "audio" | "log" | Taper;
 export const resolveTaper = (
   taper: TaperInput,
   min: number,
-  max: number,
+  max: number
 ): Taper => {
   if (typeof taper !== "string") {
     return taper;

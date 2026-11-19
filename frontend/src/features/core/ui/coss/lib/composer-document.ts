@@ -104,10 +104,12 @@ function readValue(
         children(node);
         if (isBlock && index < nodes.length - 1) {
           const next = nodes[index + 1];
-          if (!(
-            next instanceof HTMLElement &&
-            (next.tagName === "DIV" || next.tagName === "P")
-          ))
+          if (
+            !(
+              next instanceof HTMLElement &&
+              (next.tagName === "DIV" || next.tagName === "P")
+            )
+          )
             pushText(parts, "\n");
         }
       }
@@ -331,10 +333,10 @@ function hasVisibleItems(
 ): boolean {
   return Boolean(
     trigger &&
-    (options.length ||
-      trigger.showEmpty ||
-      trigger.status === "loading" ||
-      trigger.status === "error"),
+      (options.length ||
+        trigger.showEmpty ||
+        trigger.status === "loading" ||
+        trigger.status === "error"),
   );
 }
 

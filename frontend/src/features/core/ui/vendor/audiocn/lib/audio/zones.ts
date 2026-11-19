@@ -1,7 +1,4 @@
-import type {
-  MeterZone,
-  MeterZoneName,
-} from "@/features/core/ui/vendor/audiocn/lib/audio/types";
+import type { MeterZone, MeterZoneName } from "@/features/core/ui/vendor/audiocn/lib/audio/types";
 
 /** Green below −20 dBFS, amber from −20, red from −9: the thresholds streamers know. */
 export const DEFAULT_ZONES: MeterZone[] = [
@@ -18,7 +15,7 @@ export const CLIP_HOLD_MS = 1500;
 /** The zone a level falls in. */
 export const zoneForDb = (
   db: number,
-  zones: MeterZone[] = DEFAULT_ZONES,
+  zones: MeterZone[] = DEFAULT_ZONES
 ): MeterZoneName => {
   let current: MeterZoneName = "ok";
   for (const zone of zones) {
