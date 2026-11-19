@@ -80,9 +80,10 @@ field. Compute a derived value with a plain function of the state during
 render, or keep it in the state.
 
 The record lasts as long as the component, so a read that React Compiler skips
-on a later render stays in it. A field that only a handler reads is not in the
-record, and in a component that the compiler does not compile, that handler
-can see an old value. So a handler that needs a field calls a method of the
+on a later render stays in it. A field that only a handler reads enters the
+record only when the handler first runs. Until then, a change to it does not
+render the component again, and in a component that the compiler does not
+compile, the handler sees the value of the last render. So a handler that needs a field calls a method of the
 Logic, which reads the field itself. The same object from the hooks of two
 components is not `===`, so compare ids, not objects, across components. The
 Logic must keep the objects of the state that did not change, as `setState`
@@ -216,7 +217,8 @@ plugin has no `reader`, or when a plugin other than `auth` has no `reset()`.
 ### Hooks
 
 - `useGlobalPlugin(name)` returns `{ logic, state }` of one plugin. The
-  component renders again only when the state of that plugin changes. Use it
+  `state` is the tracked state of `useLogicState`, so the component renders
+  again only when a field of that plugin that it read changes. Use it
   to read global state in a component and to call the methods that change it.
 - `useGlobalReader(name)` returns the reader of a plugin. Use it to build the
   `deps` of a local Logic. It does not make the component render again.

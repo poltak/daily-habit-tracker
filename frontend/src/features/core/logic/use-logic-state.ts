@@ -20,7 +20,6 @@ export interface LogicStateStore<State extends object> {
 // each read of each component.
 const checkedObjects = new WeakMap<object, unknown>();
 
-/** Whether a field that the last commit read differs in the next state. */
 function readChanged(
   rendered: object | null,
   next: object,
