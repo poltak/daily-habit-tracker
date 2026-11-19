@@ -11,6 +11,15 @@
   starts once. The Vite dev server holds each API request until the backend
   answers its health route, so a request during a restart waits and does not
   fail.
+- **React Compiler compiles the frontend, and a component that it cannot
+  compile fails the build.** Components keep no memos, so the compiler does the
+  memoization. Without `panicThreshold: "all_errors"`, the compiler skips such
+  a component and gives no message. In Memex, 105 components lost their
+  memoization in this way. The Babel plugin runs through `@rolldown/plugin-babel`,
+  because the Rust compiler of `@vitejs/plugin-react` is experimental. It uses
+  Babel 7, because `babel-plugin-react-compiler` 1.0.0 fails on default values
+  in destructured props when it runs on Babel 8. The cost: `vite build` takes
+  about 3.7 s, not 0.75 s.
 - **Development uses an embedded PostgreSQL from the `embedded-postgres`
   package.** It needs no setup on a new machine, its version is pinned in
   `package.json`, and its data is in the checkout, so each Git worktree has

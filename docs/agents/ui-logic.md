@@ -21,7 +21,9 @@ instance by value:
 
 A changed value or a new `LogicClass` creates a new Logic instance. The hook
 then cleans up the old one. Product code does not use `useMemo`, and
-`stack/no-component-state` stops it.
+`stack/no-component-state` stops it. React Compiler memoizes the components,
+and a component that breaks the rules of React fails the build. The error
+names the rule.
 
 Do not put a function or an object that is new on each render in `deps`,
 because it creates a new instance on each render. Give it through
