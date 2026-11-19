@@ -80,11 +80,14 @@ field. Compute a derived value with a plain function of the state during
 render, or keep it in the state.
 
 The record lasts as long as the component, so a read that React Compiler skips
-on a later render stays in it. A field that only a handler reads enters the
-record only when the handler first runs. Until then, a change to it does not
-render the component again, and in a component that the compiler does not
-compile, the handler sees the value of the last render. So a handler that needs a field calls a method of the
-Logic, which reads the field itself. The same object from the hooks of two
+on a later render stays in it. After the commit, a read from a handler, an
+effect or a Logic that got part of the state can only add a field of an object
+that render read into. It cannot start the record of an object that render
+only passed on, such as a map in the `inputs` of a Logic, so the component
+still renders again for a new entry of that map. A handler sees the values of
+the last render. In a component that the compiler does not compile, a field
+that render does not read can be old there, so a handler that needs such a
+field calls a method of the Logic, which reads the field itself. The same object from the hooks of two
 components is not `===`, so compare ids, not objects, across components. The
 Logic must keep the objects of the state that did not change, as `setState`
 does for each field that it does not get.

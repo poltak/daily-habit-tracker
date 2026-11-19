@@ -20,6 +20,45 @@ export interface LogicStateStore<State extends object> {
 // each read of each component.
 const checkedObjects = new WeakMap<object, unknown>();
 
+/**
+ * The reads of the renders of one state. `proxy-compare` writes each read
+ * here. Until the commit, a read can start the record of an object. After
+ * it, a read from a handler, an effect or a Logic that got part of the state
+ * can only add a field to an object that render read into. Without that
+ * limit, a map that render only passed on, such as one in the `inputs` of a
+ * Logic, would get a record when the Logic reads one entry. The component
+ * would then compare the map by that entry, and miss a new entry.
+ */
+class RenderReads {
+  private open = true;
+
+  constructor(
+    private readonly reads: WeakMap<object, unknown>,
+    readonly state: object,
+  ) {}
+
+  get(key: object): unknown {
+    return this.reads.get(key);
+  }
+
+  set(key: object, value: unknown): this {
+    if (this.open) {
+      this.reads.set(key, value);
+    }
+    return this;
+  }
+
+  // `proxy-compare` deletes a record to compare the object by identity, which
+  // only makes the component follow more.
+  delete(key: object): boolean {
+    return this.reads.delete(key);
+  }
+
+  close(): void {
+    this.open = false;
+  }
+}
+
 function readChanged(
   rendered: object | null,
   next: object,
@@ -65,12 +104,22 @@ export function useLogicState<State extends object>(
   );
   const getSnapshot = useCallback(() => logic.state, [logic]);
   const state = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
+  // One for each state. When React Compiler keeps a render of the same state,
+  // its reads after the commit can only add fields, as above.
+  const renderReads = new RenderReads(record.reads, state);
 
   // Effect: keeps the state of the last commit, which the subscription
-  // compares each later state of the Logic with.
+  // compares each later state of the Logic with, and closes the record of
+  // its render.
   useLayoutEffect(() => {
     renderedRef.current = state;
+    renderReads.close();
   });
 
-  return createProxy(state, record.reads, record.proxies, checkedObjects);
+  return createProxy(
+    state,
+    renderReads as unknown as WeakMap<object, unknown>,
+    record.proxies,
+    checkedObjects,
+  );
 }
