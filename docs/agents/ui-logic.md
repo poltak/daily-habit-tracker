@@ -60,6 +60,18 @@ changes. `select` must return a value that the state holds already, such as
 `(state) => state.name`. A new object or array on each call breaks the snapshot
 rule of React's `useSyncExternalStore`.
 
+A component reads the state of a Logic only through these hooks, never from
+the Logic during render. React Compiler keeps a value that a component computes
+during render until one of its inputs is a new object. A Logic stays the same
+object while its state changes, so `logic.state.x`, `const { state } = logic`,
+or a call such as `logic.visibleItems()` can show an old value. Compute the
+value with a plain function of the state that the hook returns, or keep the
+value in the state. A handler or an effect can call Logic methods, because it
+does not run during render. `stack/logic-render-reads` stops a read during
+render. It has no types, so it finds a Logic by the name `logic`, a name that
+ends in `Logic`, or a value that `useLogic`, `useLogicInstance`, or
+`useLogicValue` gives or takes.
+
 Keep the owner above any boundary that disconnects effects for long periods,
 because a Logic cannot restart after cleanup.
 

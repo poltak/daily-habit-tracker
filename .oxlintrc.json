@@ -236,6 +236,7 @@
         "memoHooks": ["useMemo"]
       }
     ],
+    "stack/logic-render-reads": "error",
     "stack/page-imports": "error",
     "stack/coss-typography": "error",
     "stack/page-classes": [

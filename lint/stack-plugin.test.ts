@@ -137,6 +137,67 @@ test("keeps state and memos out of frontend components", async (context) => {
   );
 });
 
+const component = (body: string) =>
+  `import { memo, useEffect } from "react";\nexport const keep = [memo, useEffect];\n${body}\n`;
+
+test("keeps reads of a Logic out of render", async (context) => {
+  const problems = await lint(context, {
+    [page("state")]: component(
+      "export function Page({ logic }: any) { return logic.state.title; }",
+    ),
+    [page("destructured")]: component(
+      "export function Page({ logic }: any) { const { state } = logic; return state.title; }",
+    ),
+    [page("method")]: component(
+      "export function Page({ notesLogic }: any) { return notesLogic.title(); }",
+    ),
+    [page("array-callback")]: component(
+      "export const Page = ({ logic, rows }: any) => rows.map((row: any) => logic.label(row));",
+    ),
+    [page("renamed")]: component(
+      "export function Page() { const { logic: notes } = useLogic({}); return notes.total(); }",
+    ),
+    [page("observed")]: component(
+      "export function Row({ store }: any) { useLogicInstance(store); return store.label(); }",
+    ),
+    [page("hook")]: component(
+      "export function useTitle(logic: any) { return logic.state.title; }",
+    ),
+    [page("memo-wrapped")]: component(
+      "export const Row = memo(({ logic }: any) => logic.label());",
+    ),
+
+    [page("allowed")]: component(
+      [
+        "export function Page({ logic }: any) {",
+        "  useEffect(() => { logic.load(); }, [logic]);",
+        "  const events = logic.events;",
+        "  return [events, logic.save, () => logic.save(), NotesLogic.create()];",
+        "}",
+        "function helper(logic: any) { return logic.state; }",
+        "export const all = [helper];",
+      ].join("\n"),
+    ),
+    "frontend/src/features/notes/ui/page.test.tsx": component(
+      "export function Page({ logic }: any) { return logic.state.title; }",
+    ),
+  });
+
+  assert.deepEqual(
+    problems.filter((problem) => problem.includes("logic-render-reads")),
+    [
+      "array-callback",
+      "destructured",
+      "hook",
+      "memo-wrapped",
+      "method",
+      "observed",
+      "renamed",
+      "state",
+    ].map((name) => `${page(name)}: stack(logic-render-reads)`),
+  );
+});
+
 const call = (param: string) =>
   `export const run = (client: any, id: string, rest: object) => client.get({ param: ${param} });\n`;
 

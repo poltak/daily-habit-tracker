@@ -4,6 +4,7 @@
  * project with the same architecture but another stack would replace this
  * plugin's configuration, not the architecture rules.
  */
+import { logicRenderReads } from "./logic-render-reads.ts";
 import { describeFile, importVisitors } from "./paths.ts";
 import type {
   AstNode,
@@ -303,6 +304,7 @@ const plugin: Plugin = {
   rules: {
     "vendor-imports": vendorImports,
     "no-component-state": noComponentState,
+    "logic-render-reads": logicRenderReads,
     "encode-api-params": encodeApiParams,
     "page-imports": pageImports,
     "page-classes": pageClasses,
