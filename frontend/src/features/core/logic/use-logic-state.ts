@@ -28,6 +28,11 @@ const checkedObjects = new WeakMap<object, unknown>();
  * limit, a map that render only passed on, such as one in the `inputs` of a
  * Logic, would get a record when the Logic reads one entry. The component
  * would then compare the map by that entry, and miss a new entry.
+ *
+ * The record of the state itself can start at any time. Without it the
+ * component renders again for no write, so a record can only add writes that
+ * render it again. React Compiler can keep this object for a later render of
+ * the same state, such as one that shows a field for the first time.
  */
 class RenderReads {
   private open = true;
@@ -42,7 +47,7 @@ class RenderReads {
   }
 
   set(key: object, value: unknown): this {
-    if (this.open) {
+    if (this.open || key === this.state) {
       this.reads.set(key, value);
     }
     return this;
