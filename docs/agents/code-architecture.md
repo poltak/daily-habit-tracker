@@ -14,14 +14,13 @@ Class names signal responsibility:
 LogicPlugin classes encapsulate a reusable slice of state and the methods that
 act on it. They are not limited to UI Logic classes. Many Logic classes may use
 the same LogicPlugin class, but each Logic instance must receive its own
-LogicPlugin instance and its own plugin state. A global plugin is the one
-exception. A LogicPlugin must not depend on
+LogicPlugin instance and its own plugin state, except a global plugin. A LogicPlugin must not depend on
 another LogicPlugin or on a Logic class. Create each plugin instance through its
 consuming Logic's `plugins` factory.
 LogicPlugin extends Logic, so both share one state and lifecycle API; a LogicPlugin cannot own plugins.
 
 A global plugin is a LogicPlugin of `GlobalLogic`, in `*-global-plugin.ts`,
-with one app-wide instance, a `reader`, and `reset()`.
+with one app-wide instance, a `reader`, and `reset()` (not `auth`).
 [UI Logic in React](ui-logic.md#global-ui-state) has the rules.
 
 Service and Storage classes may hold injected clients and technical handles needed

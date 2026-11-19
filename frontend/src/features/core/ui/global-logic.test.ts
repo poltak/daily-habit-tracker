@@ -6,7 +6,7 @@ import { TEST_OWNER_CREDENTIALS } from "../tests/test-owner.js";
 import { GlobalLogic } from "./global-logic.js";
 import { globalPluginFactories } from "./global-plugins.js";
 
-/** The real list has only `auth`, which is never reset. */
+/** Counts its resets, which the plugins of the real list do not do. */
 class ProbePlugin extends LogicPlugin<Record<never, never>, object> {
   readonly reader = createReader(this);
   resetCount = 0;

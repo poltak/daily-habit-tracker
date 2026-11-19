@@ -14,8 +14,8 @@ one process.
 Copy the shape of the test files of the
 [model feature](README.md#the-model-feature). They have the model for a success
 case and for a failure case, and they show how to seed rows through the API.
-[`auth-global-plugin.test.ts`](../../frontend/src/features/auth/ui/auth-global-plugin.test.ts)
-shows tests of the session, and of a Logic that reacts to an event. A
+The [auth session tests](../../frontend/src/features/auth/ui/auth-global-plugin-session.test.ts)
+show a Logic that reacts to an event. A
 LogicPlugin has its own test file.
 
 Backend code has no test runner. Handlers, backend Logic, and Storage

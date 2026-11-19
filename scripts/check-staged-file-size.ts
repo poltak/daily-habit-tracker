@@ -187,7 +187,7 @@ if (tooLarge.length > 0) {
       "     index file that re-exports other modules, and do not add a function",
       "     that only passes a call to another function.",
       "   - Tests: name each test file for the behavior that it tests, such as",
-      "     `auth-logic-sign-up.test.ts`. Move the fixtures that two of the files",
+      "     `auth-global-plugin-sign-up.test.ts`. Move the fixtures that two of the files",
       "     share to a module beside them.",
       "   - Documents: move a section to a new document, and put a link to it where",
       "     the section was. Add a new document in docs/agents/ to its README.md.",
