@@ -81,8 +81,8 @@ render, or keep it in the state.
 
 The record lasts as long as the component, so a read that React Compiler skips
 on a later render stays in it. After the commit, a read from a handler, an
-effect or a Logic that got part of the state can only add a field of an object
-that render read into. It cannot start the record of an object that render
+effect or a Logic that got part of the state can only add a field of the state
+itself, or of an object that render read into. It cannot start the record of an object that render
 only passed on, such as a map in the `inputs` of a Logic, so the component
 still renders again for a new entry of that map. A handler sees the values of
 the last render. In a component that the compiler does not compile, a field
