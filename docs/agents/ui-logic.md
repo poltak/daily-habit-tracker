@@ -28,30 +28,40 @@ names the rule.
 A new plain object or array with the same entries keeps the instance. Do not
 put a function or a class instance that is new on each render in `deps`,
 because the hook compares it by identity, and it creates a new instance on
-each render. Give it through `initialInputs` or through a named Logic method.
+each render. Give it in `inputs`, or in `initialInputs` when the Logic needs
+only the first value.
 The API client gives a new object each time you read a route, such as
 `app.api.me`, so pass `app.api`.
 In development, the hook logs a warning when one hook call creates its Logic
 10 times in a row, less than a second apart. The `changedDeps` field of the
 warning names the value that changed. Move that value out of `deps`.
 
-A Logic can need a value of the render at construction, such as the first
-value of a form field from a prop, when a change of that value must not create
-a new instance. Give such values in `initialInputs`, not in `deps`:
+Give values of the render that change, such as props and callbacks, in
+`inputs`. A change of `inputs` never creates a new instance:
 
 ```tsx
 const { logic } = useLogic({
   LogicClass: ProfileFormLogic,
   deps: { services: app.services, userId },
-  initialInputs: { name },
+  inputs: { name, onSaved },
 });
 ```
 
-- The constructor receives `{ ...deps, initialInputs }`. Each instance gets the
-  `deps` and the `initialInputs` of the render that creates it.
-- A changed `initialInputs` value does not create a new instance.
-- Send a later change of such a value to the Logic through a named method, in
-  an effect after commit.
+- The constructor receives the first `inputs` as `deps.initialInputs`.
+- After each commit, before the browser paints, the hook gives the current
+  `inputs` to the Logic's `receiveInputs()`. The Logic reads them as
+  `this.currentInputs`.
+- When the inputs changed, `receiveInputs()` calls the Logic's
+  `onInputsChange(previous)`. Override it to react to a change. Inputs with
+  the same keys and the same values, by `Object.is`, are no change. After
+  cleanup starts, the Logic takes no inputs.
+- A component never gives inputs to a Logic itself, with a setter or with an
+  effect. Only the hook calls `receiveInputs()`.
+
+Use `initialInputs` in place of `inputs` when the Logic needs only the first
+value, such as the first value of a form field. The constructor receives it
+as `deps.initialInputs`, and the Logic never sees a later value. A component
+cannot give both.
 
 Other components observe an owned Logic and never initialize or clean it up.
 `useLogicInstance(logic)` returns the whole state, so the component renders

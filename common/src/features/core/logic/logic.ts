@@ -35,6 +35,14 @@ export class InitializationCancelledError extends Error {
   }
 }
 
+/**
+ * The inputs a Logic receives from its owner: the type of `initialInputs` in
+ * the Logic's deps, or `unknown` when the deps have none.
+ */
+export type LogicInputs<Deps> = (Deps & {
+  initialInputs?: unknown;
+})["initialInputs"];
+
 type LifecycleState =
   "new" | "initializing" | "initialized" | "failed" | "cleaning" | "cleaned";
 
@@ -110,6 +118,27 @@ function readFieldErrors(error: unknown): TaskFieldErrors | null {
   return Object.keys(fieldErrors).length > 0 ? fieldErrors : null;
 }
 
+function sameEntries(a: unknown, b: unknown): boolean {
+  if (Object.is(a, b)) {
+    return true;
+  }
+  if (typeof a !== "object" || typeof b !== "object" || !a || !b) {
+    return false;
+  }
+  const keys = Object.keys(a);
+  return (
+    keys.length === Object.keys(b).length &&
+    keys.every(
+      (key) =>
+        Object.hasOwn(b, key) &&
+        Object.is(
+          (a as Record<string, unknown>)[key],
+          (b as Record<string, unknown>)[key],
+        ),
+    )
+  );
+}
+
 export abstract class Logic<
   Deps,
   State extends object,
@@ -122,6 +151,7 @@ export abstract class Logic<
   protected readonly deps: Deps;
   private readonly abortController = new AbortController();
   private currentState: State;
+  private inputsValue: LogicInputs<Deps>;
   private readonly stateListeners = new Set<() => void>();
   private readonly cleanupCallbacks = new Set<Unsubscribe>();
   private lifecycleState: LifecycleState = "new";
@@ -130,6 +160,8 @@ export abstract class Logic<
 
   constructor(options: LogicOptions<Deps, State, Plugins>) {
     this.deps = options.deps;
+    this.inputsValue = (options.deps as { initialInputs?: unknown })
+      ?.initialInputs as LogicInputs<Deps>;
     this.currentState = { ...options.initialState };
     this.plugins = this.createPluginInstances(options.plugins, options.deps);
   }
@@ -137,6 +169,29 @@ export abstract class Logic<
   get state(): Readonly<State> {
     return this.currentState;
   }
+
+  /** The latest inputs from the owner, first `initialInputs` from the deps. */
+  protected get currentInputs(): LogicInputs<Deps> {
+    return this.inputsValue;
+  }
+
+  /**
+   * Only the owning hook calls this, after each commit. Equal inputs (the same
+   * keys, each value the same by `Object.is`) are ignored, and so is any call
+   * after cleanup starts.
+   */
+  receiveInputs(inputs: LogicInputs<Deps>): void {
+    const previous = this.inputsValue;
+    if (this.isClosed() || sameEntries(previous, inputs)) {
+      return;
+    }
+
+    this.inputsValue = inputs;
+    this.onInputsChange(previous);
+  }
+
+  /** Runs after the inputs changed. `this.currentInputs` holds the new ones. */
+  protected onInputsChange(_previous: LogicInputs<Deps>): void {}
 
   /**
    * Aborts when cleanup starts. Pass it to requests and other async work so

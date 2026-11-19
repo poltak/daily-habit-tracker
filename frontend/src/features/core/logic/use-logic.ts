@@ -1,6 +1,7 @@
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   // oxlint-disable-next-line stack/no-component-state -- This state holds the owned Logic instance, not UI state.
   useState,
@@ -31,7 +32,8 @@ export interface UseLogicOptions<Deps, Instance extends OwnedLogic<object>> {
    * Compared by value: plain objects and arrays by their entries, anything else
    * by identity. A changed value creates a new Logic instance. Do not put a
    * function or a class instance that is new on each render here; pass it
-   * through `initialInputs` or a named Logic method.
+   * through `inputs`, or through `initialInputs` when the Logic needs only the
+   * first value.
    */
   deps: Deps;
   /** Receives a failed initialization or cleanup. Without it, the logger does. */
@@ -48,17 +50,56 @@ export interface UseLogicWithInputsOptions<
    * Compared by value: plain objects and arrays by their entries, anything else
    * by identity. A changed value creates a new Logic instance. Do not put a
    * function or a class instance that is new on each render here; pass it
-   * through `initialInputs` or a named Logic method.
+   * through `inputs`, or through `initialInputs` when the Logic needs only the
+   * first value.
    */
   deps: Deps;
   /**
-   * Passed to the constructor as `deps.initialInputs`. A changed value does not
-   * create a new instance; send later changes through Logic methods.
+   * Passed to the constructor as `deps.initialInputs`. The Logic never sees a
+   * later value. Use `inputs` for values that change.
    */
   initialInputs: Inputs;
+  inputs?: never;
   /** Receives a failed initialization or cleanup. Without it, the logger does. */
   onError?: LogicErrorHandler | undefined;
 }
+
+export interface InputsReceiver<Inputs> {
+  receiveInputs(inputs: Inputs): void;
+}
+
+export interface UseLogicWithChangingInputsOptions<
+  Deps,
+  Inputs,
+  Instance extends OwnedLogic<object> & InputsReceiver<Inputs>,
+> {
+  LogicClass: new (deps: Deps & { initialInputs: Inputs }) => Instance;
+  /**
+   * Compared by value: plain objects and arrays by their entries, anything else
+   * by identity. A changed value creates a new Logic instance. Do not put a
+   * function or a class instance that is new on each render here; pass it
+   * through `inputs`.
+   */
+  deps: Deps;
+  /**
+   * Passed to the constructor as `deps.initialInputs`, then to the Logic's
+   * `receiveInputs` after each commit. A changed value does not create a new
+   * instance.
+   */
+  inputs: Inputs;
+  initialInputs?: never;
+  /** Receives a failed initialization or cleanup. Without it, the logger does. */
+  onError?: LogicErrorHandler | undefined;
+}
+
+type AnyUseLogicOptions<Instance extends OwnedLogic<object>> =
+  | UseLogicOptions<unknown, Instance>
+  | UseLogicWithInputsOptions<unknown, unknown, Instance>
+  | UseLogicWithChangingInputsOptions<
+      unknown,
+      unknown,
+      Instance & InputsReceiver<unknown>
+    >;
 
 interface UseLogicResult<Instance extends OwnedLogic<object>> {
   logic: Instance;
@@ -220,7 +261,7 @@ function trackRebuild(
   if (count >= rebuildLimit && !warnedOwners.has(owner)) {
     warnedOwners.add(owner);
     logger.warn(
-      "A UI Logic was rebuilt many times in a row because a deps value was new each time. Pass that value as initialInputs or through a named Logic method.",
+      "A UI Logic was rebuilt many times in a row because a deps value was new each time. Pass that value through inputs.",
       {
         logic: (next.LogicClass as { name?: string }).name,
         changedDeps: findDifference(previous.deps, next.deps, "deps"),
@@ -232,17 +273,16 @@ function trackRebuild(
 }
 
 function createLogic<Instance extends OwnedLogic<object>>(
-  options:
-    | UseLogicOptions<unknown, Instance>
-    | UseLogicWithInputsOptions<unknown, unknown, Instance>,
+  options: AnyUseLogicOptions<Instance>,
 ): OwnedInstance<Instance> {
   const { LogicClass, deps } = options;
   const construct = LogicClass as new (deps: unknown) => Instance;
   const logic =
-    "initialInputs" in options
+    "inputs" in options || "initialInputs" in options
       ? new construct({
           ...(deps as object),
-          initialInputs: options.initialInputs,
+          initialInputs:
+            "inputs" in options ? options.inputs : options.initialInputs,
         })
       : new construct(deps);
   return { LogicClass, deps, logic };
@@ -260,13 +300,18 @@ export function useLogic<Deps, Instance extends OwnedLogic<object>>(
 export function useLogic<Deps, Inputs, Instance extends OwnedLogic<object>>(
   options: UseLogicWithInputsOptions<Deps, Inputs, Instance>,
 ): UseLogicResult<Instance>;
+export function useLogic<
+  Deps,
+  Inputs,
+  Instance extends OwnedLogic<object> & InputsReceiver<Inputs>,
+>(
+  options: UseLogicWithChangingInputsOptions<Deps, Inputs, Instance>,
+): UseLogicResult<Instance>;
 export function useLogic<Instance extends OwnedLogic<object>>(
-  options:
-    | UseLogicOptions<unknown, Instance>
-    | UseLogicWithInputsOptions<unknown, unknown, Instance>,
+  options: AnyUseLogicOptions<Instance>,
 ): UseLogicResult<Instance> {
   const { LogicClass, deps, onError } = options;
-  // Held in state, not useMemo, so `initialInputs` can be read without being a
+  // Held in state, not useMemo, so the inputs can be read without being a
   // dependency. Only a new class or changed deps values create a new instance.
   const [owned, setOwned] = useState(() => createLogic(options));
   const { logger } = useFrontendApp().services;
@@ -290,6 +335,15 @@ export function useLogic<Instance extends OwnedLogic<object>>(
     [logic],
   );
   const state = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
+
+  const hasInputs = "inputs" in options;
+  const inputs = hasInputs ? options.inputs : undefined;
+  // No dependency list: the inputs of every commit reach the Logic before paint.
+  useLayoutEffect(() => {
+    if (hasInputs) {
+      (logic as Instance & InputsReceiver<unknown>).receiveInputs(inputs);
+    }
+  });
 
   useEffect(() => {
     const owners = ownersRef.current;
