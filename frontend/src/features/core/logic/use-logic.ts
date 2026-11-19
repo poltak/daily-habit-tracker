@@ -1,21 +1,14 @@
 import {
-  useCallback,
   useEffect,
   useLayoutEffect,
   useRef,
   // oxlint-disable-next-line stack/no-component-state -- This state holds the owned Logic instance, not UI state.
   useState,
-  useSyncExternalStore,
 } from "react";
-import type { Unsubscribe } from "@app/common/features/core/events/event-emitter";
 import { InitializationCancelledError } from "@app/common/features/core/logic/logic";
 import type { LoggerServiceInterface } from "@app/common/features/core/services/types";
 import { useFrontendApp } from "../ui/frontend-app-context.js";
-
-export interface LogicStateStore<State extends object> {
-  readonly state: Readonly<State>;
-  subscribe(listener: () => void): Unsubscribe;
-}
+import { useLogicState, type LogicStateStore } from "./use-logic-state.js";
 
 export interface OwnedLogic<
   State extends object,
@@ -347,15 +340,7 @@ export function useLogic<Instance extends OwnedLogic<object>>(
   }
   const ownersRef = useRef(new WeakMap<object, LogicOwner>());
 
-  const subscribe = useCallback(
-    (listener: () => void) => logic.subscribe(listener),
-    [logic],
-  );
-  const getSnapshot = useCallback(
-    () => logic.state as Instance["state"],
-    [logic],
-  );
-  const state = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
+  const state = useLogicState(logic) as Instance["state"];
 
   const hasInputs = "inputs" in options;
   const inputs = hasInputs ? options.inputs : undefined;
@@ -421,35 +406,4 @@ export function useLogic<Instance extends OwnedLogic<object>>(
   }, [logic, onError, logger]);
 
   return { logic, state };
-}
-
-/** Observe a Logic instance owned by another component or provider. */
-export function useLogicInstance<State extends object>(
-  logic: LogicStateStore<State>,
-): Readonly<State> {
-  const subscribe = useCallback(
-    (listener: () => void) => logic.subscribe(listener),
-    [logic],
-  );
-  const getSnapshot = useCallback(() => logic.state, [logic]);
-
-  return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
-}
-
-/**
- * Observe one value of a Logic's state; the component rerenders only when that
- * value changes. `select` must return a value the state already holds, such as a
- * field. A new object or array on each call breaks React's snapshot contract.
- */
-export function useLogicValue<State extends object, Value>(
-  logic: LogicStateStore<State>,
-  select: (state: Readonly<State>) => Value,
-): Value {
-  const subscribe = useCallback(
-    (listener: () => void) => logic.subscribe(listener),
-    [logic],
-  );
-  const getSnapshot = useCallback(() => select(logic.state), [logic, select]);
-
-  return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
 }

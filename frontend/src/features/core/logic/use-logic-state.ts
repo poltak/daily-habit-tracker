@@ -7,7 +7,12 @@ import {
   useSyncExternalStore,
 } from "react";
 import { createProxy, isChanged } from "proxy-compare";
-import type { LogicStateStore } from "./use-logic.js";
+import type { Unsubscribe } from "@app/common/features/core/events/event-emitter";
+
+export interface LogicStateStore<State extends object> {
+  readonly state: Readonly<State>;
+  subscribe(listener: () => void): Unsubscribe;
+}
 
 // `createProxy` checks each key of an object for a property that a proxy
 // cannot give, and without this it checks again on each read. All hooks

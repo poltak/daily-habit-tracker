@@ -1,4 +1,4 @@
-import { useLogicInstance } from "../../core/logic/use-logic.js";
+import { useLogicState } from "../../core/logic/use-logic-state.js";
 import { Button } from "../../core/ui/coss/button.js";
 import {
   Card,
@@ -36,7 +36,7 @@ const LIVE_SOURCE: NonNullable<LiveWaveformProps["source"]> = {
 };
 
 export function AudioExamples({ logic }: { logic: ComponentLibraryLogic }) {
-  const state = useLogicInstance(logic);
+  const state = useLogicState(logic);
   return (
     <section aria-label="Audio">
       <Card>

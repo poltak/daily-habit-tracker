@@ -1,6 +1,9 @@
 import { createContext, useContext, type ReactNode } from "react";
-import { useLogic, type LogicStateStore } from "../logic/use-logic.js";
-import { useLogicState } from "../logic/use-logic-state.js";
+import { useLogic } from "../logic/use-logic.js";
+import {
+  useLogicState,
+  type LogicStateStore,
+} from "../logic/use-logic-state.js";
 import { useFrontendApp } from "./frontend-app-context.js";
 import { GlobalLogic } from "./global-logic.js";
 import type { GlobalPlugins } from "./global-plugins.js";

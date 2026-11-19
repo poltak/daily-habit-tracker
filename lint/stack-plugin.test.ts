@@ -158,7 +158,7 @@ test("keeps reads of a Logic out of render", async (context) => {
       "export function Page() { const { logic: notes } = useLogic({}); return notes.total(); }",
     ),
     [page("observed")]: component(
-      "export function Row({ store }: any) { useLogicInstance(store); return store.label(); }",
+      "export function Row({ store }: any) { useLogicState(store); return store.label(); }",
     ),
     [page("hook")]: component(
       "export function useTitle(logic: any) { return logic.state.title; }",

@@ -1,5 +1,5 @@
 import { CircleXIcon } from "lucide-react";
-import { useLogicInstance } from "../../../logic/use-logic.js";
+import { useLogicState } from "../../../logic/use-logic-state.js";
 import type { ErrorsLogic } from "./errors-logic.js";
 import { Alert, AlertAction, AlertDescription } from "../../coss/alert.js";
 import { Button } from "../../coss/button.js";
@@ -15,7 +15,7 @@ import { Spinner } from "../../coss/spinner.js";
 import { ErrorHistory } from "./error-history.js";
 
 export function ErrorHistorySheet({ logic }: { logic: ErrorsLogic }) {
-  const state = useLogicInstance(logic);
+  const state = useLogicState(logic);
   return (
     <Sheet
       open={state.listOpen}

@@ -13,7 +13,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { Logic } from "@app/common/features/core/logic/logic";
 import { LogicPlugin } from "@app/common/features/core/logic/logic-plugin";
-import { useLogic, useLogicInstance, useLogicValue } from "./use-logic.js";
+import { useLogic } from "./use-logic.js";
+import { useLogicState } from "./use-logic-state.js";
 import { renderInApp } from "./use-logic-test-app.js";
 
 afterEach(cleanup);
@@ -254,25 +255,23 @@ class TwoFieldLogic extends Logic<
   }
 }
 
-const selectValue = (state: Readonly<{ value: number }>) => state.value;
-
 function ValueObserver({ logic }: { logic: TwoFieldLogic }) {
-  const value = useLogicValue(logic, selectValue);
-  return <output>{value}</output>;
+  const state = useLogicState(logic);
+  return <output>{state.value}</output>;
 }
 
 function LogicObserver({ logic, id }: { logic: CounterLogic; id: string }) {
-  const state = useLogicInstance(logic);
+  const state = useLogicState(logic);
   return <output data-testid={id}>{state.value}</output>;
 }
 
 function PluginObserver({ logic }: { logic: PluginOwnerLogic }) {
-  const state = useLogicInstance(logic.plugins.counter);
+  const state = useLogicState(logic.plugins.counter);
   return <output data-testid="plugin-state">{state.count}</output>;
 }
 
 function ParentLogicObserver({ logic }: { logic: PluginOwnerLogic }) {
-  const state = useLogicInstance(logic);
+  const state = useLogicState(logic);
   return <output data-testid="parent-state">{state.parentValue}</output>;
 }
 
@@ -549,7 +548,7 @@ describe("useLogic cancellation", () => {
   });
 });
 
-describe("useLogicInstance", () => {
+describe("useLogicState", () => {
   it("supports concurrent observers of one Logic without changing its methods", () => {
     const deps = { label: "shared", trace: [] };
     const logic = new CounterLogic(deps);
@@ -602,8 +601,8 @@ describe("useLogicInstance", () => {
   });
 });
 
-describe("useLogicValue", () => {
-  it("renders again only when the selected field changes", () => {
+describe("useLogicState reads", () => {
+  it("renders again only when a field that it read changes", () => {
     const logic = new TwoFieldLogic({ label: "value", trace: [] });
     let renders = 0;
     render(

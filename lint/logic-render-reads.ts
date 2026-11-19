@@ -26,7 +26,7 @@ export const logicRenderReads: Rule = {
     schema: [],
     messages: {
       state:
-        "Do not read `{{name}}.state` during render. React Compiler keeps the first value while the Logic object stays the same. Use the state from useLogic, useLogicInstance, or useLogicValue. See docs/agents/ui-logic.md.",
+        "Do not read `{{name}}.state` during render. React Compiler keeps the first value while the Logic object stays the same. Use the state from useLogic or useLogicState. See docs/agents/ui-logic.md.",
       call: "Do not call `{{name}}.{{method}}()` during render. React Compiler keeps the first result while the Logic object stays the same. Compute the value from the state that a hook returns, or keep it in the state. See docs/agents/ui-logic.md.",
     },
   },
@@ -37,7 +37,7 @@ export const logicRenderReads: Rule = {
     }
 
     // Names that hold a Logic although their name does not say so:
-    // `const { logic: notes } = useLogic(...)` and `useLogicInstance(notes)`.
+    // `const { logic: notes } = useLogic(...)` and `useLogicState(notes)`.
     const logics = new Set<string>();
     const candidates: { node: Node; name: string; method?: string }[] = [];
     const isLogic = (name: string) => logicName.test(name) || logics.has(name);
@@ -68,9 +68,7 @@ export const logicRenderReads: Rule = {
       CallExpression(node: CallExpression) {
         const argument = node.arguments[0];
         if (
-          ["useLogicState", "useLogicInstance", "useLogicValue"].includes(
-            node.callee.name ?? "",
-          ) &&
+          ["useLogicState"].includes(node.callee.name ?? "") &&
           argument?.type === "Identifier" &&
           argument.name
         ) {
