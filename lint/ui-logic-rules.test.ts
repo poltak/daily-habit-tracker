@@ -193,6 +193,10 @@ test("keeps the state of a Logic out of a context value", async (context) => {
       "  const state = useLogicInstance(children.logic);",
       "  return <Notes.Provider value={state}>{children}</Notes.Provider>;",
     ]),
+    [page("tracked")]: provider([
+      "  const state = useLogicState(children.logic);",
+      "  return <Notes.Provider value={state}>{children}</Notes.Provider>;",
+    ]),
     [page("selected")]: provider([
       "  const title = useLogicValue(children.logic, (state: any) => state.title);",
       "  return <Notes.Provider value={{ title }}>{children}</Notes.Provider>;",
@@ -218,6 +222,7 @@ test("keeps the state of a Logic out of a context value", async (context) => {
       "observed",
       "renamed-state",
       "selected",
+      "tracked",
       "whole-result",
     ].map((name) => `${page(name)}: stack(context-logic-state)`),
   );

@@ -76,6 +76,19 @@ changes. `select` must return a value that the state holds already, such as
 `(state) => state.name`. A new object or array on each call breaks the snapshot
 rule of React's `useSyncExternalStore`.
 
+`useLogicState(logic)` also returns the whole state, but records each field
+that the component reads during render, to any depth, and the component
+renders again only when one of those fields changes. No code names a field a
+second time, and a component that shows `state.user.name` does not render
+again for `state.user.email`. `useGlobalPlugin(name)` uses it. The record
+lasts as long as the component, so a read that React Compiler skips on a later
+render stays in it. A field that only a handler reads is not in the record, so
+a handler that needs one reads it in the Logic, in a method that the handler
+calls. The same object from the hooks of two components is not `===`, so
+compare ids, not objects, across components. The Logic must keep the objects
+of the state that did not change, as `setState` does for each field that it
+does not get.
+
 A provider that shares a Logic with a subtree gives the Logic in the context
 value, never its state. A value with the state is a new object on each state
 change, so each component that reads the context renders again, whatever
@@ -83,10 +96,11 @@ field it reads. In a production app made from this template, one write to a
 global cache rendered about 735 components again. With a context value that
 stays the same and a subscription for each field, about 100 rendered again.
 `ErrorTrackingProvider` and `GlobalLogicProvider` give their Logic, and each
-consumer subscribes with `useLogicValue` or `useLogicInstance`. The lint rule
-`stack/context-logic-state` stops a context value that holds the result of
-`useLogic`, the `state` from it, a value from `useLogicInstance` or
-`useLogicValue`, or a value made from one of these.
+consumer subscribes with `useLogicState`, `useLogicValue`, or
+`useLogicInstance`. The lint rule `stack/context-logic-state` stops a context
+value that holds the result of `useLogic`, the `state` from it, a value from
+`useLogicState`, `useLogicInstance` or `useLogicValue`, or a value made from
+one of these.
 
 A component reads the state of a Logic only through these hooks, never from
 the Logic during render. React Compiler keeps a value that a component computes
@@ -97,8 +111,8 @@ value with a plain function of the state that the hook returns, or keep the
 value in the state. A handler or an effect can call Logic methods, because it
 does not run during render. `stack/logic-render-reads` stops a read during
 render. It has no types, so it finds a Logic by the name `logic`, a name that
-ends in `Logic`, or a value that `useLogic`, `useLogicInstance`, or
-`useLogicValue` gives or takes.
+ends in `Logic`, or a value that `useLogic`, `useLogicState`,
+`useLogicInstance`, or `useLogicValue` gives or takes.
 
 An effect is the last choice in a component. Before you keep one, try these,
 in this order:

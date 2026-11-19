@@ -68,7 +68,7 @@ export const logicRenderReads: Rule = {
       CallExpression(node: CallExpression) {
         const argument = node.arguments[0];
         if (
-          ["useLogicInstance", "useLogicValue"].includes(
+          ["useLogicState", "useLogicInstance", "useLogicValue"].includes(
             node.callee.name ?? "",
           ) &&
           argument?.type === "Identifier" &&

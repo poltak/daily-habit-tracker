@@ -12,7 +12,11 @@ import type {
 import { unwrap, walk } from "./react-render.ts";
 
 const ownerHook = "useLogic";
-const stateHooks = new Set(["useLogicInstance", "useLogicValue"]);
+const stateHooks = new Set([
+  "useLogicState",
+  "useLogicInstance",
+  "useLogicValue",
+]);
 
 interface Variable {
   name: string;
@@ -93,7 +97,7 @@ export const contextLogicState: Rule = {
     schema: [],
     messages: {
       state:
-        "This context value holds the state of a Logic. The value is a new object on each state change, so each component that reads the context renders again. Give the Logic in the context, and let each consumer subscribe to the fields it reads with `useLogicValue(logic, (state) => state.field)`. See docs/agents/ui-logic.md.",
+        "This context value holds the state of a Logic. The value is a new object on each state change, so each component that reads the context renders again. Give the Logic in the context, and let each consumer subscribe to the fields it reads with `useLogicState(logic)` or `useLogicValue(logic, (state) => state.field)`. See docs/agents/ui-logic.md.",
     },
   },
   create(context) {
