@@ -171,6 +171,7 @@ export interface Visitors {
   JSXAttribute?(node: JsxAttribute): void;
   FunctionDeclaration?(node: AstNode): void;
   JSXOpeningElement?(node: JsxOpeningElement): void;
+  Identifier?(node: AstNode): void;
 }
 
 export interface RuleContext<Options extends object = object> {
