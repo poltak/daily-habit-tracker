@@ -190,7 +190,7 @@ export abstract class Logic<
     this.onInputsChange(previous);
   }
 
-  /** Runs after the inputs changed. `this.currentInputs` holds the new ones. */
+  /** Not called for the first inputs: they arrive as `deps.initialInputs`. */
   protected onInputsChange(_previous: LogicInputs<Deps>): void {}
 
   /**
