@@ -138,31 +138,46 @@ describe("NotesGlobalPlugin tests", () => {
     expect(countRequests(app, "GET", "/api/notes")).toEqual(1);
   });
 
-  it("should use the list entry for a note, and load a note that the list does not have", async () => {
+  it("should load the newest version of a note each time a page opens it", async () => {
     const app = await setupTest();
-    const { logic } = app;
+    const { backend, logic } = app;
     const first = await seedNote(app, FIRST);
     const noteUrl = `/api/notes/${first.id}`;
-
-    await logic.reader.ensureNote(first.id);
-    expect(logic.state.openedNotes).toEqual({ [first.id]: first });
-    expect(logic.state.notes).toEqual(null);
-    expect(countRequests(app, "GET", noteUrl)).toEqual(1);
-
-    await logic.reader.ensureNote(first.id);
-    expect(countRequests(app, "GET", noteUrl)).toEqual(1);
-
-    // A write reloads the opened note. The list was never loaded, so it
-    // stays unloaded.
-    const second = await seedNote(app, SECOND);
-    await expect.poll(() => countRequests(app, "GET", noteUrl)).toEqual(2);
-    expect(countRequests(app, "GET", "/api/notes")).toEqual(0);
-    expect(logic.state.notes).toEqual(null);
-
     await logic.reader.ensureNotes();
-    await logic.reader.ensureNote(second.id);
-    expect(countRequests(app, "GET", `/api/notes/${second.id}`)).toEqual(0);
+
+    await logic.reader.ensureNote(first.id);
     expect(logic.state.openedNotes).toEqual({ [first.id]: first });
+    expect(countRequests(app, "GET", noteUrl)).toEqual(1);
+
+    // Another device changes the note, so the cached version is old.
+    await backend.db
+      .updateTable("note")
+      .set({ title: "Changed elsewhere" })
+      .where("id", "=", first.id)
+      .execute();
+    await logic.reader.ensureNote(first.id);
+
+    expect(countRequests(app, "GET", noteUrl)).toEqual(2);
+    expect(logic.state.openedNotes[first.id]?.title).toEqual(
+      "Changed elsewhere",
+    );
+  });
+
+  it("should forget a note that the server no longer has", async () => {
+    const app = await setupTest();
+    const { backend, logic } = app;
+    const first = await seedNote(app, FIRST);
+    const noteUrl = `/api/notes/${first.id}`;
+    await logic.reader.ensureNote(first.id);
+
+    await backend.db.deleteFrom("note").where("id", "=", first.id).execute();
+    await logic.reader.ensureNote(first.id);
+
+    expect(logic.state.loadNoteState).toEqual("error");
+    expect(logic.state.openedNotes).toEqual({});
+    // A later write does not reload the deleted note.
+    await seedNote(app, SECOND);
+    expect(countRequests(app, "GET", noteUrl)).toEqual(2);
   });
 
   it("should set the error state when the note does not exist", async () => {

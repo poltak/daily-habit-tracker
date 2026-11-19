@@ -68,7 +68,11 @@ export class CachedLoad<Key = void, Value = unknown> {
     }
   }
 
-  /** Forget what was loaded, and stop the fetch that runs. */
+  /** A later `invalidate()` does not reload this key, for example after a 404. */
+  forget(key: Key): void {
+    this.held.delete(key);
+  }
+
   reset(): void {
     this.resets += 1;
     this.controller?.abort();

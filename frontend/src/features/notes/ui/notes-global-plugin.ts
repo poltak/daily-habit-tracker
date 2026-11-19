@@ -1,6 +1,7 @@
 import { type TaskState } from "@app/common/features/core/logic/logic";
 import { LogicPlugin } from "@app/common/features/core/logic/logic-plugin";
 import {
+  ApiRequestError,
   encodeApiParam,
   requireApiSuccess,
 } from "../../api/client/api-client.js";
@@ -8,7 +9,6 @@ import type { App } from "../../core/types.js";
 import type { FrontendLogicProps } from "../../core/logic/types.js";
 import { CachedLoad } from "../../core/logic/cached-load.js";
 import { createReader } from "../../core/logic/global-reader.js";
-import { findNote } from "../utils/find-note.js";
 
 type NotesGlobalProps = FrontendLogicProps<never, never, "notes"> &
   Pick<App, "apiWriteEvents">;
@@ -25,7 +25,11 @@ export interface Note {
 interface NotesGlobalState {
   /** The user's notes, newest change first. `null` until the first load ends. */
   notes: Note[] | null;
-  /** Notes that were opened by ID while the list did not have them. */
+  /**
+   * The newest saved version of each note that an edit page opened. The form
+   * starts from it, so that a save does not overwrite a change from another
+   * device.
+   */
   openedNotes: Record<string, Note>;
   loadNotesState: TaskState;
   loadNotesError: string | null;
@@ -54,7 +58,7 @@ export class NotesGlobalPlugin extends LogicPlugin<
 > {
   readonly reader = createReader(this, {
     ensureNotes: () => this.notesLoad.ensure(),
-    ensureNote: (noteId: string) => this.ensureNote(noteId),
+    ensureNote: (noteId: string) => this.noteLoad.ensure(noteId),
   });
   private readonly notesLoad = new CachedLoad<void, Note[]>({
     signal: this.signal,
@@ -79,7 +83,14 @@ export class NotesGlobalPlugin extends LogicPlugin<
         { param: { noteId: encodeApiParam(noteId) } },
         { init: { signal } },
       );
-      await requireApiSuccess(response);
+      try {
+        await requireApiSuccess(response);
+      } catch (error) {
+        if (error instanceof ApiRequestError && error.code === "NOT_FOUND") {
+          this.forgetNote(noteId);
+        }
+        throw error;
+      }
       if (response.status !== 200) {
         throw new Error("Unexpected notes response");
       }
@@ -111,9 +122,9 @@ export class NotesGlobalPlugin extends LogicPlugin<
     this.setState(initialState());
   }
 
-  private async ensureNote(noteId: string): Promise<void> {
-    if (!findNote(this.state, noteId)) {
-      await this.noteLoad.ensure(noteId);
-    }
+  private forgetNote(noteId: string): void {
+    this.noteLoad.forget(noteId);
+    const { [noteId]: _deleted, ...openedNotes } = this.state.openedNotes;
+    this.setState({ openedNotes });
   }
 }

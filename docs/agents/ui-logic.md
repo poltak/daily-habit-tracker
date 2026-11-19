@@ -247,6 +247,10 @@ A global data plugin follows these rules:
 - The data field is `null` until the first load ends. A page shows the spinner
   only while the field is `null`. On a later visit the page shows the cached
   data at once, and the plugin reloads it in the background.
+- A form that changes a record waits for a new load of that record before it
+  starts, so that a save does not overwrite a change from another device. When
+  the server answers that the record does not exist, the plugin removes it from
+  state and calls `forget()` on its `CachedLoad`.
 - `CachedLoad` in `features/core/logic/cached-load.ts` holds all cache and
   concurrency logic for one kind of data. `ensure(key)` starts a load and
   keeps the value that the state holds while the load runs. `invalidate()`
