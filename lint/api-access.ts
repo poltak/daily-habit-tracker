@@ -9,6 +9,7 @@ import type {
   CallExpression,
   MemberExpression,
   Rule,
+  VariableDeclarator,
 } from "./plugin-types.ts";
 import { currentFile } from "./architecture-shared.ts";
 import {
@@ -49,31 +50,69 @@ const propertyName = (node: AstNode | undefined): string | null => {
   return typeof node.value === "string" ? node.value : null;
 };
 
+/** Constants of a file that hold a part of the API client, by name. */
+type Aliases = Map<string, AstNode>;
+
+const unwrap = (node: AstNode | null | undefined): AstNode | undefined => {
+  let current = node ?? undefined;
+  while (
+    current &&
+    (current.type === "TSAsExpression" ||
+      current.type === "TSNonNullExpression" ||
+      current.type === "TSSatisfiesExpression")
+  ) {
+    current = current.expression;
+  }
+  return current;
+};
+
 /**
  * The route of an API client call such as `this.deps.api.notes[":noteId"].$put`:
- * `PUT /api/notes/:noteId`. Null when the chain does not start at `api`.
+ * `PUT /api/notes/:noteId`. A chain can start at a constant of the file, such
+ * as `const endpoint = this.deps.api.notes`. Null when the chain does not
+ * start at `api`.
  */
-function apiRoute(node: MemberExpression): string | null {
+function apiRoute(node: MemberExpression, aliases: Aliases): string | null {
   const method = propertyName(node.property)?.slice(1).toUpperCase();
   const segments: string[] = [];
-  let object: AstNode | undefined = node.object;
+  const route = () => `${method} /api/${segments.join("/")}`.replace(/\/$/, "");
+  const seen = new Set<string>();
+  let object: AstNode | undefined = unwrap(node.object);
   while (object) {
     if (object.type === "Identifier") {
-      return object.name === "api"
-        ? `${method} /api/${segments.join("/")}`.replace(/\/$/, "")
-        : null;
+      if (object.name === "api") {
+        return route();
+      }
+      const alias = object.name ? aliases.get(object.name) : undefined;
+      if (!alias || seen.has(object.name ?? "")) {
+        return null;
+      }
+      seen.add(object.name ?? "");
+      object = unwrap(alias);
+      continue;
     }
     if (object.type !== "MemberExpression") {
       return null;
     }
     const name = propertyName(object.property);
     if (name === "api" && !object.computed) {
-      return `${method} /api/${segments.join("/")}`.replace(/\/$/, "");
+      return route();
     }
     segments.unshift(name ?? "?");
-    object = object.object;
+    object = unwrap(object.object);
   }
   return null;
+}
+
+function collectAlias(aliases: Aliases, node: VariableDeclarator): void {
+  const init = unwrap(node.init);
+  if (
+    node.id.type === "Identifier" &&
+    node.id.name &&
+    (init?.type === "MemberExpression" || init?.type === "Identifier")
+  ) {
+    aliases.set(node.id.name, init);
+  }
 }
 
 function frontendSource(file: ReturnType<typeof currentFile>) {
@@ -103,13 +142,16 @@ export const apiWrites: Rule = {
     if (!file || isGlobalPlugin(file.base)) {
       return {};
     }
+    const aliases: Aliases = new Map();
     return {
+      VariableDeclarator: (node: VariableDeclarator) =>
+        collectAlias(aliases, node),
       MemberExpression(node: MemberExpression) {
         const name = propertyName(node.property);
         if (!name || !WRITES.has(name)) {
           return;
         }
-        const route = apiRoute(node);
+        const route = apiRoute(node, aliases);
         if (route && !noCacheRoutes.has(route)) {
           context.report({ node, messageId: "write", data: { route } });
         }
@@ -140,12 +182,15 @@ export const apiReads: Rule = {
     if (localLoads.some((load) => load.file === path)) {
       return {};
     }
+    const aliases: Aliases = new Map();
     return {
+      VariableDeclarator: (node: VariableDeclarator) =>
+        collectAlias(aliases, node),
       MemberExpression(node: MemberExpression) {
         if (propertyName(node.property) !== "$get") {
           return;
         }
-        const route = apiRoute(node);
+        const route = apiRoute(node, aliases);
         if (route) {
           context.report({ node, messageId: "read", data: { route } });
         }

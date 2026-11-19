@@ -33,6 +33,13 @@ test("sends each write from a global plugin, or from a route of the no-cache lis
     [ui("notes-global-plugin.ts")]: call('deps.api.notes[":noteId"].$put({})'),
     [ui("notes-logic.test.ts")]: call("deps.api.notes.$post({})"),
     [ui("other-logic.ts")]: call("deps.client.notes.$post({})"),
+    [ui("alias-logic.ts")]: [
+      "export async function run(deps: any) {",
+      '  const endpoint = deps.api.notes[":noteId"] as any;',
+      "  const notes = endpoint;",
+      "  await notes.$put({});",
+      "}",
+    ].join("\n"),
   };
   const plugins = await withProjectFile(context, {
     noCacheRoutes: [
@@ -43,11 +50,13 @@ test("sends each write from a global plugin, or from a route of the no-cache lis
   assert.deepEqual(
     only(await lint(context, files, { plugins }), "api-writes"),
     [
+      `${ui("alias-logic.ts")}: architecture(api-writes)`,
       `${ui("notes-logic.ts")}: architecture(api-writes)`,
       `${ui("notes-page.tsx")}: architecture(api-writes)`,
     ],
   );
   assert.deepEqual(only(await lint(context, files), "api-writes"), [
+    `${ui("alias-logic.ts")}: architecture(api-writes)`,
     `${ui("notes-logic.ts")}: architecture(api-writes)`,
     `${ui("notes-page.tsx")}: architecture(api-writes)`,
     `${ui("tags-logic.ts")}: architecture(api-writes)`,
