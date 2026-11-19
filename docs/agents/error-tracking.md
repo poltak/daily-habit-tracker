@@ -75,7 +75,7 @@ Automatic request captures cover network failures and 5xx responses. They use a 
   failure so `executeTask` sets that error. The Logic must call
   `resolve(operationKey)` after success. Other calls keep automatic capture.
   The client removes `capture` before it calls the transport.
-- `AuthLogic.checkSession()` turns off automatic capture while signed out.
+- `AuthGlobalPlugin.checkSession()` turns off automatic capture while signed out.
   The session gate shows a failed initial check on the page. When a signed-in
   user refreshes the session, the request keeps automatic capture and
   resolution, because the session gate keeps the current page open.

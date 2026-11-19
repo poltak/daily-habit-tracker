@@ -179,8 +179,121 @@ check or a comment.
 
 A page behind the session gate reads the signed-in user with
 `useSignedInUser()`, and passes what a Logic needs, such as the user's ID, in
-`deps`. It reads the events of the session's Logic with `useAuthEvents()`.
+`deps`. It reads the events of the session with
+`useGlobalReader("auth").events`.
 
 The owning hook needs the App provider above it. A failed initialization or
 cleanup goes to the hook's `onError`, or to the logger when the owner passes
 none.
+
+## Global UI state
+
+Some UI state must live as long as the app: the session, and the server data
+that a user comes back to. `GlobalLogic` holds it. It is in
+`features/core/ui/global-logic.ts`, and `GlobalLogicProvider` in `main.tsx`
+owns it, above the router. It has no state of its own. It combines global
+plugins, which are LogicPlugin classes in files named `*-global-plugin.ts`.
+Each plugin has its own state and its own subscription.
+
+### The plugin list
+
+`features/core/ui/global-plugins.ts` lists the global plugins. It is a
+composition root, so it may import the plugin of each feature. A new global
+plugin needs one line there. `defineGlobalPlugins` does not compile when a
+plugin has no `reader`, or when a plugin other than `auth` has no `reset()`.
+
+### Hooks
+
+- `useGlobalPlugin(name)` returns `{ logic, state }` of one plugin. The
+  component renders again only when the state of that plugin changes. Use it
+  to read global state in a component and to call the methods that change it.
+- `useGlobalReader(name)` returns the reader of a plugin. Use it to build the
+  `deps` of a local Logic. It does not make the component render again.
+- `useResetGlobalData()` returns a function that forgets the global data. Only
+  an error boundary uses it.
+
+### Readers
+
+A reader is a separate frozen object, made with `createReader` in
+`features/core/logic/global-reader.ts`. It has the plugin's `state`,
+`subscribe`, `events.listen`, and the load methods that the plugin names. A
+local Logic gets only a reader in `deps`. It can read the state, listen to
+events, and ask for a load. It cannot change global state, because the reader
+has no method for that. Only components change global state, through
+`useGlobalPlugin`. A Logic test passes `global.plugins.<name>.reader`.
+
+Lint stops a local Logic and a plugin that is not global from importing a
+`*-global-plugin.ts` file. The feature's `types.ts` exports the type of the
+reader, such as `NotesReader`.
+
+### Reset
+
+A global plugin that is not `auth` has `reset()`, which returns it to the state
+of a new app. `GlobalLogic` calls `reset()` on each such plugin when the
+signed-in user changes, so that no data of one user stays for the next.
+
+`resetData()` does the same on demand. Both error boundaries call it in
+`beforeReset`, and the boundary of the route outlet calls it also when the user
+leaves a failed page. A retry or a later visit then does not render the same bad
+cached data again.
+
+### Server data in global plugins
+
+A global data plugin follows these rules:
+
+- It loads nothing in `onInitialize()`. A page calls `ensure…()` on the reader,
+  such as `ensureNotes()`. Data that no page asks for is never fetched, and
+  the app start sends no requests for it.
+- The data field is `null` until the first load ends. A page shows the spinner
+  only while the field is `null`. On a later visit the page shows the cached
+  data at once, and the plugin reloads it in the background.
+- `CachedLoad` in `features/core/logic/cached-load.ts` holds all cache and
+  concurrency logic for one kind of data. `ensure(key)` starts a load and
+  keeps the value that the state holds while the load runs. `invalidate()`
+  reloads each key that was loaded, and a load that a write overtook fetches
+  again before it stores, so an old response never replaces a new one.
+  `reset()` forgets what was loaded and stops the fetch that runs. A plugin has
+  one `CachedLoad` for each kind of data, such as a list, or a record that a
+  page opens by ID.
+- It reloads on writes. The API client sends `{ method, path }` on
+  `apiWriteEvents` after each successful request that is not a GET, HEAD, or
+  OPTIONS request. `apiWriteEvents` is an app-wide listen-only channel on the
+  App, like `apiAccessEvents`. The plugin listens in `onInitialize()` and calls
+  `invalidate()` for each write to its paths. The writes of every Logic then
+  reach the cache, with no event from the Logic that wrote.
+
+The global plugin of [the model feature](README.md#the-model-feature) is the
+model. The page Logic classes of that feature keep only the form, the draft,
+and the state of the write tasks, and get the reader in `deps`.
+
+### Where server data lives
+
+Server data that a screen loads lives in a global plugin of its feature. A
+local Logic loads server data itself only when the data belongs to one short
+task (such as an export or a preview), is too large to keep (such as PDF pages
+or audio), or changes faster than a cache can follow (such as a live
+transcript). The Logic then says which in a comment. Interaction state stays in
+the local Logic: form fields, open flags, selections, and the state of write
+tasks.
+
+Interaction state stays in a local Logic for these reasons:
+
+- Each visit starts with a fresh state. A form that the user left does not come
+  back with old text.
+- Each copy of a component has its own instance. Two open forms do not share
+  fields.
+- The Logic gets inputs from the render, such as a record ID or the first value
+  of a field.
+- Nothing loads at app start, and the Logic does not exist until its screen
+  renders.
+- The Logic cancels its work when the screen unmounts, through its `signal`.
+
+## Error boundaries
+
+A rendering error is a defect in a component. Two error boundaries keep it from
+blanking the page. One is around the route outlet: it leaves the header usable
+and clears on navigation. The other is around the whole app. Add a boundary
+around another part of a page only when that part can fail by itself. The
+root logs rendering errors. Boundaries report through UI Logic and
+resolve them after recovery. Before a retry, each boundary forgets the global
+data with `resetData()`, as [Reset](#reset) says.

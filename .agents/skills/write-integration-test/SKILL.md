@@ -29,7 +29,7 @@ before you start. This skill is the order of work.
    local `setupTest` that calls `setupLogicTest` and constructs the Logic, and
    small functions that read the rows the tests assert on. When the file is at
    the size limit of the pre-commit check, put the new tests in a file beside
-   it that is named for their behavior, such as `auth-logic-sign-up.test.ts`,
+   it that is named for their behavior, such as `auth-global-plugin-sign-up.test.ts`,
    with its own local `setupTest`. Move the fixtures that two of the files
    share to a module beside them.
 5. Write the success test in three parts:
@@ -43,7 +43,12 @@ before you start. This skill is the order of work.
    means: invalid input, rows changed in the database, `transport.goOffline()`,
    or a held request. Assert `error`, the error message, and that the UI state
    and database rows did not change.
-7. Run the file, then the full checks:
+7. When the Logic depends on a global plugin, pass
+   `global.plugins.<name>.reader` in `deps`, never the plugin. For a page that
+   shows global data, add a test that builds a second Logic on the same
+   `global` and asserts that it has the data before its first `await`. The
+   tests of the model feature show this.
+8. Run the file, then the full checks:
    ```sh
    pnpm --filter frontend test
    pnpm run check

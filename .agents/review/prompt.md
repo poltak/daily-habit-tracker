@@ -133,6 +133,26 @@ one feature, which must have one Storage class for all its tables. Quote the
 line that breaks the rule, and name the section of the document in the
 explanation.
 
+### server-data-in-local-logic
+
+Resolution: fix-required
+
+A UI Logic class that a component owns loads server data in `onInitialize()`
+or on a visit to its page, and the data has no global plugin. Each visit then
+starts with no data and shows a spinner again.
+`docs/agents/ui-logic.md` ("Server data in global plugins") says that this
+data lives in a global plugin of its feature.
+
+Do not report the Logic when a comment on the load gives one of these reasons:
+the data belongs to one short task, such as an export or a preview; the data
+is too large to keep, such as PDF pages or audio; or the data changes faster
+than a cache can follow, such as a live transcript. Also do not report a
+global plugin, or a request that a user action starts, such as a form
+submission.
+
+Example: `NotesLogic.onInitialize()` calls `api.notes.$get()` and stores the
+result in its own `notes` state, with no comment. Quote the call.
+
 ### plan-in-docs
 
 Resolution: fix-required

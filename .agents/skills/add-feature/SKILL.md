@@ -46,10 +46,24 @@ feature must be added to.
    test file beside it. Use the `write-integration-test` skill for the tests.
 9. Write the page component, and add its route and its navigation link in
    `frontend/src/features/core/ui/routes.tsx`.
-10. If the feature has a frontend Storage or Service class, add it to
+10. Ask: "Does a user come back to this data?" If yes, the feature gets a
+    global plugin. Follow the `notes` feature, and read
+    `docs/agents/ui-logic.md` ("Global UI state"):
+    - Write `ui/<feature>-global-plugin.ts` with a `CachedLoad` for each kind
+      of data. It loads nothing in `onInitialize()`, and its data field is
+      `null` until the first load.
+    - Add it to `frontend/src/features/core/ui/global-plugins.ts`.
+    - Export the type of its reader from the feature's `types.ts`.
+    - Give the reader to the page's Logic in `deps`, with
+      `useGlobalReader("<feature>")`. The page's Logic keeps only form, draft,
+      and write-task state, and calls `ensure…()` on the reader.
+    - A Logic that loads its own data needs one of three reasons, and a comment
+      that says which: the data belongs to one short task, it is too large to
+      keep, or it changes faster than a cache can follow.
+11. If the feature has a frontend Storage or Service class, add it to
     `frontend/src/features/core/types.ts`, and construct it in
     `core/live/index.ts` and in `core/tests/index.ts`.
-11. Run the checks:
+12. Run the checks:
     ```sh
     pnpm run check
     pnpm run test:browser

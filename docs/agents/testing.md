@@ -6,8 +6,7 @@ the `write-integration-test` skill for a UI Logic test, and the
 
 ## What a test is here
 
-Almost every test must be an integration test of one UI Logic operation, which a user starts, against the
-full application. The test calls a method on a UI Logic class. The request then
+Almost every test must be an integration test of one UI Logic operation, which a user starts, against the full application. The test calls a method on a UI Logic class. The request then
 passes through the real API client, backend routes, validation, backend Logic,
 Services, and an isolated in-memory database of the project's engine, all in
 one process.
@@ -15,11 +14,11 @@ one process.
 Copy the shape of the test files of the
 [model feature](README.md#the-model-feature). They have the model for a success
 case and for a failure case, and they show how to seed rows through the API.
-[`auth-logic.test.ts`](../../frontend/src/features/auth/ui/auth-logic.test.ts)
+[`auth-global-plugin.test.ts`](../../frontend/src/features/auth/ui/auth-global-plugin.test.ts)
 shows tests of the session, and of a Logic that reacts to an event. A
-LogicPlugin has a test file of its own.
+LogicPlugin has its own test file.
 
-Backend code has no test runner of its own. Handlers, backend Logic, and Storage
+Backend code has no test runner. Handlers, backend Logic, and Storage
 are covered through these tests. A project with code that runs only on another
 runtime can run the same tests on [a second host](#a-second-test-host).
 
@@ -88,7 +87,7 @@ These rules are for the UI Logic tests. Black box tests have
   rows directly only for a condition that no operation can produce.
 - **An operator command has no route.** Its test calls the backend Logic of
   the command, and asserts the effect through a UI Logic method. The password
-  reset tests in `auth-logic.test.ts` show this.
+  reset tests in `auth-global-plugin.test.ts` show this.
 - **Write no teardown.** The fixture cleans up the Logic and then closes the
   backend when the test finishes. A test body has no `try`/`finally` and the
   file has no `afterEach`.
@@ -110,21 +109,21 @@ returns:
 | `backend`                                                | The backend app. `backend.db` is the test's own database.                                                   |
 | `backend.services.logger` and `frontend.services.logger` | Loggers that keep what each app logged in `entries`.                                                        |
 | `owner`                                                  | The owner account as stored when the test starts.                                                           |
-| `auth`                                                   | The session's Logic, not initialized. A Logic under test takes its `events` in `deps`.                      |
+| `global`                                                 | The `GlobalLogic`, not initialized. A Logic takes `global.plugins.<name>.reader`.                           |
 | `transport`                                              | Controls for the requests the frontend sends. See below.                                                    |
 | `restartBackend()`                                       | A second backend on the same database, with new Services, as after a restart of the server.                 |
 
 The owner is signed in unless the test passes `authenticated: false`. The
-owner signed in once, before the test run, so the database of a signed-in test
-already has that session and the rate-limit row of that sign-in.
+owner signed in once, before the test run, so a signed-in test database
+has that session and the rate-limit row of that sign-in.
 
-`auth` is the Logic that the auth provider owns in a browser. To test what a
-Logic does when the user signs out, call `auth.initialize()` and then
-`auth.signOut()`.
+`global` is the provider's Logic. To test what a
+Logic does when the user signs out, call `global.initialize()` and then
+`global.plugins.auth.signOut()`.
 
 The backend runs in single-owner mode unless the test passes
 `accountMode: "openSignUp"`. In that mode a visitor can sign up, and the owner
-is one user among others. The sign-up tests in `auth-logic.test.ts` use it.
+is one user among others. The tests in `auth-global-plugin-sign-up.test.ts` use it.
 
 `backendOptions` gives a test other inputs of the test backend: the inputs
 that `createApp` in `backend/src/features/core/tests/index.ts` takes, past the

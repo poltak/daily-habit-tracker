@@ -67,7 +67,8 @@ read. The test then lists each route with its class.
 
 ## A public page in the frontend
 
-`main.tsx` puts `AuthProvider` and `ErrorTrackingProvider` above the router.
-`AuthLogic` sends a session request when it starts, including on public pages.
+`main.tsx` puts `GlobalLogicProvider` and `ErrorTrackingProvider` above the
+router. `AuthGlobalPlugin` sends a session request when it starts, including on
+public pages.
 A public page that needs no session request needs a separate composition
 without these providers. Keep the providers around session routes.
