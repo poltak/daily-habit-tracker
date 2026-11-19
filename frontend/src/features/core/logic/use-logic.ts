@@ -178,21 +178,32 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
   return prototype === Object.prototype || prototype === null;
 }
 
+type Pairs = [unknown, unknown][];
+
+const hasPair = (pairs: Pairs, a: unknown, b: unknown) =>
+  pairs.some(([first, second]) => first === a && second === b);
+
 /**
  * A component passes a new object literal as `deps` on each render, so plain
  * objects and arrays compare by their entries. A service or a function has no
  * value to compare, so it must be the same instance.
+ *
+ * `pairs` holds each pair of objects that the comparison entered. A plain object
+ * can refer to itself, and without `pairs` the comparison of two such objects
+ * never ends. A pair that it meets again counts as the same: when an entry of
+ * the pair differs, the first visit of the pair finds it.
  */
-function sameDeps(a: unknown, b: unknown): boolean {
-  if (Object.is(a, b)) {
+function sameDeps(a: unknown, b: unknown, pairs: Pairs = []): boolean {
+  if (Object.is(a, b) || hasPair(pairs, a, b)) {
     return true;
   }
   if (Array.isArray(a) && Array.isArray(b)) {
     if (a.length !== b.length) {
       return false;
     }
+    pairs.push([a, b]);
     for (let index = 0; index < a.length; index += 1) {
-      if (!sameDeps(a[index], b[index])) {
+      if (!sameDeps(a[index], b[index], pairs)) {
         return false;
       }
     }
@@ -203,8 +214,9 @@ function sameDeps(a: unknown, b: unknown): boolean {
     if (keys.length !== Object.keys(b).length) {
       return false;
     }
+    pairs.push([a, b]);
     for (const key of keys) {
-      if (!Object.hasOwn(b, key) || !sameDeps(a[key], b[key])) {
+      if (!Object.hasOwn(b, key) || !sameDeps(a[key], b[key], pairs)) {
         return false;
       }
     }
@@ -213,18 +225,27 @@ function sameDeps(a: unknown, b: unknown): boolean {
   return false;
 }
 
-function findDifference(a: unknown, b: unknown, path: string): string {
+// It skips a pair that it entered before, for the reason that `sameDeps` gives.
+function findDifference(
+  a: unknown,
+  b: unknown,
+  path: string,
+  pairs: Pairs = [],
+): string {
+  pairs.push([a, b]);
+  const differs = (x: unknown, y: unknown) =>
+    !sameDeps(x, y) && !hasPair(pairs, x, y);
   if (Array.isArray(a) && Array.isArray(b) && a.length === b.length) {
     for (let index = 0; index < a.length; index += 1) {
-      if (!sameDeps(a[index], b[index])) {
-        return findDifference(a[index], b[index], `${path}[${index}]`);
+      if (differs(a[index], b[index])) {
+        return findDifference(a[index], b[index], `${path}[${index}]`, pairs);
       }
     }
   }
   if (isPlainObject(a) && isPlainObject(b)) {
     for (const key of Object.keys(a)) {
-      if (!Object.hasOwn(b, key) || !sameDeps(a[key], b[key])) {
-        return findDifference(a[key], b[key], `${path}.${key}`);
+      if (!Object.hasOwn(b, key) || differs(a[key], b[key])) {
+        return findDifference(a[key], b[key], `${path}.${key}`, pairs);
       }
     }
     for (const key of Object.keys(b)) {

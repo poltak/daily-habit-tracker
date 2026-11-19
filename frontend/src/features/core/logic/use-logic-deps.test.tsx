@@ -80,6 +80,15 @@ async function renderTwice(first: unknown, next: unknown) {
 }
 
 const service = new Service("notes");
+
+// A new plain object on each call, which refers to itself before its other
+// entry, so that a comparison that follows `self` first never reaches `count`.
+const selfReferring = (count: number) => {
+  const value: Record<string, unknown> = {};
+  value.self = value;
+  value.count = count;
+  return value;
+};
 const ignoreRender = () => {};
 
 describe("useLogic deps comparison", () => {
@@ -95,6 +104,11 @@ describe("useLogic deps comparison", () => {
       name: "the same class instance",
       first: { notes: service },
       next: { notes: service },
+    },
+    {
+      name: "equal objects that refer to themselves",
+      first: selfReferring(1),
+      next: selfReferring(1),
     },
   ])("keeps the instance and renders once for $name", async (values) => {
     const { trace, instances, rerenders } = await renderTwice(
@@ -120,6 +134,11 @@ describe("useLogic deps comparison", () => {
       name: "a new class instance with equal fields",
       first: new Service("notes"),
       next: new Service("notes"),
+    },
+    {
+      name: "a changed value in objects that refer to themselves",
+      first: selfReferring(1),
+      next: selfReferring(2),
     },
   ])(
     "creates a new instance and cleans up the old one for $name",

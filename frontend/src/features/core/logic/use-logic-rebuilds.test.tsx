@@ -79,6 +79,23 @@ describe("useLogic rebuild warning", () => {
     });
   });
 
+  it("names the changed value in objects that refer to themselves", () => {
+    const values = Array.from({ length: 13 }, (_, count) => {
+      const value: Record<string, unknown> = {};
+      value.self = value;
+      value.count = count;
+      return value;
+    });
+    const { instances, warnings } = renderEach(values);
+
+    expect(instances).toHaveLength(13);
+    expect(warnings[0]?.fields).toEqual({
+      logic: "CallbackLogic",
+      changedDeps: "deps.onSave.count",
+      rebuilds: 10,
+    });
+  });
+
   it("does not warn for one change of a deps value", () => {
     const { instances, warnings } = renderEach([1, 2]);
 
