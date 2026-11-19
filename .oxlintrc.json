@@ -77,6 +77,7 @@
         "coreServiceFeatures": ["core"]
       }
     ],
+    "architecture/global-plugin-imports": "error",
     "architecture/service-implementations": [
       "error",
       {

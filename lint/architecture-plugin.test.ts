@@ -284,3 +284,33 @@ test("requires every source file to sit in a known role directory", async (conte
     "backend/src/helpers.ts: architecture(file-layout)",
   ]);
 });
+
+test("keeps a local Logic from importing a global plugin", async (context) => {
+  const frontend = "frontend/src/features";
+  const problems = await lint(context, {
+    ...coreFiles("frontend"),
+    [`${frontend}/notes/ui/notes-global-plugin.ts`]:
+      'import { LogicPlugin } from "../../core/logic/logic.js";\nexport class NotesGlobalPlugin extends LogicPlugin {}\n',
+    [`${frontend}/notes/types.ts`]:
+      'import type { NotesGlobalPlugin } from "./ui/notes-global-plugin.js";\nexport type NotesReader = NotesGlobalPlugin["reader"];\n',
+    // A global plugin, a test, and the plugin list may import a global plugin.
+    [`${frontend}/core/ui/global-plugins.ts`]:
+      'import { NotesGlobalPlugin } from "../../notes/ui/notes-global-plugin.js";\nexport const plugins = { notes: NotesGlobalPlugin };\n',
+    [`${frontend}/notes/ui/notes-logic.test.ts`]:
+      'import { NotesGlobalPlugin } from "./notes-global-plugin.js";\nexport const plugin = NotesGlobalPlugin;\n',
+    [`${frontend}/notes/ui/notes-logic.ts`]:
+      'import type { NotesGlobalPlugin } from "./notes-global-plugin.js";\nexport class NotesLogic {\n  plugin?: NotesGlobalPlugin;\n}\n',
+    [`${frontend}/notes/ui/note-draft-plugin.ts`]:
+      'import { NotesGlobalPlugin } from "./notes-global-plugin.js";\nexport const plugin = NotesGlobalPlugin;\n',
+    [`${frontend}/notes/ui/note-edit-logic.ts`]:
+      'import type { NotesReader } from "../types.js";\nexport class NoteEditLogic {\n  reader?: NotesReader;\n}\n',
+  });
+
+  assert.deepEqual(
+    problems.filter((problem) => problem.includes("global-plugin-imports")),
+    [
+      "frontend/src/features/notes/ui/note-draft-plugin.ts: architecture(global-plugin-imports)",
+      "frontend/src/features/notes/ui/notes-logic.ts: architecture(global-plugin-imports)",
+    ],
+  );
+});
