@@ -87,6 +87,35 @@ describe("NotesGlobalPlugin tests", () => {
     ]);
   });
 
+  it("should keep the object of each note that a reload did not change", async () => {
+    const app = await setupTest();
+    const { backend, logic } = app;
+    const first = await seedNote(app, FIRST);
+    const second = await seedNote(app, SECOND);
+    await logic.reader.ensureNotes();
+    const loaded = logic.state.notes;
+    const [loadedSecond, loadedFirst] = loaded ?? [];
+
+    await logic.reader.ensureNotes();
+    // An equal reload gives no new list, so no component renders again.
+    expect(logic.state.notes).toBe(loaded);
+
+    await backend.db
+      .updateTable("note")
+      .set({ body: "Changed on another device" })
+      .where("id", "=", first.id)
+      .execute();
+    await logic.reader.ensureNotes();
+
+    expect(logic.state.notes).not.toBe(loaded);
+    expect(logic.state.notes?.find(({ id }) => id === second.id)).toBe(
+      loadedSecond,
+    );
+    const reloadedFirst = logic.state.notes?.find(({ id }) => id === first.id);
+    expect(reloadedFirst).not.toBe(loadedFirst);
+    expect(reloadedFirst?.body).toEqual("Changed on another device");
+  });
+
   it("should reload only what it holds, and make one request for one write", async () => {
     const app = await setupTest();
     const { logic } = app;

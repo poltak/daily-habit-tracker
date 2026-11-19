@@ -9,6 +9,7 @@ import type { App } from "../../core/types.js";
 import type { FrontendLogicProps } from "../../core/logic/types.js";
 import { CachedLoad } from "../../core/logic/cached-load.js";
 import { createReader } from "../../core/logic/global-reader.js";
+import { keepUnchanged } from "../../core/logic/keep-unchanged.js";
 
 type NotesGlobalProps = FrontendLogicProps<never, never, "notes"> &
   Pick<App, "apiWriteEvents">;
@@ -79,7 +80,10 @@ export class NotesGlobalPlugin extends LogicPlugin<
     // A reload that ends during a delete must not show the note again.
     store: (_key, notes) =>
       this.setState({
-        notes: notes.filter(({ id }) => !this.pendingDeletes.has(id)),
+        notes: keepUnchanged(
+          this.state.notes,
+          notes.filter(({ id }) => !this.pendingDeletes.has(id)),
+        ),
       }),
   });
   private readonly pendingDeletes = new Set<string>();
@@ -106,7 +110,10 @@ export class NotesGlobalPlugin extends LogicPlugin<
     },
     store: (noteId, note) =>
       this.setState({
-        openedNotes: { ...this.state.openedNotes, [noteId]: note },
+        openedNotes: keepUnchanged(this.state.openedNotes, {
+          ...this.state.openedNotes,
+          [noteId]: note,
+        }),
       }),
   });
 
