@@ -25,6 +25,7 @@ export function Waveform({
   const svgRef = useRef<SVGSVGElement>(null);
   const barsRef = useRef<SVGGElement>(null);
   const paintRef = useRef<() => void>(() => {});
+  // Effect: paints the bars into the SVG element before the browser shows it.
   useLayoutEffect(() => {
     const paint = () => {
       const svg = svgRef.current;
@@ -78,6 +79,7 @@ export function Waveform({
     paint();
   }, [bars, durationMs, positionMs, marks]);
 
+  // Effect: a resize observer paints the bars again when the SVG gets a new width.
   useEffect(() => {
     const svg = svgRef.current;
     if (!svg) {

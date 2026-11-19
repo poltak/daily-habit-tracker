@@ -88,6 +88,33 @@ render. It has no types, so it finds a Logic by the name `logic`, a name that
 ends in `Logic`, or a value that `useLogic`, `useLogicInstance`, or
 `useLogicValue` gives or takes.
 
+An effect is the last choice in a component. Before you keep one, try these,
+in this order:
+
+1. Compute a value from props or state during render.
+2. Reply to a user action or to a state change in the Logic method that
+   handles it.
+3. Reset on an input change in `onInputsChange`, or give the component a
+   `key`.
+4. Load data in the Logic: `onInitialize`, `executeTask`, or
+   `onInputsChange`.
+5. Start or stop a Logic with `onInitialize`, `registerCleanup`, or
+   `onCleanup`.
+6. Move a callback that a ref keeps up to date into the Logic.
+
+An effect that stays keeps something outside React in step, such as a DOM
+node, a listener, a timer, an observer, the router, or a resource that
+unmount releases. Put a line comment directly above it that names that thing
+and the reason, with at least three words after `Effect:`:
+
+```tsx
+// Effect: a resize observer paints the bars again when the SVG gets a new width.
+useEffect(() => { … }, []);
+```
+
+The lint rule `stack/effect-reason` stops an effect without this comment. Its
+message gives the list above.
+
 Keep the owner above any boundary that disconnects effects for long periods,
 because a Logic cannot restart after cleanup.
 

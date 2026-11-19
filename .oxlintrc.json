@@ -239,6 +239,7 @@
     ],
     "stack/logic-render-reads": "error",
     "stack/logic-deps": "error",
+    "stack/effect-reason": "error",
     "stack/page-imports": "error",
     "stack/coss-typography": "error",
     "stack/page-classes": [

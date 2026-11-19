@@ -338,13 +338,16 @@ export function useLogic<Instance extends OwnedLogic<object>>(
 
   const hasInputs = "inputs" in options;
   const inputs = hasInputs ? options.inputs : undefined;
-  // No dependency list: the inputs of every commit reach the Logic before paint.
+  // Effect: gives the inputs of each commit to the Logic before paint. It has
+  // no dependency list, so that no commit is missed.
   useLayoutEffect(() => {
     if (hasInputs) {
       (logic as Instance & InputsReceiver<unknown>).receiveInputs(inputs);
     }
   });
 
+  // Effect: initializes the Logic after commit, and cleans it up after
+  // unmount or when a new Logic replaces it.
   useEffect(() => {
     const owners = ownersRef.current;
     let owner = owners.get(logic);

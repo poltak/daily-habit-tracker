@@ -66,6 +66,8 @@ export function LiveWaveform({
     level: paused ? 0 : (getLevel?.() ?? sourceLevel.current),
   }));
 
+  // Effect: the frame task paints the canvas, and observers repaint it when
+  // the theme or the size changes. Unmount stops all of them.
   useEffect(() => {
     const canvas = canvasRef.current;
     const context = canvas?.getContext("2d");
@@ -174,6 +176,7 @@ export function LiveWaveform({
     };
   }, [visible]);
 
+  // Effect: wakes the frame task of the canvas when painting starts again.
   useEffect(() => {
     if (!paused || reducedMotion) {
       taskRef.current?.wake();
