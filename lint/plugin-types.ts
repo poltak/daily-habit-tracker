@@ -218,6 +218,7 @@ export interface Vendor {
 export interface StackOptions {
   vendors?: Vendor[];
   hooks?: Lookup;
+  memoHooks?: Lookup;
   spacing?: string[];
 }
 

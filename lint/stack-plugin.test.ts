@@ -58,9 +58,9 @@ test("confines vendor packages to the layer that wraps them", async (context) =>
       'import type { Kysely } from "kysely";\nexport class NotesStorage {\n  constructor(private readonly deps: { db: Kysely<unknown> }) {}\n}\n',
     "frontend/src/features/notes/ui/notes-logic.ts":
       importLogic +
-      'import { useMemo } from "react";\nimport type { InferResponseType } from "hono/client";\nexport class NotesLogic extends Logic {\n  uses?: [typeof useMemo, InferResponseType<never>];\n}\n',
+      'import { useId } from "react";\nimport type { InferResponseType } from "hono/client";\nexport class NotesLogic extends Logic {\n  uses?: [typeof useId, InferResponseType<never>];\n}\n',
     "frontend/src/features/notes/ui/notes-page.tsx":
-      'import { useMemo } from "react";\nexport const NotesPage = () => useMemo(() => 0, []);\n',
+      'import { useId } from "react";\nexport const NotesPage = () => useId();\n',
     "frontend/src/features/core/ui/registry/sortable/dnd-kit.d.ts":
       'import type { JSX } from "react";\nexport type Element = JSX.Element;\n',
     "frontend/src/features/notes/ui/notes-logic.test.ts": logicTest,
@@ -74,7 +74,7 @@ test("confines vendor packages to the layer that wraps them", async (context) =>
   ]);
 });
 
-test("keeps state out of frontend components", async (context) => {
+test("keeps state and memos out of frontend components", async (context) => {
   const problems = await lint(context, {
     [page("named")]:
       'import { useState } from "react";\nexport const Page = () => useState(0);\n',
@@ -86,6 +86,12 @@ test("keeps state out of frontend components", async (context) => {
       'import { useActionState } from "react";\nexport const Page = () => useActionState((n: number) => n, 0);\n',
     [page("optimistic")]:
       'import { useOptimistic } from "react";\nexport const Page = () => useOptimistic(0);\n',
+    [page("memo")]:
+      'import { useMemo } from "react";\nexport const Page = () => useMemo(() => 0, []);\n',
+    [page("memo-aliased")]:
+      'import { useMemo as remember } from "react";\nexport const Page = () => remember(() => 0, []);\n',
+    [page("memo-namespace")]:
+      'import * as React from "react";\nexport const Page = () => React.useMemo(() => 0, []);\n',
     [page("default-import")]:
       'import React from "react";\nexport const Page = () => React.useState(0);\n',
     [page("default-as-name")]:
@@ -101,7 +107,7 @@ test("keeps state out of frontend components", async (context) => {
     [page("re-export-all")]: 'export * from "react";\n',
 
     [page("allowed-named")]:
-      'import { useMemo, type ReactNode } from "react";\nexport const Page = (children: ReactNode) => useMemo(() => children, [children]);\n',
+      'import { useCallback, type ReactNode } from "react";\nexport const Page = (children: ReactNode) => useCallback(() => children, [children]);\n',
     [page("allowed-types")]:
       'import type React from "react";\nimport type * as ReactTypes from "react";\nimport { type useState } from "react";\nexport type { useReducer } from "react";\nexport type Types = [React.ReactNode, ReactTypes.ReactNode, typeof useState];\n',
     "frontend/src/features/notes/ui/page.test.tsx":
@@ -116,6 +122,9 @@ test("keeps state out of frontend components", async (context) => {
       "default-as-name",
       "default-import",
       "dynamic",
+      "memo-aliased",
+      "memo-namespace",
+      "memo",
       "named",
       "namespace",
       "optimistic",

@@ -78,11 +78,13 @@ const noComponentState: Rule<StackOptions> = {
   meta: {
     type: "problem",
     docs: {
-      description: "React components keep no state. State goes in a UI Logic.",
+      description:
+        "React components keep no state and no memos. State goes in a UI Logic.",
     },
     schema: [{ type: "object" }],
     messages: {
       hook: "No component uses {{name}}. Keep state in a UI Logic. See docs/agents/code-architecture.md (Where code belongs).",
+      memo: "No component uses {{name}}. Pass `deps` to useLogic as a plain object, compute other values inline, and keep state in a UI Logic. See docs/agents/ui-logic.md.",
       // A check of hook names cannot see `React.useState`. This rule stops each
       // way to get the `React` object, so that it needs no tracking of
       // variables, and `const R = React` does not go around it.
@@ -92,6 +94,7 @@ const noComponentState: Rule<StackOptions> = {
   },
   create(context) {
     const hooks = context.options[0]?.hooks ?? [];
+    const memoHooks = context.options[0]?.memoHooks ?? [];
     const file = describeFile(context.filename ?? context.getFilename());
     if (!file || file.isTest || !file.workspace.endsWith("/frontend")) {
       return {};
@@ -102,6 +105,8 @@ const noComponentState: Rule<StackOptions> = {
         context.report({ node, messageId: "wholePackage" });
       } else if (hooks.includes(name)) {
         context.report({ node, messageId: "hook", data: { name } });
+      } else if (memoHooks.includes(name)) {
+        context.report({ node, messageId: "memo", data: { name } });
       }
     };
 

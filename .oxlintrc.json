@@ -232,7 +232,8 @@
     "stack/no-component-state": [
       "error",
       {
-        "hooks": ["useState", "useReducer", "useActionState", "useOptimistic"]
+        "hooks": ["useState", "useReducer", "useActionState", "useOptimistic"],
+        "memoHooks": ["useMemo"]
       }
     ],
     "stack/page-imports": "error",
