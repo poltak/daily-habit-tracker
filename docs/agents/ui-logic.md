@@ -82,7 +82,7 @@ change, so each component that reads the context renders again, whatever
 field it reads. In a production app made from this template, one write to a
 global cache rendered about 735 components again. With a context value that
 stays the same and a subscription for each field, about 100 rendered again.
-`ErrorTrackingProvider` and `AuthProvider` give their Logic, and each
+`ErrorTrackingProvider` and `GlobalLogicProvider` give their Logic, and each
 consumer subscribes with `useLogicValue` or `useLogicInstance`. The lint rule
 `stack/context-logic-state` stops a context value that holds the result of
 `useLogic`, the `state` from it, a value from `useLogicInstance` or
