@@ -1,3 +1,4 @@
+import { realpathSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { readFile, readdir, realpath } from "node:fs/promises";
 import path from "node:path";
@@ -173,7 +174,9 @@ export async function buildRegistries(root: string, output: string) {
 
 if (
   process.argv[1] &&
-  path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)
+  // Real paths on both sides: on macOS, /var is a link to /private/var, and
+  // Node gives the module its real path.
+  realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))
 ) {
   const { values } = parseArgs({
     options: { root: { type: "string" }, output: { type: "string" } },

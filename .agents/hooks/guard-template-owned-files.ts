@@ -247,7 +247,9 @@ async function main(): Promise<void> {
 
 if (
   process.argv[1] &&
-  fileURLToPath(import.meta.url) === path.resolve(process.argv[1])
+  // Real paths on both sides: on macOS, /var is a link to /private/var, and
+  // Node gives the module its real path.
+  realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))
 ) {
   main().catch((error) => {
     console.error(`[template-owned-hook] ${(error as Error).message}`);

@@ -15,6 +15,7 @@
 // and `codex-end` reads and deletes the file. A command that Codex stops
 // before its end leaves its file, which the system removes with the other
 // temporary files.
+import { realpathSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
@@ -221,7 +222,9 @@ async function main() {
 
 if (
   process.argv[1] &&
-  fileURLToPath(import.meta.url) === path.resolve(process.argv[1])
+  // Real paths on both sides: on macOS, /var is a link to /private/var, and
+  // Node gives the module its real path.
+  realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))
 ) {
   main().catch((error) => {
     console.error(`[slow-command-hook] ${(error as Error).message}`);
