@@ -255,6 +255,13 @@ describe("NotesGlobalPlugin tests", () => {
     await logic.reader.ensureNote(first.id);
     expect(logic.state.notes).toEqual([second, first]);
 
+    transport.goOffline();
+    const failedP = logic.reader.removeNote(first.id);
+    expect(logic.state.notes).toEqual([second]);
+    await expect(failedP).rejects.toThrow();
+    expect(logic.state.notes).toEqual([second, first]);
+    transport.goOnline();
+
     const held = transport.holdNextRequest();
     const removeP = logic.reader.removeNote(first.id);
     await held.reached;
@@ -262,12 +269,6 @@ describe("NotesGlobalPlugin tests", () => {
     expect(logic.state.openedNotes).toEqual({});
     held.release();
     await removeP;
-    expect(logic.state.notes).toEqual([second]);
-
-    transport.goOffline();
-    const failedP = logic.reader.removeNote(second.id);
-    expect(logic.state.notes).toEqual([]);
-    await expect(failedP).rejects.toThrow();
     expect(logic.state.notes).toEqual([second]);
   });
 
