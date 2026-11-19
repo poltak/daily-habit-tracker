@@ -29,7 +29,10 @@ A new plain object or array with the same entries keeps the instance. Do not
 put a function or a class instance that is new on each render in `deps`,
 because the hook compares it by identity, and it creates a new instance on
 each render. Give it in `inputs`, or in `initialInputs` when the Logic needs
-only the first value.
+only the first value. The lint rule `stack/logic-deps` stops a function, a
+`new` value, a call, or a JSX element in the `deps` of `useLogic`. A call
+that gives a string, a number, or a boolean, such as `String(id)`, is
+permitted.
 The API client gives a new object each time you read a route, such as
 `app.api.me`, so pass `app.api`.
 In development, the hook logs a warning when one hook call creates its Logic

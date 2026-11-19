@@ -12,77 +12,9 @@ import type {
   Rule,
   VariableDeclarator,
 } from "./plugin-types.ts";
-
-interface FunctionNode extends Node {
-  id?: { name?: string } | null;
-}
-
-const functionTypes = new Set([
-  "ArrowFunctionExpression",
-  "FunctionExpression",
-  "FunctionDeclaration",
-]);
-
-// A callback of these array methods runs while the component renders.
-const renderCallbacks = new Set([
-  "every",
-  "filter",
-  "find",
-  "findIndex",
-  "findLast",
-  "findLastIndex",
-  "flatMap",
-  "forEach",
-  "map",
-  "reduce",
-  "some",
-  "sort",
-  "toSorted",
-]);
+import { runsInRender } from "./react-render.ts";
 
 const logicName = /^(?:logic|[a-z]\w*Logic)$/;
-
-const enclosingFunction = (node: Node): FunctionNode | undefined => {
-  let current = node.parent;
-  while (current && !functionTypes.has(current.type)) {
-    current = current.parent;
-  }
-  return current;
-};
-
-const isRenderCallback = (fn: FunctionNode) => {
-  const call = fn.parent as AstNode | undefined;
-  return (
-    call?.type === "CallExpression" &&
-    call.arguments?.includes(fn as AstNode) === true &&
-    call.callee?.type === "MemberExpression" &&
-    renderCallbacks.has(call.callee.property?.name ?? "")
-  );
-};
-
-// A component or a hook, named as React names them. `memo(...)` and
-// `forwardRef(...)` take the component as their argument.
-const nameOf = (fn: FunctionNode): string | undefined => {
-  if (fn.id?.name) {
-    return fn.id.name;
-  }
-  let holder = fn.parent;
-  if (holder?.type === "CallExpression") {
-    holder = holder.parent;
-  }
-  return holder?.type === "VariableDeclarator"
-    ? (holder as VariableDeclarator).id.name
-    : undefined;
-};
-
-const runsInRender = (node: Node) => {
-  let fn = enclosingFunction(node);
-  while (fn && isRenderCallback(fn)) {
-    fn = enclosingFunction(fn);
-  }
-  const name = fn && nameOf(fn);
-  return !!name && /^(?:[A-Z]|use[A-Z0-9])/.test(name);
-};
 
 export const logicRenderReads: Rule = {
   meta: {
