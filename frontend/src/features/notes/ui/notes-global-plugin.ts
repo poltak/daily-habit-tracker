@@ -158,7 +158,9 @@ export class NotesGlobalPlugin extends LogicPlugin<
       );
       await requireApiSuccess(response);
     } catch (error) {
-      if (resets !== this.resets) {
+      const gone =
+        error instanceof ApiRequestError && error.code === "NOT_FOUND";
+      if (gone || resets !== this.resets) {
         throw error;
       }
       const current = this.state.notes;
