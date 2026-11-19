@@ -138,8 +138,9 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
 }
 
 /**
- * Plain objects and arrays are the same when their entries are the same by this
- * check. Anything else, such as a service or a function, must be the same value.
+ * A component passes a new object literal as `deps` on each render, so plain
+ * objects and arrays compare by their entries. A service or a function has no
+ * value to compare, so it must be the same instance.
  */
 function sameDeps(a: unknown, b: unknown): boolean {
   if (Object.is(a, b)) {

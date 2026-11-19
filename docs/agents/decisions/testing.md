@@ -43,8 +43,8 @@
   every backend of a test run has the same auth secret. A test with
   `authenticated: false` starts from the first snapshot, which has no session.
 - **Logic tests run in plain Node, not a simulated browser.** They need no DOM,
-  and the simulated browser adds startup time to every test file. The one
-  rendered test opts into it.
+  and the simulated browser adds startup time to every test file. The
+  rendered tests of the `useLogic` hook opt into it.
 - **Coverage requires only that every UI Logic function runs in a test.**
   Meeting that takes a test of each operation. We set no line or branch
   thresholds, because they reward tests written to raise a number. The same run

@@ -44,10 +44,6 @@ function CallbackView({ onSave, onLogic }: CallbackViewProps) {
   return null;
 }
 
-/**
- * Renders once with `values[0]`, then once with each next value, and moves the
- * clock `gapMs` forward before each new render.
- */
 function renderEach(values: unknown[], gapMs = 0) {
   const instances: CallbackLogic[] = [];
   const onLogic = (logic: CallbackLogic) => {

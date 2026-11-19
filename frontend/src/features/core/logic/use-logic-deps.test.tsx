@@ -49,7 +49,6 @@ function ProbeView({ deps, onRender, onLogic }: ProbeViewProps) {
   return null;
 }
 
-/** Renders with `{ trace, extra: first }`, then with `{ trace, extra: next }`. */
 async function renderTwice(first: unknown, next: unknown) {
   const trace: string[] = [];
   const instances: ProbeLogic[] = [];

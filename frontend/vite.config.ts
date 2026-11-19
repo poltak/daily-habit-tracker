@@ -112,7 +112,7 @@ export default defineConfig(({ mode }) => {
       ),
     },
     test: {
-      // Logic tests need no browser. The one rendered test opts into jsdom.
+      // Logic tests need no browser. The rendered tests of `useLogic` opt into jsdom.
       environment: "node",
       include: ["src/**/*.test.ts", "src/**/*.test.tsx"],
       // The first test of each file also starts the in-memory database engine,
