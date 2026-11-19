@@ -291,6 +291,25 @@ describe("NotesGlobalPlugin tests", () => {
     expect(logic.state.notes).toMatchObject([SECOND, first]);
   });
 
+  it("should keep a note out of a list that reloads while its delete runs", async () => {
+    const app = await setupTest();
+    const { logic, transport } = app;
+    const first = await seedNote(app, FIRST);
+    const second = await seedNote(app, SECOND);
+    await logic.reader.ensureNotes();
+
+    const held = transport.holdNextRequest();
+    const removeP = logic.reader.removeNote(first.id);
+    await held.reached;
+    // The backend still has the note, because the delete has not reached it.
+    await logic.reader.ensureNotes();
+    expect(logic.state.notes).toEqual([second]);
+
+    held.release();
+    await removeP;
+    expect(logic.state.notes).toEqual([second]);
+  });
+
   it("should not change the list for a write that a reset overtook", async () => {
     const app = await setupTest();
     const { logic, transport } = app;

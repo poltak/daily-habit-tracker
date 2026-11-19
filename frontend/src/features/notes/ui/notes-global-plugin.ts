@@ -76,8 +76,13 @@ export class NotesGlobalPlugin extends LogicPlugin<
       }
       return (await response.json()).notes;
     },
-    store: (_key, notes) => this.setState({ notes }),
+    // A reload that ends during a delete must not show the note again.
+    store: (_key, notes) =>
+      this.setState({
+        notes: notes.filter(({ id }) => !this.pendingDeletes.has(id)),
+      }),
   });
+  private readonly pendingDeletes = new Set<string>();
   private readonly noteLoad = new CachedLoad<string, Note>({
     signal: this.signal,
     run: (work) => this.executeTask("loadNote", work),
@@ -142,6 +147,7 @@ export class NotesGlobalPlugin extends LogicPlugin<
     }
     this.forgetNote(noteId);
     const resets = this.resets;
+    this.pendingDeletes.add(noteId);
     try {
       const response = await this.deps.api.notes[":noteId"].$delete(
         { param: { noteId: encodeApiParam(noteId) } },
@@ -159,6 +165,8 @@ export class NotesGlobalPlugin extends LogicPlugin<
         this.setState({ notes });
       }
       throw error;
+    } finally {
+      this.pendingDeletes.delete(noteId);
     }
   }
 
