@@ -69,6 +69,15 @@ interface OwnedInstance<Instance> {
   LogicClass: unknown;
   deps: unknown;
   logic: Instance;
+  rebuilds?: RebuildStreak;
+}
+
+/** Development only: rebuilds of one hook call caused by changed deps. */
+interface RebuildStreak {
+  /** The same object for all rebuilds of one hook call. */
+  owner: object;
+  count: number;
+  lastAt: number;
 }
 
 interface LogicOwner {
@@ -162,6 +171,66 @@ function sameDeps(a: unknown, b: unknown): boolean {
   return false;
 }
 
+/** The path of the first value that makes `sameDeps` false, such as `deps.a[0]`. */
+function findDifference(a: unknown, b: unknown, path: string): string {
+  if (Array.isArray(a) && Array.isArray(b) && a.length === b.length) {
+    for (let index = 0; index < a.length; index += 1) {
+      if (!sameDeps(a[index], b[index])) {
+        return findDifference(a[index], b[index], `${path}[${index}]`);
+      }
+    }
+  }
+  if (isPlainObject(a) && isPlainObject(b)) {
+    for (const key of Object.keys(a)) {
+      if (!Object.hasOwn(b, key) || !sameDeps(a[key], b[key])) {
+        return findDifference(a[key], b[key], `${path}.${key}`);
+      }
+    }
+    for (const key of Object.keys(b)) {
+      if (!Object.hasOwn(a, key)) {
+        return `${path}.${key}`;
+      }
+    }
+  }
+  return path;
+}
+
+// Some bundlers do not define import.meta.env.
+const isDevelopment = import.meta.env?.DEV === true;
+const rebuildLimit = 10;
+const rebuildGapMs = 1000;
+const warnedOwners = new WeakSet<object>();
+
+/**
+ * Development only. Counts rebuilds that follow each other within a short time
+ * and warns once per hook call when there are too many. It runs during render
+ * because a value that is new on each render rebuilds the Logic again before
+ * React commits, so no effect would run.
+ */
+function trackRebuild(
+  previous: OwnedInstance<unknown>,
+  next: OwnedInstance<unknown>,
+  logger: LoggerServiceInterface,
+): RebuildStreak {
+  const now = Date.now();
+  const streak = previous.rebuilds;
+  const owner = streak?.owner ?? {};
+  const count =
+    streak && now - streak.lastAt < rebuildGapMs ? streak.count + 1 : 1;
+  if (count >= rebuildLimit && !warnedOwners.has(owner)) {
+    warnedOwners.add(owner);
+    logger.warn(
+      "A UI Logic was rebuilt many times in a row because a deps value was new each time. Pass that value as initialInputs or through a named Logic method.",
+      {
+        logic: (next.LogicClass as { name?: string }).name,
+        changedDeps: findDifference(previous.deps, next.deps, "deps"),
+        rebuilds: count,
+      },
+    );
+  }
+  return { owner, count, lastAt: now };
+}
+
 function createLogic<Instance extends OwnedLogic<object>>(
   options:
     | UseLogicOptions<unknown, Instance>
@@ -200,14 +269,17 @@ export function useLogic<Instance extends OwnedLogic<object>>(
   // Held in state, not useMemo, so `initialInputs` can be read without being a
   // dependency. Only a new class or changed deps values create a new instance.
   const [owned, setOwned] = useState(() => createLogic(options));
+  const { logger } = useFrontendApp().services;
   let logic = owned.logic;
   if (owned.LogicClass !== LogicClass || !sameDeps(owned.deps, deps)) {
-    const next = createLogic(options);
+    let next = createLogic(options);
+    if (isDevelopment && owned.LogicClass === LogicClass) {
+      next = { ...next, rebuilds: trackRebuild(owned, next, logger) };
+    }
     logic = next.logic;
     setOwned(next);
   }
   const ownersRef = useRef(new WeakMap<object, LogicOwner>());
-  const { logger } = useFrontendApp().services;
 
   const subscribe = useCallback(
     (listener: () => void) => logic.subscribe(listener),

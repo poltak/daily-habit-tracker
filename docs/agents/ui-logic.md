@@ -27,6 +27,9 @@ Do not put a function or an object that is new on each render in `deps`,
 because it creates a new instance on each render. Give it through
 `initialInputs` or through a named Logic method. The API client gives a new
 object each time you read a route, such as `app.api.me`, so pass `app.api`.
+In development, the hook logs a warning when one hook call creates its Logic
+10 times in a row, less than a second apart. The `changedDeps` field of the
+warning names the value that changed. Move that value out of `deps`.
 
 A Logic can need a value of the render at construction, such as the first
 value of a form field from a prop, when a change of that value must not create
