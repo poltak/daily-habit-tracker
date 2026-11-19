@@ -5,6 +5,7 @@ import {
   type FullApplication,
   type LogicTestParams,
 } from "../../core/tests/full-application.js";
+import { OPENED_NOTES_LIMIT } from "./notes-global-plugin.js";
 
 function setupTest(params: LogicTestParams = {}) {
   return setupLogicTest(params, (app) => app.global.plugins.notes);
@@ -189,6 +190,66 @@ describe("NotesGlobalPlugin tests", () => {
     expect(logic.state.openedNotes[first.id]?.title).toEqual(
       "Changed elsewhere",
     );
+  });
+
+  it("should not load a held list again, and load it again after the last release", async () => {
+    const app = await setupTest();
+    const { logic, transport } = app;
+    const first = await seedNote(app, FIRST);
+
+    const releaseFirst = logic.reader.holdNotes();
+    const releaseSecond = logic.reader.holdNotes();
+    await logic.reader.ensureNotes();
+    await logic.reader.ensureNotes();
+    expect(countRequests(app, "GET", "/api/notes")).toEqual(1);
+
+    releaseFirst();
+    await logic.reader.ensureNotes();
+    expect(countRequests(app, "GET", "/api/notes")).toEqual(1);
+
+    releaseSecond();
+    const held = transport.holdNextRequest();
+    const reloadP = logic.reader.ensureNotes();
+    await held.reached;
+    // A stale list stays in state while it loads again.
+    expect(logic.state.loadNotesState).toEqual("running");
+    expect(logic.state.notes).toEqual([first]);
+    held.release();
+    await reloadP;
+
+    expect(countRequests(app, "GET", "/api/notes")).toEqual(2);
+  });
+
+  it("should keep at most the limit of opened notes, and never drop a held one", async () => {
+    const app = await setupTest();
+    const { logic } = app;
+    const notes = [];
+    for (let index = 0; index <= OPENED_NOTES_LIMIT + 1; index += 1) {
+      notes.push(await seedNote(app, { title: `Note ${index}`, body: "" }));
+    }
+    const [held, firstFree, secondFree] = notes;
+    const release = logic.reader.holdNote(held!.id);
+    for (const note of notes.slice(0, OPENED_NOTES_LIMIT)) {
+      await logic.reader.ensureNote(note.id);
+    }
+    expect(Object.keys(logic.state.openedNotes)).toHaveLength(
+      OPENED_NOTES_LIMIT,
+    );
+
+    await logic.reader.ensureNote(notes[OPENED_NOTES_LIMIT]!.id);
+
+    expect(Object.keys(logic.state.openedNotes)).toHaveLength(
+      OPENED_NOTES_LIMIT,
+    );
+    expect(logic.state.openedNotes[held!.id]).toEqual(held);
+    expect(logic.state.openedNotes[firstFree!.id]).toBeUndefined();
+
+    release();
+    await logic.reader.ensureNote(notes[OPENED_NOTES_LIMIT + 1]!.id);
+
+    // The released note is now the least recently used one.
+    expect(logic.state.openedNotes[held!.id]).toBeUndefined();
+    expect(logic.state.openedNotes[secondFree!.id]).toEqual(secondFree);
   });
 
   it("should forget a note that the server no longer has", async () => {

@@ -9,7 +9,7 @@ import type { App } from "../../core/types.js";
 import type { FrontendLogicProps } from "../../core/logic/types.js";
 import { CachedLoad } from "../../core/logic/cached-load.js";
 import { createReader } from "../../core/logic/global-reader.js";
-import { keepUnchanged } from "../../core/logic/keep-unchanged.js";
+import { keepUnchanged, removeIds } from "../../core/logic/keep-unchanged.js";
 
 type NotesGlobalProps = FrontendLogicProps<never, never, "notes"> &
   Pick<App, "apiWriteEvents">;
@@ -38,6 +38,9 @@ interface NotesGlobalState {
   loadNoteError: string | null;
 }
 
+/** The most notes that stay in `openedNotes` when no page holds them. */
+export const OPENED_NOTES_LIMIT = 20;
+
 function initialState(): NotesGlobalState {
   return {
     notes: null,
@@ -59,7 +62,10 @@ export class NotesGlobalPlugin extends LogicPlugin<
 > {
   readonly reader = createReader(this, {
     ensureNotes: () => this.notesLoad.ensure(),
-    ensureNote: (noteId: string) => this.noteLoad.ensure(noteId),
+    holdNotes: () => this.notesLoad.hold(),
+    // The form starts from the newest saved version, so it always loads.
+    ensureNote: (noteId: string) => this.noteLoad.refresh(noteId),
+    holdNote: (noteId: string) => this.noteLoad.hold(noteId),
     removeNote: (noteId: string) => this.removeNote(noteId),
     createNote: (content: { title: string; body: string }) =>
       this.createNote(content),
@@ -115,6 +121,8 @@ export class NotesGlobalPlugin extends LogicPlugin<
           [noteId]: note,
         }),
       }),
+    limit: OPENED_NOTES_LIMIT,
+    evict: (noteId) => this.removeOpenedNote(noteId),
   });
 
   constructor(deps: NotesGlobalProps) {
@@ -212,7 +220,12 @@ export class NotesGlobalPlugin extends LogicPlugin<
 
   private forgetNote(noteId: string): void {
     this.noteLoad.forget(noteId);
-    const { [noteId]: _deleted, ...openedNotes } = this.state.openedNotes;
-    this.setState({ openedNotes });
+    this.removeOpenedNote(noteId);
+  }
+
+  private removeOpenedNote(noteId: string): void {
+    this.setState({
+      openedNotes: removeIds(this.state.openedNotes, [noteId]),
+    });
   }
 }
