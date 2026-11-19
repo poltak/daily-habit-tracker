@@ -15,7 +15,7 @@
 // never accepts growth. `--update --accept-growth` also adds new files over
 // the limit and writes larger sizes. Only a person decides that.
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { BINARY_TEST_BYTES, MAX_BYTES } from "./file-size-limit.ts";
@@ -55,7 +55,7 @@ for (const file of new Set(listed)) {
   if (!existsSync(full)) {
     continue;
   }
-  const stat = statSync(full, { throwIfNoEntry: false });
+  const stat = lstatSync(full, { throwIfNoEntry: false });
   if (stat?.isFile() && !stat.isSymbolicLink()) {
     sizes.set(file, stat.size);
   }

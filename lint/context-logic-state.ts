@@ -121,7 +121,6 @@ export const contextLogicState: Rule = {
     const contexts = new Set<Variable>();
     const providers: { node: AstNode; value: AstNode }[] = [];
 
-    /** Whether the expression reads the state of a Logic. */
     const readsState = (expression: AstNode) => {
       let found = false;
       walk(expression, (node) => {
