@@ -115,8 +115,15 @@ function collectAlias(aliases: Aliases, node: VariableDeclarator): void {
   }
 }
 
+/**
+ * Product code of the frontend. A test and a fixture in a `tests/` folder seed
+ * data through the API, as docs/agents/testing.md says.
+ */
 function frontendSource(file: ReturnType<typeof currentFile>) {
-  return file && !file.isTest && file.workspace.endsWith("frontend")
+  return file &&
+    !file.isTest &&
+    !file.inSrc.split("/").includes("tests") &&
+    file.workspace.endsWith("frontend")
     ? file
     : null;
 }

@@ -32,6 +32,7 @@ test("sends each write from a global plugin, or from a route of the no-cache lis
     [ui("tags-logic.ts")]: call("deps.api.tags.$delete({})"),
     [ui("notes-global-plugin.ts")]: call('deps.api.notes[":noteId"].$put({})'),
     [ui("notes-logic.test.ts")]: call("deps.api.notes.$post({})"),
+    "frontend/src/features/core/tests/seed.ts": call("api.notes.$post({})"),
     [ui("other-logic.ts")]: call("deps.client.notes.$post({})"),
     [ui("alias-logic.ts")]: [
       "export async function run(deps: any) {",
