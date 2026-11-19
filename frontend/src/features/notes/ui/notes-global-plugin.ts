@@ -59,6 +59,9 @@ export class NotesGlobalPlugin extends LogicPlugin<
   readonly reader = createReader(this, {
     ensureNotes: () => this.notesLoad.ensure(),
     ensureNote: (noteId: string) => this.noteLoad.ensure(noteId),
+    removeNote: (noteId: string) => this.removeNote(noteId),
+    createNote: (content: { title: string; body: string }) =>
+      this.createNote(content),
   });
   private readonly notesLoad = new CachedLoad<void, Note[]>({
     signal: this.signal,
@@ -120,6 +123,59 @@ export class NotesGlobalPlugin extends LogicPlugin<
     this.notesLoad.reset();
     this.noteLoad.reset();
     this.setState(initialState());
+  }
+
+  /**
+   * Optimistic. The caller runs it in its own task, so the task state and the
+   * error show at the place of the change.
+   */
+  private async removeNote(noteId: string): Promise<void> {
+    const previous = this.state.notes;
+    const index = previous?.findIndex((note) => note.id === noteId) ?? -1;
+    const removed = index >= 0 ? previous?.[index] : undefined;
+    if (previous && removed) {
+      this.setState({ notes: previous.filter((note) => note.id !== noteId) });
+    }
+    this.forgetNote(noteId);
+    try {
+      const response = await this.deps.api.notes[":noteId"].$delete(
+        { param: { noteId: encodeApiParam(noteId) } },
+        { init: { signal: this.signal } },
+      );
+      await requireApiSuccess(response);
+    } catch (error) {
+      const current = this.state.notes;
+      if (current && removed && !current.some((note) => note.id === noteId)) {
+        const notes = [...current];
+        notes.splice(Math.min(index, notes.length), 0, removed);
+        this.setState({ notes });
+      }
+      throw error;
+    }
+  }
+
+  /**
+   * The backend gives the ID, so the note shows after the response. The caller
+   * runs it in its own task, so the task state and the error show at the
+   * place of the change.
+   */
+  private async createNote(content: {
+    title: string;
+    body: string;
+  }): Promise<void> {
+    const response = await this.deps.api.notes.$post(
+      { json: content },
+      { init: { signal: this.signal } },
+    );
+    await requireApiSuccess(response);
+    if (response.status !== 201) {
+      throw new Error("Unexpected notes response");
+    }
+    const { note } = await response.json();
+    const { notes } = this.state;
+    if (notes && !notes.some(({ id }) => id === note.id)) {
+      this.setState({ notes: [note, ...notes] });
+    }
   }
 
   private forgetNote(noteId: string): void {

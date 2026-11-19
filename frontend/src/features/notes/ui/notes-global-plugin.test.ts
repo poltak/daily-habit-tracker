@@ -246,4 +246,48 @@ describe("NotesGlobalPlugin tests", () => {
     expect(notes.state.notes).toEqual(null);
     expect(notes.state.loadNotesState).toEqual("pristine");
   });
+
+  it("should remove a note from the list before the request ends, and put it back when the request fails", async () => {
+    const app = await setupTest();
+    const { logic, transport } = app;
+    const first = await seedNote(app, FIRST);
+    const second = await seedNote(app, SECOND);
+    await logic.reader.ensureNotes();
+    await logic.reader.ensureNote(first.id);
+    expect(logic.state.notes).toEqual([second, first]);
+
+    const held = transport.holdNextRequest();
+    const removeP = logic.reader.removeNote(first.id);
+    await held.reached;
+    expect(logic.state.notes).toEqual([second]);
+    expect(logic.state.openedNotes).toEqual({});
+    held.release();
+    await removeP;
+    expect(logic.state.notes).toEqual([second]);
+
+    transport.goOffline();
+    const failedP = logic.reader.removeNote(second.id);
+    expect(logic.state.notes).toEqual([]);
+    await expect(failedP).rejects.toThrow();
+    expect(logic.state.notes).toEqual([second]);
+  });
+
+  it("should put a created note at the top of the list when the response arrives, and throw a failure unchanged", async () => {
+    const app = await setupTest();
+    const { logic } = app;
+    const first = await seedNote(app, FIRST);
+    await logic.reader.ensureNotes();
+
+    await logic.reader.createNote(SECOND);
+    expect(logic.state.notes).toMatchObject([SECOND, first]);
+
+    await expect(
+      logic.reader.createNote({ title: "  ", body: "Empty title" }),
+    ).rejects.toMatchObject({
+      issues: [
+        expect.objectContaining({ path: "title", message: "Enter a title" }),
+      ],
+    });
+    expect(logic.state.notes).toMatchObject([SECOND, first]);
+  });
 });

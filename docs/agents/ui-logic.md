@@ -216,11 +216,18 @@ plugin has no `reader`, or when a plugin other than `auth` has no `reset()`.
 
 A reader is a separate frozen object, made with `createReader` in
 `features/core/logic/global-reader.ts`. It has the plugin's `state`,
-`subscribe`, `events.listen`, and the load methods that the plugin names. A
-local Logic gets only a reader in `deps`. It can read the state, listen to
-events, and ask for a load. It cannot change global state, because the reader
-has no method for that. Only components change global state, through
-`useGlobalPlugin`. A Logic test passes `global.plugins.<name>.reader`.
+`subscribe`, `events.listen`, and the load and write methods that the plugin
+names. A local Logic gets only a reader in `deps`. It can read the state,
+listen to events, ask for a load, and call a write method. It cannot reach any
+other method of the plugin. A component changes global state through
+`useGlobalPlugin`.
+
+A local Logic changes global state only through the write methods of a reader.
+A write method changes the state at once, sends the request, corrects the
+state when the request fails, and throws the error. The caller runs it in its
+own task, so the task state and the error show at the place of the change. The
+rules of [optimistic UI](optimistic-ui.md) apply. A Logic test passes
+`global.plugins.<name>.reader`.
 
 Lint stops a local Logic and a plugin that is not global from importing a
 `*-global-plugin.ts` file. The feature's `types.ts` exports the type of the

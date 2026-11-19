@@ -3,16 +3,17 @@ import type { LogicStateStore } from "./use-logic.js";
 
 /**
  * How a local Logic depends on global state: it reads the state, subscribes,
- * listens to events, and calls the load methods in `Loads`. It can reach no
- * other method of the plugin.
+ * listens to events, and calls the load and write methods in `Methods`. It can
+ * reach no other method of the plugin. A write method changes the state at
+ * once, sends the request, and corrects the state when the request fails.
  */
 export type GlobalReader<
   State extends object,
   Event,
-  Loads extends object = Record<never, never>,
+  Methods extends object = Record<never, never>,
 > = LogicStateStore<State> & {
   readonly events: Pick<EventEmitter<Event>, "listen">;
-} & Readonly<Loads>;
+} & Readonly<Methods>;
 
 interface ReadablePlugin<
   State extends object,
@@ -28,13 +29,13 @@ interface ReadablePlugin<
 export function createReader<
   State extends object,
   Event,
-  Loads extends object = Record<never, never>,
+  Methods extends object = Record<never, never>,
 >(
   plugin: ReadablePlugin<State, Event>,
-  loads?: Loads,
-): GlobalReader<State, Event, Loads> {
+  methods?: Methods,
+): GlobalReader<State, Event, Methods> {
   const reader = {
-    ...loads,
+    ...methods,
     get state() {
       return plugin.state;
     },
@@ -44,5 +45,5 @@ export function createReader<
         plugin.events.listen(listener),
     }),
   };
-  return Object.freeze(reader) as GlobalReader<State, Event, Loads>;
+  return Object.freeze(reader) as GlobalReader<State, Event, Methods>;
 }
