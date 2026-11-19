@@ -15,6 +15,7 @@ import {
   ownStorage,
   serviceImplementations,
 } from "./architecture-imports.ts";
+import { logicInputs } from "./architecture-inputs.ts";
 import { logMessages } from "./architecture-logging.ts";
 import {
   constructorDeps,
@@ -37,6 +38,7 @@ const plugin: Plugin = {
     "file-layout": fileLayout,
     "transaction-scope": transactionScope,
     "log-messages": logMessages,
+    "logic-inputs": logicInputs,
   },
 };
 

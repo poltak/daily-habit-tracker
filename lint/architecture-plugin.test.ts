@@ -222,6 +222,25 @@ test("keeps log messages constant", async (context) => {
   ]);
 });
 
+test("lets only the owning hook give inputs to a Logic", async (context) => {
+  const calls =
+    "export const run = (logic: any, inputs: unknown) => {\n  logic.receiveInputs(inputs);\n  logic.setFormInputs(inputs);\n  logic.syncPanelInputs(inputs);\n  logic.synchronizeInputs(inputs);\n  logic.syncViewProps(inputs);\n  logic?.synchronizeListProps(inputs);\n  logic.setInput(inputs);\n  logic.setProps(inputs);\n  logic['receiveInputs'](inputs);\n};\n";
+  const problems = await lint(context, {
+    "frontend/src/features/notes/ui/notes-page.tsx": calls,
+    "frontend/src/features/core/logic/use-logic.ts": calls,
+    "frontend/src/features/notes/ui/notes-logic.test.ts": calls,
+  });
+
+  assert.deepEqual(
+    problems.filter((problem) => problem.includes("logic-inputs")),
+    Array.from(
+      { length: 6 },
+      () =>
+        "frontend/src/features/notes/ui/notes-page.tsx: architecture(logic-inputs)",
+    ),
+  );
+});
+
 test("enforces role names and constructor shape", async (context) => {
   const problems = await lint(context, {
     ...coreFiles("backend"),

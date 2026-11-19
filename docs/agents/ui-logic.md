@@ -56,7 +56,8 @@ const { logic } = useLogic({
   the same keys and the same values, by `Object.is`, are no change. After
   cleanup starts, the Logic takes no inputs.
 - A component never gives inputs to a Logic itself, with a setter or with an
-  effect. Only the hook calls `receiveInputs()`.
+  effect. Only the hook calls `receiveInputs()`. The lint rule
+  `architecture/logic-inputs` stops such a call.
 
 Use `initialInputs` in place of `inputs` when the Logic needs only the first
 value, such as the first value of a form field. The constructor receives it
