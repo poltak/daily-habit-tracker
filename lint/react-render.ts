@@ -40,7 +40,7 @@ const renderCallbacks = new Set([
   "toSorted",
 ]);
 
-export const renderName = /^(?:[A-Z]|use[A-Z0-9])/;
+const renderName = /^(?:[A-Z]|use[A-Z0-9])/;
 
 /** The expression without `as`, `satisfies`, `!`, or parentheses around it. */
 export const unwrap = (node: AstNode | null | undefined) => {
@@ -120,7 +120,7 @@ const unwrapParent = (node: Node) => {
 };
 
 /** The component or hook whose render runs `node`, if any. */
-export const renderFunction = (node: Node): FunctionNode | undefined => {
+const renderFunction = (node: Node): FunctionNode | undefined => {
   let fn = enclosingFunction(node);
   while (fn && isRenderCallback(fn)) {
     fn = enclosingFunction(fn);
