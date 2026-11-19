@@ -31,7 +31,7 @@ export const gainToDb = (gain: number): number => {
 export const dbToLevel = (
   db: number,
   minDb: number = DEFAULT_MIN_DB,
-  maxDb: number = DEFAULT_MAX_DB
+  maxDb: number = DEFAULT_MAX_DB,
 ): number => {
   if (!(db > minDb)) {
     return 0;
@@ -43,7 +43,7 @@ export const dbToLevel = (
 export const levelToDb = (
   level: number,
   minDb: number = DEFAULT_MIN_DB,
-  maxDb: number = DEFAULT_MAX_DB
+  maxDb: number = DEFAULT_MAX_DB,
 ): number => minDb + clamp(level, 0, 1) * (maxDb - minDb);
 
 /**
@@ -54,7 +54,7 @@ export const clampDb = (
   db: number,
   minDb: number,
   maxDb: number,
-  options: { allowSilence?: boolean } = {}
+  options: { allowSilence?: boolean } = {},
 ): number => {
   if (db === SILENCE_DB && options.allowSilence) {
     return SILENCE_DB;

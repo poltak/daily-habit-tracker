@@ -1,4 +1,5 @@
 import {
+  useContext,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -9,12 +10,14 @@ import { InitializationCancelledError } from "@app/common/features/core/logic/lo
 import type { LoggerServiceInterface } from "@app/common/features/core/services/types";
 import { useFrontendApp } from "../ui/frontend-app-context.js";
 import { useLogicState, type LogicStateStore } from "./use-logic-state.js";
+import { KeepAliveContext } from "./keep-alive-scope.js";
 
 export interface OwnedLogic<
   State extends object,
 > extends LogicStateStore<State> {
   initialize(): Promise<void>;
   cleanup(): Promise<void>;
+  setActive?(active: boolean): void;
 }
 
 type LogicErrorHandler = (error: unknown) => void | Promise<void>;
@@ -121,6 +124,8 @@ interface LogicOwner {
   initializationAttempted: boolean;
   initialization?: Promise<void>;
   reportedErrors: WeakSet<object>;
+  /** Cancels the cleanup that a hidden keep-alive scope holds back. */
+  cancelDeferredCleanup?: () => void;
 }
 
 function reportDefaultError(error: unknown, owner: LogicOwner): void {
@@ -305,8 +310,11 @@ function createLogic<Instance extends OwnedLogic<object>>(
 /**
  * Create and own one Logic instance for the lifetime of the current class and
  * dependency values. Constructors and plugin factories must be pure.
- * Keep this hook above React trees that disconnect effects for delayed periods,
- * such as a hidden Activity. The Logic lifecycle cannot restart after cleanup.
+ * A hidden Activity disconnects effects, and a Logic cannot restart after
+ * cleanup. So outside a keep-alive scope, keep this hook above such a tree.
+ * Inside the scope of a route that `KeepAliveOutlet` keeps, the hook cleans
+ * up the Logic only when the outlet drops the route, and it tells the Logic
+ * when the route hides and shows.
  */
 export function useLogic<Deps, Instance extends OwnedLogic<object>>(
   options: UseLogicOptions<Deps, Instance>,
@@ -339,6 +347,7 @@ export function useLogic<Instance extends OwnedLogic<object>>(
     setOwned(next);
   }
   const ownersRef = useRef(new WeakMap<object, LogicOwner>());
+  const keepAliveScope = useContext(KeepAliveContext);
 
   const state = useLogicState(logic) as Instance["state"];
 
@@ -370,6 +379,9 @@ export function useLogic<Instance extends OwnedLogic<object>>(
     owner.activeEffects += 1;
     owner.errorHandler = onError;
     owner.logger = logger;
+    owner.cancelDeferredCleanup?.();
+    owner.cancelDeferredCleanup = undefined;
+    logic.setActive?.(!keepAliveScope?.state.hidden);
 
     if (!owner.initializationAttempted) {
       owner.initializationAttempted = true;
@@ -386,24 +398,40 @@ export function useLogic<Instance extends OwnedLogic<object>>(
       }
     }
 
+    const cleanUp = () => {
+      owners.delete(logic);
+      try {
+        void logic.cleanup().catch((error: unknown) => {
+          reportError(error, owner);
+        });
+      } catch (error) {
+        reportError(error, owner);
+      }
+    };
+
     return () => {
       owner.activeEffects -= 1;
+      // The outlet gives the scope its new `hidden` value in a layout effect,
+      // so the scope has it before this cleanup runs.
+      if (keepAliveScope?.state.hidden) {
+        logic.setActive?.(false);
+      }
       queueMicrotask(() => {
         if (owner.activeEffects !== 0) {
           return;
         }
-
-        owners.delete(logic);
-        try {
-          void logic.cleanup().catch((error: unknown) => {
-            reportError(error, owner);
+        if (keepAliveScope?.state.hidden && !keepAliveScope.isDropped) {
+          owner.cancelDeferredCleanup = keepAliveScope.deferCleanup(() => {
+            if (owner.activeEffects === 0) {
+              cleanUp();
+            }
           });
-        } catch (error) {
-          reportError(error, owner);
+          return;
         }
+        cleanUp();
       });
     };
-  }, [logic, onError, logger]);
+  }, [logic, onError, logger, keepAliveScope]);
 
   return { logic, state };
 }

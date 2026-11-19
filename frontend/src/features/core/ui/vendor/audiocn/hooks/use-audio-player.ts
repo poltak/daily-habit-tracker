@@ -16,13 +16,7 @@ import { createFrameEmitter } from "@/features/core/ui/vendor/audiocn/lib/audio/
 import type { FrameSource } from "@/features/core/ui/vendor/audiocn/lib/audio/types";
 
 export type AudioPlayerStatus =
-  | "idle"
-  | "loading"
-  | "ready"
-  | "playing"
-  | "paused"
-  | "ended"
-  | "error";
+  "idle" | "loading" | "ready" | "playing" | "paused" | "ended" | "error";
 
 export interface UseAudioPlayerOptions {
   src?: string;
@@ -114,7 +108,7 @@ type Callbacks = Pick<
 const usePlaybackState = (
   element: HTMLAudioElement | null,
   callbacks: Callbacks,
-  initial: Pick<PlaybackState, "muted" | "playbackRate" | "volume">
+  initial: Pick<PlaybackState, "muted" | "playbackRate" | "volume">,
 ) => {
   const [state, setState] = useState<PlaybackState>({
     buffered: 0,
@@ -126,7 +120,7 @@ const usePlaybackState = (
   });
   const emitEnded = useEffectEvent(() => callbacks.onEnded?.());
   const emitError = useEffectEvent((mediaError: MediaError | null) =>
-    callbacks.onError?.(mediaError)
+    callbacks.onError?.(mediaError),
   );
   const emitPause = useEffectEvent(() => callbacks.onPause?.());
   const emitPlay = useEffectEvent(() => callbacks.onPlay?.());
@@ -150,7 +144,7 @@ const usePlaybackState = (
         setState((previous) =>
           previous.status === "loading"
             ? { ...previous, status: "ready" }
-            : previous
+            : previous,
         );
       },
       durationchange: sync,
@@ -169,7 +163,7 @@ const usePlaybackState = (
         setState((previous) =>
           previous.status === "ended"
             ? previous
-            : { ...previous, status: "paused" }
+            : { ...previous, status: "paused" },
         );
         emitPause();
       },
@@ -195,7 +189,7 @@ const usePlaybackState = (
       setState((previous) =>
         previous.status === "playing"
           ? { ...previous, status: "paused" }
-          : previous
+          : previous,
       );
     };
   }, [element]);
@@ -230,12 +224,12 @@ export const useAudioPlayer = ({
   const element = useSyncExternalStore(
     store.subscribe,
     store.get,
-    getServerElement
+    getServerElement,
   );
   const state = usePlaybackState(
     element,
     { onEnded, onError, onPause, onPlay },
-    { muted, playbackRate, volume }
+    { muted, playbackRate, volume },
   );
   const [loopOverride, setLoopOverride] = useState<boolean | null>(null);
   const time = useMemo(() => createFrameEmitter<number>(), []);
@@ -367,7 +361,7 @@ export const useAudioPlayer = ({
       audio.currentTime = target;
       time.emit(target);
     },
-    [store, time]
+    [store, time],
   );
 
   const setVolume = useCallback(
@@ -377,7 +371,7 @@ export const useAudioPlayer = ({
         audio.volume = clamp(next, 0, 1);
       }
     },
-    [store]
+    [store],
   );
 
   const setMuted = useCallback(
@@ -387,7 +381,7 @@ export const useAudioPlayer = ({
         audio.muted = next;
       }
     },
-    [store]
+    [store],
   );
 
   const setPlaybackRate = useCallback(
@@ -397,7 +391,7 @@ export const useAudioPlayer = ({
         audio.playbackRate = next;
       }
     },
-    [store]
+    [store],
   );
 
   return {

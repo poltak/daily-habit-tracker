@@ -89,8 +89,7 @@ function useComposerContext(): Pick<
 }
 
 function useComposerAnchorContext():
-  | RefObject<HTMLFormElement | null>
-  | undefined {
+  RefObject<HTMLFormElement | null> | undefined {
   return useComposerEditorContext()?.rootRef;
 }
 

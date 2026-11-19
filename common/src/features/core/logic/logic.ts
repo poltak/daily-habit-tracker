@@ -7,6 +7,8 @@ import {
 export interface LogicPluginLifecycle {
   initialize(): Promise<void>;
   cleanup(): Promise<void>;
+  /** A Logic gives its active state to each plugin. */
+  setActive?(active: boolean): void;
 }
 
 export type LogicPluginFactories<
@@ -157,6 +159,8 @@ export abstract class Logic<
   private lifecycleState: LifecycleState = "new";
   private initializationPromise?: Promise<void>;
   private cleanupPromise?: Promise<void>;
+  private activeValue = true;
+  private activeWaiters: (() => void)[] = [];
 
   constructor(options: LogicOptions<Deps, State, Plugins>) {
     this.deps = options.deps;
@@ -192,6 +196,56 @@ export abstract class Logic<
 
   /** Not called for the first inputs: they arrive as `deps.initialInputs`. */
   protected onInputsChange(_previous: LogicInputs<Deps>): void {}
+
+  /**
+   * False while the route of the Logic is hidden in a keep-alive scope. A
+   * hidden Logic keeps its state and its cache subscriptions, but it handles
+   * no shortcuts, sets no document title, and runs no polls.
+   */
+  get isActive(): boolean {
+    return this.activeValue;
+  }
+
+  /**
+   * Only the owning hook calls this, when the keep-alive scope hides or shows
+   * the route. The Logic gives the value to its plugins.
+   */
+  setActive(active: boolean): void {
+    if (this.isClosed() || active === this.activeValue) {
+      return;
+    }
+    this.activeValue = active;
+    for (const plugin of Object.values(this.plugins)) {
+      plugin.setActive?.(active);
+    }
+    if (active) {
+      this.releaseActiveWaiters();
+    }
+    this.onActiveChange(active);
+  }
+
+  /** Called after each change of `isActive`. */
+  protected onActiveChange(_active: boolean): void {}
+
+  /**
+   * Resolves when the Logic is active, at once when it is. A poll waits for it
+   * before each round. It also resolves when cleanup starts, so check the
+   * signal after the wait.
+   */
+  protected whenActive(): Promise<void> {
+    if (this.activeValue || this.isClosed()) {
+      return Promise.resolve();
+    }
+    return new Promise((resolve) => this.activeWaiters.push(resolve));
+  }
+
+  private releaseActiveWaiters(): void {
+    const waiters = this.activeWaiters;
+    this.activeWaiters = [];
+    for (const resolve of waiters) {
+      resolve();
+    }
+  }
 
   /**
    * Aborts when cleanup starts. Pass it to requests and other async work so
@@ -402,6 +456,7 @@ export abstract class Logic<
 
   private async performCleanup(): Promise<void> {
     const errors: unknown[] = [];
+    this.releaseActiveWaiters();
 
     try {
       await this.onCleanup();

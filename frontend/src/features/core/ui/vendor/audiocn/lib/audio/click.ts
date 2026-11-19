@@ -64,7 +64,7 @@ const MS_PER_SECOND = 1000;
 
 const merge = (
   base: ClickSoundParams,
-  changes: ClickSoundChanges
+  changes: ClickSoundChanges,
 ): ClickSoundParams => ({
   lengthMs: changes.lengthMs ?? base.lengthMs,
   noise: {
@@ -83,13 +83,13 @@ const merge = (
 /** The sum of a decaying noise snap and a decaying sine ring. */
 const synthesize = (
   context: BaseAudioContext,
-  { lengthMs, noise, tone }: ClickSoundParams
+  { lengthMs, noise, tone }: ClickSoundParams,
 ) => {
   const { sampleRate } = context;
   const buffer = context.createBuffer(
     1,
     Math.ceil((lengthMs / MS_PER_SECOND) * sampleRate),
-    sampleRate
+    sampleRate,
   );
   const noiseDecay = noise.decayMs / MS_PER_SECOND;
   const toneDecay = tone.decayMs / MS_PER_SECOND;
@@ -134,7 +134,7 @@ const clickSound = (params: ClickSoundParams): ClickSound => {
 
   const start = (
     context: AudioContext,
-    { destination, when }: ClickPlayOptions
+    { destination, when }: ClickPlayOptions,
   ) => {
     const source = context.createBufferSource();
     source.buffer = bufferFor(context);
@@ -165,7 +165,7 @@ const clickSound = (params: ClickSoundParams): ClickSound => {
   const releaseWhenResumed = async (
     context: AudioContext,
     resumed: Promise<boolean>,
-    source: AudioBufferSourceNode
+    source: AudioBufferSourceNode,
   ) => {
     if (!(await resumed)) {
       source.stop();

@@ -29,6 +29,10 @@ import { BrowserPasskeyService } from "../../auth/services/browser-passkey-servi
 import type { ApiWriteEvent } from "../../api/client/write-events.js";
 import type { ApiChangeEvent } from "../../api/client/change-events.js";
 import { BrowserWindowFocusService } from "../../window-focus/services/browser-window-focus-service.js";
+import { BrowserWindowScrollService } from "../../window-scroll/services/browser-window-scroll-service.js";
+import type { BrowserKeyValueStore } from "../storage/types.js";
+import { BrowserColorSchemeService } from "../../color-scheme/services/browser-color-scheme-service.js";
+import { BrowserErrorCaptureService } from "../services/browser-error-capture-service.js";
 
 interface LiveAppProps extends ApiClientProps {
   logLevel?: LogLevel;
@@ -58,6 +62,7 @@ export function createApp({
     timers: new BrowserTimerService(),
     connection: new BrowserConnectionService(),
     windowFocus: new BrowserWindowFocusService(),
+    windowScroll: new BrowserWindowScrollService(),
   };
 
   const apiAccessEvents = new EventEmitter<ApiAccessEvent>();

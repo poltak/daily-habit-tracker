@@ -14,7 +14,7 @@ const pad = (value: number): string => String(value).padStart(2, "0");
 /** Formats seconds as `m:ss`, or `h:mm:ss` from one hour. */
 export const formatTime = (
   seconds: number,
-  options: FormatTimeOptions = {}
+  options: FormatTimeOptions = {},
 ): string => {
   const total = Number.isFinite(seconds) ? Math.max(0, Math.floor(seconds)) : 0;
   const hours = Math.floor(total / SECONDS_PER_HOUR);

@@ -18,6 +18,7 @@ import type { TimerServiceInterface } from "../timers/services/types.js";
 import type { ApiWriteEvents } from "../api/client/write-events.js";
 import type { ApiChangeEvents } from "../api/client/change-events.js";
 import type { WindowFocusServiceInterface } from "../window-focus/services/types.js";
+import type { WindowScrollServiceInterface } from "../window-scroll/services/types.js";
 import type { ErrorCaptureServiceInterface } from "./services/types.js";
 
 export interface FrontendStorage {
@@ -44,6 +45,7 @@ export interface FrontendServices extends FrontendCoreServices {
   theme: ThemeServiceInterface;
   timers: TimerServiceInterface;
   windowFocus: WindowFocusServiceInterface;
+  windowScroll: WindowScrollServiceInterface;
   connection: ConnectionServiceInterface;
 }
 

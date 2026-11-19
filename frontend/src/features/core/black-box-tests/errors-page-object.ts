@@ -12,12 +12,10 @@ export class ErrorsPageObject {
     const notes = new NotesNavigationPageObject(this.page);
     await notes.goto("/notes");
     await notes.addNote("Offline example");
-    // The edit page must load its note while online. Leaving the page for the
-    // list reloads the list, and that request fails offline.
-    await notes.editNote("Offline example");
-    await notes.editHeading.waitFor();
+    // The edit page loads the newest version of its note each time it opens,
+    // and that request fails offline.
     await this.page.context().setOffline(true);
-    await notes.cancelEdit();
+    await notes.editNote("Offline example");
     await this.toast.waitFor();
     await this.page.context().setOffline(false);
   }

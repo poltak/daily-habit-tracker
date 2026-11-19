@@ -11,7 +11,7 @@ const POWER_DB_FACTOR = 10;
 export const logBandEdges = (
   count: number,
   minHz: number,
-  maxHz: number
+  maxHz: number,
 ): Float32Array => {
   const edges = new Float32Array(count + 1);
   const ratio = maxHz / minHz;
@@ -38,7 +38,7 @@ export const bandsFromSpectrum = (
   {
     minDb = SPECTRUM_MIN_DB,
     maxDb = SPECTRUM_MAX_DB,
-  }: BandsFromSpectrumOptions = {}
+  }: BandsFromSpectrumOptions = {},
 ): Float32Array => {
   const binCount = spectrumDb.length;
   const hzPerBin = sampleRate / 2 / binCount;
@@ -48,7 +48,7 @@ export const bandsFromSpectrum = (
     const low = Math.floor((edges[band] ?? 0) / hzPerBin);
     const high = Math.max(
       low + 1,
-      Math.ceil((edges[band + 1] ?? 0) / hzPerBin)
+      Math.ceil((edges[band + 1] ?? 0) / hzPerBin),
     );
     const first = clamp(low, 0, binCount - 1);
     const last = clamp(high, first + 1, binCount);
@@ -70,7 +70,7 @@ export const resampleLevels = (
   source: ArrayLike<number>,
   start: number,
   length: number,
-  out: Float32Array
+  out: Float32Array,
 ): Float32Array => {
   const size = source.length;
   const count = out.length;

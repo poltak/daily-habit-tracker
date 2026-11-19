@@ -18,6 +18,7 @@ import { SoftPasskeyService } from "../../auth/services/soft-passkey-service.js"
 import type { ApiWriteEvent } from "../../api/client/write-events.js";
 import type { ApiChangeEvent } from "../../api/client/change-events.js";
 import { FakeWindowFocusService } from "../../window-focus/services/fake-window-focus-service.js";
+import { FakeWindowScrollService } from "../../window-scroll/services/fake-window-scroll-service.js";
 import { MemoryKeyValueStore } from "./memory-key-value-store.js";
 import { BrowserErrorCaptureService } from "../services/browser-error-capture-service.js";
 
@@ -42,6 +43,7 @@ export interface TestApp extends App {
     /** Repeating timers that a test fires by hand. */
     timers: FakeTimerService;
     windowFocus: FakeWindowFocusService;
+    windowScroll: FakeWindowScrollService;
     connection: FakeConnectionService;
   };
 }
@@ -81,6 +83,7 @@ export function createApp({
       passkeys: new SoftPasskeyService({ origin: new URL(baseUrl).origin }),
       connection: new FakeConnectionService(),
       windowFocus: new FakeWindowFocusService(),
+      windowScroll: new FakeWindowScrollService(),
     },
     apiAccessEvents,
     catalogEvents: new EventEmitter<CatalogEvent>(),

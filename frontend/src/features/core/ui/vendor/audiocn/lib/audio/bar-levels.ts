@@ -59,7 +59,7 @@ const targetIndexFor = (
   index: number,
   count: number,
   half: number,
-  mirrored: boolean
+  mirrored: boolean,
 ) => {
   if (!mirrored) {
     return index;
@@ -127,7 +127,7 @@ export const createBarLevels = ({
     for (let index = 0; index < barCount; index += 1) {
       const target = Math.max(
         targets[targetIndexFor(index, barCount, half, mirrored)] ?? 0,
-        extraLevel(index, seconds, quiet)
+        extraLevel(index, seconds, quiet),
       );
       const previous = current[index] ?? 0;
       const next =

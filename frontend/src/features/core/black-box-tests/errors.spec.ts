@@ -89,11 +89,14 @@ for (const position of [0, 1]) {
     const notes = new NotesNavigationPageObject(page);
     await notes.goto("/notes");
     await notes.addNote("Focus example");
+    await notes.addNote("Second example");
     await notes.editNote("Focus example");
     await context.setOffline(true);
     await notes.saveNote("Failed save");
     await expect(notes.saveError).toContainText("No connection");
-    await notes.notesLink.click();
+    // The edit page loads its note each time it opens, so this load fails.
+    await notes.openNotesList();
+    await notes.editNote("Second example");
     await expect(errors.openCount).toHaveText("2");
     await context.setOffline(false);
     await errors.open();

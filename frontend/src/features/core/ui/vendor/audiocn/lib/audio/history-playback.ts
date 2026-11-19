@@ -22,7 +22,7 @@ export const createHistoryPlayback = () => {
 
   const read = (
     frame: VisualFrame,
-    nowMs: number
+    nowMs: number,
   ): { frame: VisualFrame; progress: number } => {
     const time = frame.historyUpdatedAt;
     const interval = frame.historyIntervalMs;
@@ -68,7 +68,7 @@ export const createHistoryPlayback = () => {
       progress: clamp(
         (displayMs - sample.fromMs) / (sample.toMs - sample.fromMs),
         0,
-        1
+        1,
       ),
     };
   };

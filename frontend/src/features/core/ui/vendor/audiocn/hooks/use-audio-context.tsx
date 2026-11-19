@@ -73,7 +73,7 @@ export const useAudioContext = (): UseAudioContextResult => {
   const context = useSyncExternalStore(
     () => noop,
     () => provided ?? getSharedAudioContext(),
-    getServerContext
+    getServerContext,
   );
 
   const subscribeStatus = useCallback(
@@ -86,13 +86,13 @@ export const useAudioContext = (): UseAudioContextResult => {
         context.removeEventListener("statechange", onChange);
       };
     },
-    [context]
+    [context],
   );
 
   const status = useSyncExternalStore(
     subscribeStatus,
     (): AudioContextStatus => context?.state ?? "unsupported",
-    getServerStatus
+    getServerStatus,
   );
 
   useEffect(() => {
