@@ -25,10 +25,12 @@ then cleans up the old one. Product code does not use `useMemo`, and
 and a component that breaks the rules of React fails the build. The error
 names the rule.
 
-Do not put a function or an object that is new on each render in `deps`,
-because it creates a new instance on each render. Give it through
-`initialInputs` or through a named Logic method. The API client gives a new
-object each time you read a route, such as `app.api.me`, so pass `app.api`.
+A new plain object or array with the same entries keeps the instance. Do not
+put a function or a class instance that is new on each render in `deps`,
+because the hook compares it by identity, and it creates a new instance on
+each render. Give it through `initialInputs` or through a named Logic method.
+The API client gives a new object each time you read a route, such as
+`app.api.me`, so pass `app.api`.
 In development, the hook logs a warning when one hook call creates its Logic
 10 times in a row, less than a second apart. The `changedDeps` field of the
 warning names the value that changed. Move that value out of `deps`.

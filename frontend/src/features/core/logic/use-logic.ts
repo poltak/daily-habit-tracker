@@ -30,8 +30,8 @@ export interface UseLogicOptions<Deps, Instance extends OwnedLogic<object>> {
   /**
    * Compared by value: plain objects and arrays by their entries, anything else
    * by identity. A changed value creates a new Logic instance. Do not put a
-   * function or object that is new on each render here; pass it through
-   * `initialInputs` or a named Logic method.
+   * function or a class instance that is new on each render here; pass it
+   * through `initialInputs` or a named Logic method.
    */
   deps: Deps;
   /** Receives a failed initialization or cleanup. Without it, the logger does. */
@@ -47,8 +47,8 @@ export interface UseLogicWithInputsOptions<
   /**
    * Compared by value: plain objects and arrays by their entries, anything else
    * by identity. A changed value creates a new Logic instance. Do not put a
-   * function or object that is new on each render here; pass it through
-   * `initialInputs` or a named Logic method.
+   * function or a class instance that is new on each render here; pass it
+   * through `initialInputs` or a named Logic method.
    */
   deps: Deps;
   /**
@@ -172,7 +172,6 @@ function sameDeps(a: unknown, b: unknown): boolean {
   return false;
 }
 
-/** The path of the first value that makes `sameDeps` false, such as `deps.a[0]`. */
 function findDifference(a: unknown, b: unknown, path: string): string {
   if (Array.isArray(a) && Array.isArray(b) && a.length === b.length) {
     for (let index = 0; index < a.length; index += 1) {
