@@ -224,7 +224,9 @@ other method of the plugin. A component changes global state through
 
 A local Logic changes global state only through the write methods of a reader.
 A write method changes the state at once, sends the request, corrects the
-state when the request fails, and throws the error. The caller runs it in its
+state when the request fails, and throws the error. A create waits for the
+response when the backend gives the ID. A write that a reset overtook changes
+no state. The caller runs it in its
 own task, so the task state and the error show at the place of the change. The
 rules of [optimistic UI](optimistic-ui.md) apply. A Logic test passes
 `global.plugins.<name>.reader`.

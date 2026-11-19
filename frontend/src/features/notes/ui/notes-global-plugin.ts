@@ -118,8 +118,12 @@ export class NotesGlobalPlugin extends LogicPlugin<
     });
   }
 
+  /** A write that a reset overtook must not put one user's note in the next user's list. */
+  private resets = 0;
+
   /** Back to the state of a new app, for the next user. */
   reset(): void {
+    this.resets += 1;
     this.notesLoad.reset();
     this.noteLoad.reset();
     this.setState(initialState());
@@ -137,6 +141,7 @@ export class NotesGlobalPlugin extends LogicPlugin<
       this.setState({ notes: previous.filter((note) => note.id !== noteId) });
     }
     this.forgetNote(noteId);
+    const resets = this.resets;
     try {
       const response = await this.deps.api.notes[":noteId"].$delete(
         { param: { noteId: encodeApiParam(noteId) } },
@@ -144,6 +149,9 @@ export class NotesGlobalPlugin extends LogicPlugin<
       );
       await requireApiSuccess(response);
     } catch (error) {
+      if (resets !== this.resets) {
+        throw error;
+      }
       const current = this.state.notes;
       if (current && removed && !current.some((note) => note.id === noteId)) {
         const notes = [...current];
@@ -163,6 +171,7 @@ export class NotesGlobalPlugin extends LogicPlugin<
     title: string;
     body: string;
   }): Promise<void> {
+    const resets = this.resets;
     const response = await this.deps.api.notes.$post(
       { json: content },
       { init: { signal: this.signal } },
@@ -172,6 +181,9 @@ export class NotesGlobalPlugin extends LogicPlugin<
       throw new Error("Unexpected notes response");
     }
     const { note } = await response.json();
+    if (resets !== this.resets) {
+      return;
+    }
     const { notes } = this.state;
     if (notes && !notes.some(({ id }) => id === note.id)) {
       this.setState({ notes: [note, ...notes] });

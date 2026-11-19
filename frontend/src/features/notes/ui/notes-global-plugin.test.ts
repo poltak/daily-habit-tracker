@@ -290,4 +290,27 @@ describe("NotesGlobalPlugin tests", () => {
     });
     expect(logic.state.notes).toMatchObject([SECOND, first]);
   });
+
+  it("should not change the list for a write that a reset overtook", async () => {
+    const app = await setupTest();
+    const { logic, transport } = app;
+    const first = await seedNote(app, FIRST);
+    await logic.reader.ensureNotes();
+
+    const held = transport.holdNextResponse();
+    const createP = logic.reader.createNote(SECOND);
+    await held.reached;
+    // The next user signs in, and their list, which does not have the new
+    // note, loads before the response arrives.
+    logic.reset();
+    await app.backend.db
+      .deleteFrom("note")
+      .where("title", "=", SECOND.title)
+      .execute();
+    await logic.reader.ensureNotes();
+    held.release();
+    await createP;
+
+    expect(logic.state.notes).toEqual([first]);
+  });
 });
