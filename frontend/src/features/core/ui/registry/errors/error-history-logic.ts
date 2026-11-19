@@ -49,24 +49,34 @@ export class ErrorHistoryLogic extends Logic<
   setTime(time: ErrorTimeFilter): void {
     this.setState({ time });
   }
+}
 
-  visibleErrors(
-    errors: readonly TrackedErrorView[],
-    now = Date.now(),
-  ): TrackedErrorView[] {
-    const { level, status, time } = this.state;
-    const oldest =
-      time === "all" ? -Infinity : now - (time === "day" ? 1 : 7) * 86_400_000;
-    return errors.filter(
-      (error) =>
-        (level === "all" || error.level === level) &&
-        (status === "all" ||
-          (status === "dismissed"
-            ? error.dismissedAt !== null
-            : status === "resolved"
-              ? error.resolvedAt !== null
-              : error.resolvedAt === null && error.dismissedAt === null)) &&
-        Date.parse(error.lastSeenAt) >= oldest,
-    );
-  }
+/**
+ * A plain function of the filters, not a Logic method: React Compiler keeps
+ * the result of a Logic method that runs during render while the Logic object
+ * stays the same, so the list would not follow a new filter.
+ */
+export function visibleErrors({
+  errors,
+  filters,
+  now = Date.now(),
+}: {
+  errors: readonly TrackedErrorView[];
+  filters: Pick<ErrorHistoryState, "level" | "status" | "time">;
+  now?: number;
+}): TrackedErrorView[] {
+  const { level, status, time } = filters;
+  const oldest =
+    time === "all" ? -Infinity : now - (time === "day" ? 1 : 7) * 86_400_000;
+  return errors.filter(
+    (error) =>
+      (level === "all" || error.level === level) &&
+      (status === "all" ||
+        (status === "dismissed"
+          ? error.dismissedAt !== null
+          : status === "resolved"
+            ? error.resolvedAt !== null
+            : error.resolvedAt === null && error.dismissedAt === null)) &&
+      Date.parse(error.lastSeenAt) >= oldest,
+  );
 }

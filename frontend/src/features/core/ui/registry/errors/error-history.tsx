@@ -26,7 +26,7 @@ import {
   SelectValue,
 } from "../../coss/select.js";
 import { retryLabel } from "./types.js";
-import { ErrorHistoryLogic } from "./error-history-logic.js";
+import { ErrorHistoryLogic, visibleErrors } from "./error-history-logic.js";
 
 const DEPS = { storage: {}, services: {}, api: {} };
 const LEVELS = [
@@ -76,7 +76,7 @@ export function ErrorHistory({
     LogicClass: ErrorHistoryLogic,
     deps: DEPS,
   });
-  const visible = logic.visibleErrors(errors);
+  const visible = visibleErrors({ errors, filters: state });
   return (
     <div data-error-history className="flex min-w-0 flex-col gap-4">
       <output

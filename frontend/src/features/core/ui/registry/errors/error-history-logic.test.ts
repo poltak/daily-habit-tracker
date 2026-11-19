@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ErrorHistoryLogic } from "./error-history-logic.js";
+import { ErrorHistoryLogic, visibleErrors } from "./error-history-logic.js";
 import { setupLogicTest } from "../../../tests/full-application.js";
 
 describe("ErrorHistoryLogic", () => {
@@ -31,12 +31,12 @@ describe("ErrorHistoryLogic", () => {
       throw new Error("Could not read error history");
     }
     const { errors } = await response.json();
-    expect(logic.visibleErrors(errors)).toHaveLength(3);
+    expect(visibleErrors({ errors, filters: logic.state })).toHaveLength(3);
     logic.setLevel("warning");
     expect(logic.state.level).toEqual("warning");
-    expect(logic.visibleErrors(errors).map((error) => error.key)).toEqual([
-      "warning",
-    ]);
+    expect(
+      visibleErrors({ errors, filters: logic.state }).map((error) => error.key),
+    ).toEqual(["warning"]);
     logic.setLevel("all");
     await frontend.api.errors.resolve.$post({ json: { key: "info" } });
     const errorId = errors.find((error) => error.key === "error")?.id ?? "";
@@ -46,17 +46,23 @@ describe("ErrorHistoryLogic", () => {
       throw new Error("Could not read error history");
     }
     const updated = (await updatedResponse.json()).errors;
-    expect(logic.visibleErrors(updated).map((error) => error.key)).toEqual([
-      "warning",
-    ]);
+    expect(
+      visibleErrors({ errors: updated, filters: logic.state }).map(
+        (error) => error.key,
+      ),
+    ).toEqual(["warning"]);
     logic.setStatus("resolved");
-    expect(logic.visibleErrors(updated).map((error) => error.key)).toEqual([
-      "info",
-    ]);
+    expect(
+      visibleErrors({ errors: updated, filters: logic.state }).map(
+        (error) => error.key,
+      ),
+    ).toEqual(["info"]);
     logic.setStatus("dismissed");
-    expect(logic.visibleErrors(updated).map((error) => error.key)).toEqual([
-      "error",
-    ]);
+    expect(
+      visibleErrors({ errors: updated, filters: logic.state }).map(
+        (error) => error.key,
+      ),
+    ).toEqual(["error"]);
     for (const [state, key] of [
       ["open", "warning"],
       ["resolved", "info"],
@@ -90,17 +96,39 @@ describe("ErrorHistoryLogic", () => {
     const firstSeenAt = Math.min(
       ...updated.map((error) => Date.parse(error.lastSeenAt)),
     );
-    expect(logic.visibleErrors(updated, firstSeenAt + 86_400_000)).toHaveLength(
-      3,
-    );
-    expect(logic.visibleErrors(updated, seenAt + 86_400_001)).toEqual([]);
+    expect(
+      visibleErrors({
+        errors: updated,
+        filters: logic.state,
+        now: firstSeenAt + 86_400_000,
+      }),
+    ).toHaveLength(3);
+    expect(
+      visibleErrors({
+        errors: updated,
+        filters: logic.state,
+        now: seenAt + 86_400_001,
+      }),
+    ).toEqual([]);
     logic.setTime("week");
-    expect(logic.visibleErrors(updated, seenAt + 2 * 86_400_000)).toHaveLength(
-      3,
-    );
-    expect(logic.visibleErrors(updated, seenAt + 8 * 86_400_000)).toEqual([]);
+    expect(
+      visibleErrors({
+        errors: updated,
+        filters: logic.state,
+        now: seenAt + 2 * 86_400_000,
+      }),
+    ).toHaveLength(3);
+    expect(
+      visibleErrors({
+        errors: updated,
+        filters: logic.state,
+        now: seenAt + 8 * 86_400_000,
+      }),
+    ).toEqual([]);
     logic.setTime("all");
-    expect(logic.visibleErrors(updated)).toHaveLength(3);
+    expect(
+      visibleErrors({ errors: updated, filters: logic.state }),
+    ).toHaveLength(3);
     expect(
       await backend.db.selectFrom("trackedError").select("id").execute(),
     ).toHaveLength(3);
