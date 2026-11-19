@@ -17,15 +17,9 @@ export function GlobalLogicProvider({ children }: { children: ReactNode }) {
   const app = useFrontendApp();
   const { logic } = useLogic({
     LogicClass: GlobalLogic,
-    // `app.api` is stable. A route such as `app.api.me` is a new object on
-    // each read, so it must not be here.
-    deps: {
-      storage: app.storage,
-      services: app.services,
-      api: app.api,
-      apiAccessEvents: app.apiAccessEvents,
-      apiWriteEvents: app.apiWriteEvents,
-    },
+    // The whole app, so that a plugin gets each field that a project adds to
+    // `App`. A list of fields here would leave those out.
+    deps: app,
   });
   return (
     <GlobalLogicContext.Provider value={logic}>

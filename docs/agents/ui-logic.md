@@ -208,7 +208,9 @@ that a user comes back to. `GlobalLogic` holds it. It is in
 `features/core/ui/global-logic.ts`, and `GlobalLogicProvider` in `main.tsx`
 owns it, above the router. It has no state of its own. It combines global
 plugins, which are LogicPlugin classes in files named `*-global-plugin.ts`.
-Each plugin has its own state and its own subscription.
+Each plugin has its own state and its own subscription. The provider gives
+`GlobalLogic` the whole `App` as `deps`, so a plugin can use each field that a
+project adds to `App`.
 
 ### The plugin list
 
