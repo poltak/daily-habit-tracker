@@ -154,8 +154,11 @@ handler that it reports. When a handler must stay, such as in a
 presentational part that has no Logic, give it a disable comment with the
 reason.
 
-Keep the owner above any boundary that disconnects effects for long periods,
-because a Logic cannot restart after cleanup.
+A Logic cannot restart after cleanup. A hidden `Activity` disconnects the
+effects of its tree, so outside a keep-alive scope, keep the owner above such a
+boundary. Inside a route that `KeepAliveOutlet` keeps, `useLogic` holds the
+cleanup back until the outlet drops the route, as
+[Keep-alive routes](#keep-alive-routes) says.
 
 Cleanup aborts `this.signal`, and `setState` does nothing after that. But
 async code that waits at an `await` runs on when the wait ends. So after an
@@ -242,9 +245,11 @@ other method of the plugin. A component changes global state through
 
 A local Logic changes global state only through the write methods of a reader.
 A write method changes the state at once, sends the request, corrects the
-state when the request fails, and throws the error. A create waits for the
-response when the backend gives the ID. A write that a reset overtook changes
-no state. The caller runs it in its
+state when the request fails, and throws the error. The response's change
+envelope then gives the state the values of the server, as
+[Writes return their changes](ui-server-data.md#writes-return-their-changes) says. A create
+waits for the response when the backend gives the ID. A write that a reset
+overtook changes no state. The caller runs it in its
 own task, so the task state and the error show at the place of the change. The
 rules of [optimistic UI](optimistic-ui.md) apply. A Logic test passes
 `global.plugins.<name>.reader`.
@@ -269,6 +274,37 @@ cached data again.
 [Server data in global plugins](ui-server-data.md) has the rules for the
 server data that a global plugin holds, and for the data that a local Logic
 loads itself.
+
+## Keep-alive routes
+
+`KeepAliveOutlet` in `features/core/ui/keep-alive-outlet.tsx` takes the place
+of `Outlet` in the layout of the signed-in pages. It keeps the last 5 routes
+that it rendered, each in `<Activity mode="hidden">`, so a page that the user
+comes back to shows at once, with its state and its window scroll position.
+
+- The key of a route is its path and its query. Each kept route renders with
+  its own saved location, so `useParams` and `useLocation` give the values of
+  that route.
+- The outlet drops the least recently shown route after the limit. A replace
+  navigation drops the route that it leaves, because no history entry leads
+  back to it. A page that ends its flow, such as a form after a save,
+  navigates with `replace`.
+- Inside a kept route, `useLogic` cleans up a Logic only when the outlet drops
+  the route. The `KeepAliveScope` of the route holds the cleanup back while the
+  route is hidden.
+- `useLogic` tells the Logic when the route hides and shows. The Logic reads
+  `isActive`, overrides `onActiveChange(active)`, and gives the value to its
+  plugins. A poll, such as the wait for a job, calls `await this.whenActive()`
+  before each round, and checks the signal after it.
+- A hidden route still gets the changes of the global caches through its
+  readers, and React renders it again at a low priority. It keeps its holds,
+  so the outlet keeps the cache keys of the 5 routes.
+- React disconnects the effects of a hidden route. Its listeners, its keyboard
+  shortcuts, its document title and its focus do not act. An effect sets the
+  document title or the focus again when the route shows.
+- The DOM of a hidden route stays in the page, hidden with `display: none`. In
+  a black box test, find elements by role, because `getByRole` skips hidden
+  elements, and `getByLabel` and `getByText` do not.
 
 ## Error boundaries
 

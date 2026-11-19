@@ -236,8 +236,7 @@ UI Logic is created by the component that owns it, not by a composition root, so
 that component supplies event interfaces through `deps`:
 
 - App-wide events come from a channel the composition root creates and exposes
-  on the frontend App as a listen-only interface, such as `apiAccessEvents` and
-  `apiWriteEvents`.
+  on the frontend App as a listen-only interface, such as `apiChangeEvents`.
 - Events from a global plugin come from its reader, such as
   `useGlobalReader("auth").events`. The event types are in the `types.ts` of
   the feature that sends them.

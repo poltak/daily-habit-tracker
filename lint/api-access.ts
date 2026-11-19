@@ -1,6 +1,5 @@
 /**
- * Rules for server data in the frontend, from docs/agents/ui-logic.md (Server
- * data in global plugins). A write goes through a global plugin, which merges
+ * Rules for server data in the frontend, from docs/agents/ui-server-data.md. A write goes through a global plugin, which merges
  * the change envelope of its response. A screen reads server data from a
  * global plugin, not with its own request.
  */
@@ -18,7 +17,7 @@ import {
   type NoCacheRoute,
 } from "./project-options.ts";
 
-const DOC = "See docs/agents/ui-logic.md (Server data in global plugins).";
+const DOC = "See docs/agents/ui-server-data.md.";
 const WRITES = new Set(["$post", "$put", "$patch", "$delete"]);
 
 /** The template's lists. A project adds to them in `lint.project.json`. */

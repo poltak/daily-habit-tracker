@@ -6,7 +6,10 @@ change. Do not make the user wait for a request or background processing.
 - Use `executeTask` to track async work and prevent duplicate submissions.
   Change state inside its callback, before the first request.
 - Keep optimistic state until a response requires a correction. Use values
-  from the backend when it supplies an ID, revision, or normalized value.
+  from the backend when it supplies an ID, revision, or normalized value. The
+  change envelope of a write gives them to the global plugins, as
+  [Server data in UI Logic](ui-server-data.md#writes-return-their-changes) says. Do not load again
+  after a write.
 - On failure, restore or correct only the affected state. Do not overwrite
   unrelated changes made while the request ran. After partial success, preserve
   work that the backend has completed.
