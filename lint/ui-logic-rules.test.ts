@@ -164,3 +164,61 @@ test("moves handler logic out of components and hooks", async (context) => {
     ),
   );
 });
+
+const provider = (lines: string[]) =>
+  `import { createContext } from "react";\nconst Notes = createContext<unknown>(null);\nconst NotesContext = Notes;\nexport function Provider({ children }: any) {\n${lines.join("\n")}\n}\n`;
+
+test("keeps the state of a Logic out of a context value", async (context) => {
+  const owned =
+    "  const { logic, state } = useLogic({ LogicClass: NotesLogic, deps: {} });";
+  const problems = await lint(context, {
+    [page("whole-result")]: provider([
+      "  const notes = useLogic({ LogicClass: NotesLogic, deps: {} });",
+      "  return <Notes.Provider value={notes}>{children}</Notes.Provider>;",
+    ]),
+    [page("logic-and-state")]: provider([
+      owned,
+      "  return <Notes.Provider value={{ logic, state }}>{children}</Notes.Provider>;",
+    ]),
+    [page("renamed-state")]: provider([
+      "  const { state: notes } = useLogic({ LogicClass: NotesLogic, deps: {} });",
+      "  return <Notes value={notes}>{children}</Notes>;",
+    ]),
+    [page("derived")]: provider([
+      owned,
+      "  const value = { logic, title: state.title };",
+      "  return <NotesContext value={value}>{children}</NotesContext>;",
+    ]),
+    [page("observed")]: provider([
+      "  const state = useLogicInstance(children.logic);",
+      "  return <Notes.Provider value={state}>{children}</Notes.Provider>;",
+    ]),
+    [page("selected")]: provider([
+      "  const title = useLogicValue(children.logic, (state: any) => state.title);",
+      "  return <Notes.Provider value={{ title }}>{children}</Notes.Provider>;",
+    ]),
+
+    [page("allowed")]: provider([
+      owned,
+      "  const notes = useLogic({ LogicClass: NotesLogic, deps: {} });",
+      "  const other = { state: 1 };",
+      "  return <Notes.Provider value={logic}><Notes.Provider value={notes.logic}><Notes.Provider value={other}><Panel value={state}>{children}</Panel></Notes.Provider></Notes.Provider></Notes.Provider>;",
+    ]),
+    "frontend/src/features/notes/ui/page.test.tsx": provider([
+      owned,
+      "  return <Notes.Provider value={{ logic, state }}>{children}</Notes.Provider>;",
+    ]),
+  });
+
+  assert.deepEqual(
+    only(problems, "context-logic-state"),
+    [
+      "derived",
+      "logic-and-state",
+      "observed",
+      "renamed-state",
+      "selected",
+      "whole-result",
+    ].map((name) => `${page(name)}: stack(context-logic-state)`),
+  );
+});

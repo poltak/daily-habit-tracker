@@ -76,6 +76,18 @@ changes. `select` must return a value that the state holds already, such as
 `(state) => state.name`. A new object or array on each call breaks the snapshot
 rule of React's `useSyncExternalStore`.
 
+A provider that shares a Logic with a subtree gives the Logic in the context
+value, never its state. A value with the state is a new object on each state
+change, so each component that reads the context renders again, whatever
+field it reads. In a production app made from this template, one write to a
+global cache rendered about 735 components again. With a context value that
+stays the same and a subscription for each field, about 100 rendered again.
+`ErrorTrackingProvider` and `AuthProvider` give their Logic, and each
+consumer subscribes with `useLogicValue` or `useLogicInstance`. The lint rule
+`stack/context-logic-state` stops a context value that holds the result of
+`useLogic`, the `state` from it, a value from `useLogicInstance` or
+`useLogicValue`, or a value made from one of these.
+
 A component reads the state of a Logic only through these hooks, never from
 the Logic during render. React Compiler keeps a value that a component computes
 during render until one of its inputs is a new object. A Logic stays the same

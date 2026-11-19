@@ -145,6 +145,11 @@ export interface JsxAttribute extends Node {
   value?: AstNode | null;
 }
 
+export interface JsxOpeningElement extends Node {
+  name: AstNode;
+  attributes?: JsxAttribute[];
+}
+
 export interface Visitors {
   Program?(node: Node): void;
   "Program:exit"?(node: Node): void;
@@ -165,6 +170,7 @@ export interface Visitors {
   TemplateElement?(node: Template): void;
   JSXAttribute?(node: JsxAttribute): void;
   FunctionDeclaration?(node: AstNode): void;
+  JSXOpeningElement?(node: JsxOpeningElement): void;
 }
 
 export interface RuleContext<Options extends object = object> {
