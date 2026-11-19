@@ -22,7 +22,6 @@ async function seedNote(
   return note;
 }
 
-/** How often the backend handled a request, as its request log says. */
 function countRequests(
   { backend }: Pick<FullApplication, "backend">,
   method: string,
