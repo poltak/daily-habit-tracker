@@ -1,6 +1,6 @@
 import { createTestBackend, type TestAppOptions } from "backend/testing";
 import { inject, onTestFinished } from "vitest";
-import { AuthLogic } from "../../auth/ui/auth-logic.js";
+import { GlobalLogic } from "../ui/global-logic.js";
 import type { OwnedLogic } from "../logic/use-logic.js";
 import { createApp } from "./index.js";
 
@@ -40,17 +40,19 @@ export async function createFullApplication({
   onTestFinished(() => backend.close());
   const transport = backend.createBrowserTransport();
   const frontend = createApp({ fetch: transport.fetch });
-  // In a browser, the auth provider owns this Logic for the life of the app.
-  const auth = new AuthLogic(frontend);
-  onTestFinished(() => auth.cleanup());
+  // In a browser, the global Logic provider owns this Logic for the life of
+  // the app.
+  const global = new GlobalLogic(frontend);
+  onTestFinished(() => global.cleanup());
   return {
     frontend,
     /**
-     * The session's Logic. A Logic under test takes its `events` in `deps`.
-     * It is not initialized. A test that needs it to act, for example to sign
-     * out, initializes it first.
+     * The app's global Logic and its plugins. A Logic under test takes the
+     * `reader` of a plugin in `deps`, such as `global.plugins.auth.reader`.
+     * It is not initialized. A test that needs a plugin to act, for example to
+     * sign out, initializes the Logic first.
      */
-    auth,
+    global,
     backend: backend.app,
     /**
      * The backend's HTTP app. A test of the app itself can read its routes, or

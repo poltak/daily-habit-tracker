@@ -1,6 +1,10 @@
-import type { AuthEvents } from "../../auth/types.js";
+import { useOutletContext } from "react-router";
 
 /** What the protected layout in `routes.tsx` supplies to the page in its outlet. */
 export interface ProtectedPageContext {
-  authEvents: AuthEvents;
+  user: { id: string };
+}
+
+export function useSignedInUser(): ProtectedPageContext["user"] {
+  return useOutletContext<ProtectedPageContext>().user;
 }

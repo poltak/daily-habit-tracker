@@ -1,0 +1,234 @@
+import { describe, expect, it } from "vitest";
+import {
+  createFullApplication,
+  setupLogicTest,
+  type FullApplication,
+  type LogicTestParams,
+} from "../../core/tests/full-application.js";
+
+function setupTest(params: LogicTestParams = {}) {
+  return setupLogicTest(params, (app) => app.global.plugins.notes);
+}
+
+async function seedNote(
+  { frontend }: Pick<FullApplication, "frontend">,
+  content: { title: string; body: string },
+) {
+  const response = await frontend.api.notes.$post({ json: content });
+  if (response.status !== 201) {
+    throw new Error("Seeding a note failed");
+  }
+  const { note } = await response.json();
+  return note;
+}
+
+/** How often the backend handled a request, as its request log says. */
+function countRequests(
+  { backend }: Pick<FullApplication, "backend">,
+  method: string,
+  path: string,
+) {
+  return backend.services.logger.entries.filter(
+    ({ message, fields }) =>
+      message === "Request handled" &&
+      fields?.["method"] === method &&
+      fields["path"] === path,
+  ).length;
+}
+
+const FIRST = { title: "First", body: "The first note" };
+const SECOND = { title: "Second", body: "The second note" };
+
+describe("NotesGlobalPlugin tests", () => {
+  it("should load nothing when it starts, and load the list when a page asks", async () => {
+    const app = await setupTest();
+    const { logic } = app;
+    const first = await seedNote(app, FIRST);
+
+    expect(logic.state.notes).toEqual(null);
+    expect(logic.state.loadNotesState).toEqual("pristine");
+    expect(countRequests(app, "GET", "/api/notes")).toEqual(0);
+
+    const loadP = logic.reader.ensureNotes();
+    expect(logic.state.loadNotesState).toEqual("running");
+    expect(logic.state.notes).toEqual(null);
+    await loadP;
+
+    expect(logic.state.loadNotesState).toEqual("success");
+    expect(logic.state.loadNotesError).toEqual(null);
+    expect(logic.state.notes).toEqual([first]);
+    expect(countRequests(app, "GET", "/api/notes")).toEqual(1);
+  });
+
+  it("should keep the list in state while a second ensure reloads it", async () => {
+    const app = await setupTest();
+    const { backend, logic, owner, transport } = app;
+    const first = await seedNote(app, FIRST);
+    await logic.reader.ensureNotes();
+
+    const held = transport.holdNextRequest();
+    const reloadP = logic.reader.ensureNotes();
+    await held.reached;
+    // A note that another device made, which the list does not have yet.
+    const second = await backend.db
+      .insertInto("note")
+      .values({ userId: owner.id, ...SECOND })
+      .returning("id")
+      .executeTakeFirstOrThrow();
+    expect(logic.state.loadNotesState).toEqual("running");
+    expect(logic.state.notes).toEqual([first]);
+    expect(logic.reader.ensureNotes()).toBe(reloadP);
+    held.release();
+    await reloadP;
+
+    expect(logic.state.loadNotesState).toEqual("success");
+    expect(logic.state.notes?.map(({ id }) => id)).toEqual([
+      second.id,
+      first.id,
+    ]);
+  });
+
+  it("should reload only what it holds, and make one request for one write", async () => {
+    const app = await setupTest();
+    const { logic } = app;
+
+    await seedNote(app, FIRST);
+    expect(logic.state.notes).toEqual(null);
+    expect(countRequests(app, "GET", "/api/notes")).toEqual(0);
+
+    await logic.reader.ensureNotes();
+    expect(countRequests(app, "GET", "/api/notes")).toEqual(1);
+
+    const second = await seedNote(app, SECOND);
+    // The write event has started the reload. The next ensure joins it.
+    expect(logic.state.loadNotesState).toEqual("running");
+    await logic.reader.ensureNotes();
+
+    expect(logic.state.notes?.[0]).toEqual(second);
+    expect(logic.state.notes).toHaveLength(2);
+    expect(countRequests(app, "GET", "/api/notes")).toEqual(2);
+  });
+
+  it("should not let a load that a write overtook replace the list", async () => {
+    const app = await setupTest();
+    const { logic, transport } = app;
+    const first = await seedNote(app, FIRST);
+
+    const held = transport.holdNextResponse();
+    const loadP = logic.reader.ensureNotes();
+    // The backend has read the list without the second note.
+    await held.reached;
+    const second = await seedNote(app, SECOND);
+    await loadP;
+
+    expect(logic.state.loadNotesState).toEqual("success");
+    expect(logic.state.notes).toEqual([second, first]);
+  });
+
+  it("should not touch the list for a request that is not a write to notes", async () => {
+    const app = await setupTest();
+    const { logic } = app;
+    await seedNote(app, FIRST);
+    await logic.reader.ensureNotes();
+
+    const response = await app.frontend.api.me.$get();
+    expect(response.status).toEqual(200);
+
+    expect(logic.state.loadNotesState).toEqual("success");
+    expect(countRequests(app, "GET", "/api/notes")).toEqual(1);
+  });
+
+  it("should use the list entry for a note, and load a note that the list does not have", async () => {
+    const app = await setupTest();
+    const { logic } = app;
+    const first = await seedNote(app, FIRST);
+    const noteUrl = `/api/notes/${first.id}`;
+
+    await logic.reader.ensureNote(first.id);
+    expect(logic.state.openedNotes).toEqual({ [first.id]: first });
+    expect(logic.state.notes).toEqual(null);
+    expect(countRequests(app, "GET", noteUrl)).toEqual(1);
+
+    await logic.reader.ensureNote(first.id);
+    expect(countRequests(app, "GET", noteUrl)).toEqual(1);
+
+    // A write reloads the opened note. The list was never loaded, so it
+    // stays unloaded.
+    const second = await seedNote(app, SECOND);
+    await expect.poll(() => countRequests(app, "GET", noteUrl)).toEqual(2);
+    expect(countRequests(app, "GET", "/api/notes")).toEqual(0);
+    expect(logic.state.notes).toEqual(null);
+
+    await logic.reader.ensureNotes();
+    await logic.reader.ensureNote(second.id);
+    expect(countRequests(app, "GET", `/api/notes/${second.id}`)).toEqual(0);
+    expect(logic.state.openedNotes).toEqual({ [first.id]: first });
+  });
+
+  it("should set the error state when the note does not exist", async () => {
+    const { logic } = await setupTest();
+
+    const loadP = logic.reader.ensureNote(
+      "00000000-0000-4000-8000-000000000000",
+    );
+    expect(logic.state.loadNoteState).toEqual("running");
+    await loadP;
+
+    expect(logic.state.loadNoteState).toEqual("error");
+    expect(logic.state.loadNoteError).toEqual("This note does not exist");
+    expect(logic.state.openedNotes).toEqual({});
+  });
+
+  it("should go back to its first state on reset", async () => {
+    const app = await setupTest();
+    const { logic } = app;
+    const first = await seedNote(app, FIRST);
+    await logic.reader.ensureNotes();
+    await logic.reader.ensureNote(first.id);
+
+    logic.reset();
+
+    expect(logic.state).toMatchObject({
+      notes: null,
+      openedNotes: {},
+      loadNotesState: "pristine",
+      loadNotesError: null,
+      loadNoteState: "pristine",
+      loadNoteError: null,
+    });
+  });
+
+  it("should cancel a running load on reset, and load again for the next ensure", async () => {
+    const app = await setupTest();
+    const { logic, transport } = app;
+    const first = await seedNote(app, FIRST);
+
+    const held = transport.holdNextRequest();
+    const oldP = logic.reader.ensureNotes();
+    await held.reached;
+    logic.reset();
+    const newP = logic.reader.ensureNotes();
+    await oldP;
+
+    expect(logic.state.notes).toEqual(null);
+    await newP;
+    expect(logic.state.loadNotesState).toEqual("success");
+    expect(logic.state.notes).toEqual([first]);
+  });
+
+  it("should reset when the signed-in user changes", async () => {
+    const { global, frontend } = await createFullApplication();
+    await global.initialize();
+    const { auth, notes } = global.plugins;
+    await frontend.api.notes.$post({ json: FIRST });
+    await notes.reader.ensureNotes();
+    expect(auth.state.isSignedIn).toEqual(true);
+    expect(notes.state.notes).toHaveLength(1);
+
+    await auth.signOut();
+
+    expect(auth.state.isSignedIn).toEqual(false);
+    expect(notes.state.notes).toEqual(null);
+    expect(notes.state.loadNotesState).toEqual("pristine");
+  });
+});
