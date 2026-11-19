@@ -116,6 +116,19 @@ the checks job of CI run each of them, because each is a `check:` script.
   it. Only a person decides that a skip may stay. Then run
   `pnpm run check:react-compiler --update` and commit the baseline.
 
+- **`check:file-size`** runs the rule of the pre-commit hook in CI: no file
+  may go over 5,000 tokens (20,000 bytes), and a file that is over the limit
+  may not grow. `git commit --no-verify`, a commit on the GitHub site, or a
+  clone without the hooks goes around the hook. It reads the same files as
+  the hook. `scripts/baselines/file-size.json` has each file that is over the
+  limit, with its size. A large file costs a coding agent context, and it
+  hides how much the parts of the file depend on each other. In Memex, one
+  file of the dashboard grew to 29,000 lines. The check stops growth and does
+  not force a split of each large file at once. When a file shrinks, run
+  `pnpm run check:file-size --update`, which only makes the baseline smaller.
+  `--update --accept-growth` writes larger sizes and new files. Only a person
+  decides that.
+
 ## Private template baselines
 
 No job in `ci.yml` gets `TEMPLATE_READ_TOKEN`. A project's starter reason

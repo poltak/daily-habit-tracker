@@ -165,7 +165,8 @@ configuration in `package.json` runs three commands on the staged files:
    limit can get smaller or keep its size. The message says how to split a
    file. The check skips binary files, and the files that `.gitattributes`
    marks as `linguist-generated`, such as `pnpm-lock.yaml`. Mark generated
-   code there also.
+   code there also. CI runs the same rule with `check:file-size`, because a
+   commit can go around the hook. See [CI](ci.md#checks-with-a-baseline).
 3. Prettier formats the staged files.
 
 When a value that the check finds is not a secret, such as a key that only a

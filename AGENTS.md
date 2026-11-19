@@ -49,9 +49,10 @@ Read and follow @docs/agents/project/rules.md and @docs/agents/project/reversals
   feature needs to expose a public API.
 - Avoid depth in function call stacks as much as possible. Unnecessary depth makes for
   very hard-to-grok code.
-- Keep each file under 5,000 tokens (20,000 bytes). The pre-commit hook stops
-  a commit that adds a larger file or makes one grow, and its message says how
-  to split the file. Plan the split before a change makes a file too large.
+- Keep each file under 5,000 tokens (20,000 bytes). The pre-commit hook and
+  `pnpm run check:file-size` in CI stop a change that adds a larger file or
+  makes one grow, and the message says how to split the file. Plan the split
+  before a change makes a file too large.
 - Do not write unit tests for modules. Full app integration tests should be written which fit our standards.
   Read [docs/agents/testing.md](docs/agents/testing.md) for more context.
 - When you finish a change to a page or a workflow that has no black box

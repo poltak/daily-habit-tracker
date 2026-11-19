@@ -1,8 +1,7 @@
 // Stops a commit that makes a file larger than 5,000 tokens. An agent often
 // reads a file whole, so a large file fills its context, and an agent that
-// edits a large file makes more errors. The check counts 4 bytes for each
-// token. This is near the count of a real tokenizer for code and English, and
-// needs no dependency.
+// edits a large file makes more errors. `file-size-limit.ts` has the limit,
+// and check-file-size.ts runs the same rule in CI.
 //
 // lint-staged runs it in the pre-commit hook. It reads the staged content, not
 // the working tree. It stops a file over the limit only when the commit adds
@@ -15,14 +14,17 @@
 // cherry-pick, or a revert, because each change in it comes from a commit
 // that exists already.
 import { spawnSync } from "node:child_process";
+import {
+  BINARY_TEST_BYTES,
+  BYTES_PER_TOKEN,
+  MAX_BYTES,
+  MAX_TOKENS,
+} from "./file-size-limit.ts";
 
-const MAX_TOKENS = 5000;
-const BYTES_PER_TOKEN = 4;
-const MAX_BYTES = MAX_TOKENS * BYTES_PER_TOKEN;
+const tokens = (bytes: number) =>
+  Math.ceil(bytes / BYTES_PER_TOKEN).toLocaleString("en");
 const REGULAR_FILE = /^100(644|755)$/;
 const NO_OBJECT = /^0+$/;
-// Git looks for a NUL byte in the start of a file to find a binary file.
-const BINARY_TEST_BYTES = 8000;
 
 function git(
   args: string[],
@@ -161,8 +163,6 @@ const tooLarge = grown.filter(({ name, newObject }) => {
 });
 
 if (tooLarge.length > 0) {
-  const tokens = (bytes: number) =>
-    Math.ceil(bytes / BYTES_PER_TOKEN).toLocaleString("en");
   console.error(
     [
       `Each of these staged files is over ${MAX_TOKENS.toLocaleString("en")} tokens, and the commit makes it`,
