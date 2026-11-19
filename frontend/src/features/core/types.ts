@@ -15,6 +15,7 @@ import type { HistoryServiceInterface } from "../history/services/types.js";
 import type { ThemeServiceInterface } from "../settings/services/types.js";
 import type { SettingsStorage } from "../settings/storage/settings-storage.js";
 import type { TimerServiceInterface } from "../timers/services/types.js";
+import type { ApiWriteEvents } from "../api/client/write-events.js";
 import type { WindowFocusServiceInterface } from "../window-focus/services/types.js";
 import type { ErrorCaptureServiceInterface } from "./services/types.js";
 
@@ -76,6 +77,7 @@ export interface App {
   navigationLockEvents: EventEmitter<NavigationLockEvent>;
   /** The pages tell the message slot of the shell what to show. */
   pageNoticeEvents: EventEmitter<PageNoticeEvent>;
+  apiWriteEvents: ApiWriteEvents;
   storage: FrontendStorage;
   services: FrontendServices;
 }

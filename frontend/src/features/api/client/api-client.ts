@@ -1,5 +1,6 @@
 import type { ApiType } from "backend/api";
 import { hc, type ClientRequestOptions } from "hono/client";
+import type { ApiWriteEvent } from "./write-events.js";
 import type { ErrorCaptureServiceInterface } from "../../core/services/types.js";
 
 const NO_CONNECTION =
@@ -32,6 +33,8 @@ export interface ApiClientProps {
   baseUrl: string;
   fetch?: typeof globalThis.fetch;
   onSessionRejected?: () => void;
+  /** Called after a response that is not an error to a request that is not a read. */
+  onWrite?: (event: ApiWriteEvent) => void;
   errorCapture?: ErrorCaptureServiceInterface | undefined;
 }
 
@@ -43,6 +46,7 @@ export function createApiClient({
   baseUrl,
   fetch,
   onSessionRejected,
+  onWrite,
   errorCapture,
 }: ApiClientProps) {
   if (!URL.canParse(baseUrl)) {
@@ -132,6 +136,11 @@ export function createApiClient({
       });
     } else if (response.ok) {
       void capture?.resolve(key);
+    }
+    // `emitDetached` starts every listener before it returns. A listener that
+    // starts a reload then does so before the caller sees the response.
+    if (response.ok && !/^(?:GET|HEAD|OPTIONS)$/i.test(method)) {
+      onWrite?.({ method: method.toUpperCase(), path: url.pathname });
     }
     return response;
   };

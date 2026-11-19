@@ -26,6 +26,7 @@ import { BrowserThemeService } from "../../settings/services/browser-theme-servi
 import { SettingsStorage } from "../../settings/storage/settings-storage.js";
 import { BrowserTimerService } from "../../timers/services/browser-timer-service.js";
 import { BrowserPasskeyService } from "../../auth/services/browser-passkey-service.js";
+import type { ApiWriteEvent } from "../../api/client/write-events.js";
 import { BrowserWindowFocusService } from "../../window-focus/services/browser-window-focus-service.js";
 
 interface LiveAppProps extends ApiClientProps {
@@ -59,6 +60,7 @@ export function createApp({
   };
 
   const apiAccessEvents = new EventEmitter<ApiAccessEvent>();
+  const apiWriteEvents = new EventEmitter<ApiWriteEvent>();
   return {
     storage,
     services,
@@ -66,10 +68,12 @@ export function createApp({
     catalogEvents: new EventEmitter<CatalogEvent>(),
     navigationLockEvents: new EventEmitter<NavigationLockEvent>(),
     pageNoticeEvents: new EventEmitter<PageNoticeEvent>(),
+    apiWriteEvents,
     api: createApiClient({
       ...apiProps,
       onSessionRejected: () =>
         apiAccessEvents.emitDetached({ type: "sessionRejected" }),
+      onWrite: (event) => apiWriteEvents.emitDetached(event),
     }),
   };
 }
