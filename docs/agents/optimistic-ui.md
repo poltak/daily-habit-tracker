@@ -25,9 +25,11 @@ change. Do not make the user wait for a request or background processing.
 
 For a row deletion, save the row and its position, then remove it from UI
 state. Send the delete request inside `executeTask`. If the request fails,
-put that row back without replacing the other rows. Show the task error beside
-the list, with a retry when it is safe. If the delete succeeds but later cleanup
-fails, keep the row removed and show the cleanup error.
+put that row back without replacing the other rows. When the backend answers
+that the row does not exist, the row is already gone, so keep it removed.
+Show the task error beside the list, with a retry when it is safe. If the
+delete succeeds but later cleanup fails, keep the row removed and show the
+cleanup error.
 
 Each action decides what it can correct. This is a pattern, not a required
 helper. The Logic base class and `useLogic` do not change.
