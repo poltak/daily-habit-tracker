@@ -16,6 +16,7 @@ import { SettingsStorage } from "../../settings/storage/settings-storage.js";
 import { FakeTimerService } from "../../timers/services/fake-timer-service.js";
 import { SoftPasskeyService } from "../../auth/services/soft-passkey-service.js";
 import type { ApiWriteEvent } from "../../api/client/write-events.js";
+import type { ApiChangeEvent } from "../../api/client/change-events.js";
 import { FakeWindowFocusService } from "../../window-focus/services/fake-window-focus-service.js";
 import { MemoryKeyValueStore } from "./memory-key-value-store.js";
 import { BrowserErrorCaptureService } from "../services/browser-error-capture-service.js";
@@ -57,7 +58,7 @@ export function createApp({
   baseUrl = "http://app.test",
 }: TestAppProps): TestApp {
   const apiAccessEvents = new EventEmitter<ApiAccessEvent>();
-  const apiWriteEvents = new EventEmitter<ApiWriteEvent>();
+  const apiChangeEvents = new EventEmitter<ApiChangeEvent>();
   const browserStorage = new MemoryKeyValueStore();
   const errorCapture = new BrowserErrorCaptureService();
   return {
@@ -86,13 +87,14 @@ export function createApp({
     navigationLockEvents: new EventEmitter<NavigationLockEvent>(),
     pageNoticeEvents: new EventEmitter<PageNoticeEvent>(),
     apiWriteEvents,
+    apiChangeEvents,
     api: createApiClient({
       fetch,
       baseUrl,
       errorCapture,
       onSessionRejected: () =>
         apiAccessEvents.emitDetached({ type: "sessionRejected" }),
-      onWrite: (event) => apiWriteEvents.emitDetached(event),
+      onChanges: (event) => apiChangeEvents.emitDetached(event),
     }),
   };
 }

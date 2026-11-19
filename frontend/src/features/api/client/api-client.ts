@@ -1,6 +1,7 @@
 import type { ApiType } from "backend/api";
 import { hc, type ClientRequestOptions } from "hono/client";
-import type { ApiWriteEvent } from "./write-events.js";
+import { readEnvelopeChanges } from "@app/common/features/core/utils/change-envelope";
+import type { ApiChangeEvent, ApiChanges } from "./change-events.js";
 import type { ErrorCaptureServiceInterface } from "../../core/services/types.js";
 
 const NO_CONNECTION =
@@ -33,8 +34,11 @@ export interface ApiClientProps {
   baseUrl: string;
   fetch?: typeof globalThis.fetch;
   onSessionRejected?: () => void;
-  /** Called after a response that is not an error to a request that is not a read. */
-  onWrite?: (event: ApiWriteEvent) => void;
+  /**
+   * Gets the `changes` of each change envelope, before the caller reads the
+   * response. Each global plugin merges its own kinds of entity.
+   */
+  onChanges?: (event: ApiChangeEvent) => void;
   errorCapture?: ErrorCaptureServiceInterface | undefined;
 }
 
@@ -46,7 +50,7 @@ export function createApiClient({
   baseUrl,
   fetch,
   onSessionRejected,
-  onWrite,
+  onChanges,
   errorCapture,
 }: ApiClientProps) {
   if (!URL.canParse(baseUrl)) {
@@ -79,6 +83,7 @@ export function createApiClient({
       url.pathname === historyPath ||
       url.pathname.startsWith(`${historyPath}/`);
     const capture = isHistory || !shouldCapture ? undefined : errorCapture;
+    const startedAt = performance.now();
     let response: Response;
     try {
       response = await transport(input, requestInit);
@@ -137,10 +142,22 @@ export function createApiClient({
     } else if (response.ok) {
       void capture?.resolve(key);
     }
-    // `emitDetached` starts every listener before it returns. A listener that
-    // starts a reload then does so before the caller sees the response.
-    if (response.ok && !/^(?:GET|HEAD|OPTIONS)$/i.test(method)) {
-      onWrite?.({ method: method.toUpperCase(), path: url.pathname });
+    if (
+      response.ok &&
+      !/^(?:GET|HEAD|OPTIONS)$/i.test(method) &&
+      response.headers.get("Content-Type")?.startsWith("application/json")
+    ) {
+      const changes = readEnvelopeChanges(
+        await response
+          .clone()
+          .json()
+          .catch(() => null),
+      );
+      // The plugins merge before the caller reads the response, so a caller
+      // that reads the cache after its write sees the write's changes.
+      if (changes) {
+        onChanges?.({ changes: changes as ApiChanges, startedAt });
+      }
     }
     return response;
   };

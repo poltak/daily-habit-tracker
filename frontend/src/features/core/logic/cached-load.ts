@@ -121,17 +121,6 @@ export class CachedLoad<Key = void, Value = unknown> {
     this.controller?.abort();
   }
 
-  /** Reloads each loaded key, after a write whose changes the plugin does not have. */
-  invalidate(): void {
-    this.writeMerged();
-    for (const [key, entry] of this.loaded) {
-      entry.stale = true;
-      if (!this.pending.has(key)) {
-        void this.ensure(key);
-      }
-    }
-  }
-
   /** The key is no longer loaded, for example after a 404. */
   forget(key: Key): void {
     this.loaded.delete(key);

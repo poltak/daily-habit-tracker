@@ -5,14 +5,19 @@ import {
   encodeApiParam,
   requireApiSuccess,
 } from "../../api/client/api-client.js";
+import type { ApiChanges } from "../../api/client/change-events.js";
 import type { App } from "../../core/types.js";
 import type { FrontendLogicProps } from "../../core/logic/types.js";
 import { CachedLoad } from "../../core/logic/cached-load.js";
 import { createReader } from "../../core/logic/global-reader.js";
-import { keepUnchanged, removeIds } from "../../core/logic/keep-unchanged.js";
+import {
+  keepUnchanged,
+  mergeById,
+  removeIds,
+} from "../../core/logic/keep-unchanged.js";
 
 type NotesGlobalProps = FrontendLogicProps<never, never, "notes"> &
-  Pick<App, "apiWriteEvents">;
+  Pick<App, "apiChangeEvents">;
 
 export interface Note {
   id: string;
@@ -54,7 +59,8 @@ function initialState(): NotesGlobalState {
 
 /**
  * The user's notes for the life of the app. It loads only what a page asks
- * for. A write to `/api/notes` reloads what it holds.
+ * for. It merges the `notes` changes of each write, so it never loads again
+ * after a write.
  */
 export class NotesGlobalPlugin extends LogicPlugin<
   NotesGlobalProps,
@@ -67,6 +73,8 @@ export class NotesGlobalPlugin extends LogicPlugin<
     ensureNote: (noteId: string) => this.noteLoad.refresh(noteId),
     holdNote: (noteId: string) => this.noteLoad.hold(noteId),
     removeNote: (noteId: string) => this.removeNote(noteId),
+    saveNote: (noteId: string, content: { title: string; body: string }) =>
+      this.saveNote(noteId, content),
     createNote: (content: { title: string; body: string }) =>
       this.createNote(content),
   });
@@ -130,26 +138,51 @@ export class NotesGlobalPlugin extends LogicPlugin<
   }
 
   protected override async onInitialize(): Promise<void> {
-    this.listen(this.deps.apiWriteEvents, ({ path }) => {
-      if (path === "/api/notes" || path.startsWith("/api/notes/")) {
-        this.notesLoad.invalidate();
-        this.noteLoad.invalidate();
+    this.listen(this.deps.apiChangeEvents, ({ changes, startedAt }) => {
+      if (changes.notes && startedAt >= this.resetAt) {
+        this.mergeChanges(changes.notes);
       }
     });
   }
 
   /** A write that a reset overtook must not put one user's note in the next user's list. */
   private resets = 0;
+  private resetAt = -Infinity;
 
   /** Back to the state of a new app, for the next user. */
   reset(): void {
     this.resets += 1;
+    this.resetAt = performance.now();
     this.notesLoad.reset();
     this.noteLoad.reset();
     // A delete that a reset overtook does not restore its note on failure,
     // so the next list must show the note until the server removes it.
     this.pendingDeletes.clear();
     this.setState(initialState());
+  }
+
+  private mergeChanges({
+    upsert = [],
+    remove = [],
+  }: NonNullable<ApiChanges["notes"]>): void {
+    const removed = new Set(remove);
+    for (const noteId of remove) {
+      this.noteLoad.forget(noteId);
+    }
+    const { notes, openedNotes } = this.state;
+    const opened = Object.fromEntries(
+      upsert
+        .filter(({ id }) => Object.hasOwn(openedNotes, id))
+        .map((note) => [note.id, note]),
+    );
+    this.setState({
+      openedNotes: removeIds(mergeById(openedNotes, opened), remove),
+      notes:
+        notes && keepUnchanged(notes, mergeNoteList(notes, upsert, removed)),
+    });
+    // A load that runs now read the data before this write.
+    this.notesLoad.writeMerged();
+    this.noteLoad.writeMerged();
   }
 
   /**
@@ -191,31 +224,71 @@ export class NotesGlobalPlugin extends LogicPlugin<
   }
 
   /**
-   * The backend gives the ID, so the note shows after the response. The caller
-   * runs it in its own task, so the task state and the error show at the
-   * place of the change.
+   * The backend gives the ID, so the note shows when the response's changes
+   * arrive. The caller runs it in its own task, so the task state and the
+   * error show at the place of the change.
    */
   private async createNote(content: {
     title: string;
     body: string;
   }): Promise<void> {
-    const resets = this.resets;
     const response = await this.deps.api.notes.$post(
       { json: content },
       { init: { signal: this.signal } },
     );
     await requireApiSuccess(response);
-    if (response.status !== 201) {
-      throw new Error("Unexpected notes response");
+  }
+
+  /**
+   * Optimistic. The caller reports the failure, so the request does not
+   * capture it. A failure puts back the saved version, unless a later change
+   * replaced the optimistic one.
+   */
+  private async saveNote(
+    noteId: string,
+    content: { title: string; body: string },
+  ): Promise<void> {
+    const before = {
+      opened: this.state.openedNotes[noteId],
+      listed: this.state.notes?.find(({ id }) => id === noteId),
+    };
+    const optimistic = {
+      opened: before.opened && { ...before.opened, ...content },
+      listed: before.listed && { ...before.listed, ...content },
+    };
+    this.replaceNote(before, optimistic);
+    const resets = this.resets;
+    try {
+      const response = await this.deps.api.notes[":noteId"].$put(
+        { param: { noteId: encodeApiParam(noteId) }, json: content },
+        { init: { signal: this.signal, capture: false } },
+      );
+      await requireApiSuccess(response);
+    } catch (error) {
+      if (resets === this.resets) {
+        this.replaceNote(optimistic, before);
+      }
+      throw error;
     }
-    const { note } = await response.json();
-    if (resets !== this.resets) {
-      return;
-    }
-    const { notes } = this.state;
-    if (notes && !notes.some(({ id }) => id === note.id)) {
-      this.setState({ notes: [note, ...notes] });
-    }
+  }
+
+  /** Puts `next` in place of each version that is still `current`. */
+  private replaceNote(
+    current: { opened: Note | undefined; listed: Note | undefined },
+    next: { opened: Note | undefined; listed: Note | undefined },
+  ): void {
+    const { notes, openedNotes } = this.state;
+    const opened = current.opened && next.opened;
+    this.setState({
+      openedNotes:
+        opened && openedNotes[opened.id] === current.opened
+          ? { ...openedNotes, [opened.id]: opened }
+          : openedNotes,
+      notes:
+        notes?.map((note) =>
+          note === current.listed && next.listed ? next.listed : note,
+        ) ?? null,
+    });
   }
 
   private forgetNote(noteId: string): void {
@@ -228,4 +301,22 @@ export class NotesGlobalPlugin extends LogicPlugin<
       openedNotes: removeIds(this.state.openedNotes, [noteId]),
     });
   }
+}
+
+/** The list stays in the order of the server: the newest change first. */
+function mergeNoteList(
+  notes: Note[],
+  upsert: Note[],
+  removed: ReadonlySet<string>,
+): Note[] {
+  const upserted = new Map(upsert.map((note) => [note.id, note]));
+  const kept = notes
+    .filter(({ id }) => !removed.has(id))
+    .map((note) => upserted.get(note.id) ?? note);
+  const added = upsert.filter(
+    ({ id }) => !notes.some((note) => note.id === id),
+  );
+  return [...added, ...kept].toSorted((a, b) =>
+    b.updatedAt.localeCompare(a.updatedAt),
+  );
 }

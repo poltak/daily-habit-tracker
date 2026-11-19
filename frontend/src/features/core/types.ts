@@ -16,6 +16,7 @@ import type { ThemeServiceInterface } from "../settings/services/types.js";
 import type { SettingsStorage } from "../settings/storage/settings-storage.js";
 import type { TimerServiceInterface } from "../timers/services/types.js";
 import type { ApiWriteEvents } from "../api/client/write-events.js";
+import type { ApiChangeEvents } from "../api/client/change-events.js";
 import type { WindowFocusServiceInterface } from "../window-focus/services/types.js";
 import type { ErrorCaptureServiceInterface } from "./services/types.js";
 
@@ -78,6 +79,8 @@ export interface App {
   /** The pages tell the message slot of the shell what to show. */
   pageNoticeEvents: EventEmitter<PageNoticeEvent>;
   apiWriteEvents: ApiWriteEvents;
+  /** The changes of each write, for the global plugins to merge. */
+  apiChangeEvents: ApiChangeEvents;
   storage: FrontendStorage;
   services: FrontendServices;
 }

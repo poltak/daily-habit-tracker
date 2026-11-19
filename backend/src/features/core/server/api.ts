@@ -11,3 +11,6 @@ export type ApiType = ApplyGlobalResponse<
   ReturnType<typeof createApiHttpApp>,
   ApiErrorResponses
 >;
+
+/** The entity kinds of a change envelope. */
+export type { ApiChanges } from "./api-changes.js";
