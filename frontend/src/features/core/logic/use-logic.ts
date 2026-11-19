@@ -17,7 +17,7 @@ export interface OwnedLogic<
 > extends LogicStateStore<State> {
   initialize(): Promise<void>;
   cleanup(): Promise<void>;
-  setActive?(active: boolean): void;
+  receiveActive?(active: boolean): void;
 }
 
 type LogicErrorHandler = (error: unknown) => void | Promise<void>;
@@ -381,7 +381,7 @@ export function useLogic<Instance extends OwnedLogic<object>>(
     owner.logger = logger;
     owner.cancelDeferredCleanup?.();
     owner.cancelDeferredCleanup = undefined;
-    logic.setActive?.(!keepAliveScope?.state.hidden);
+    logic.receiveActive?.(!keepAliveScope?.state.hidden);
 
     if (!owner.initializationAttempted) {
       owner.initializationAttempted = true;
@@ -414,7 +414,7 @@ export function useLogic<Instance extends OwnedLogic<object>>(
       // The outlet gives the scope its new `hidden` value in a layout effect,
       // so the scope has it before this cleanup runs.
       if (keepAliveScope?.state.hidden) {
-        logic.setActive?.(false);
+        logic.receiveActive?.(false);
       }
       queueMicrotask(() => {
         if (owner.activeEffects !== 0) {

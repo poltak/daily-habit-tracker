@@ -8,7 +8,7 @@ export interface LogicPluginLifecycle {
   initialize(): Promise<void>;
   cleanup(): Promise<void>;
   /** A Logic gives its active state to each plugin. */
-  setActive?(active: boolean): void;
+  receiveActive?(active: boolean): void;
 }
 
 export type LogicPluginFactories<
@@ -210,13 +210,13 @@ export abstract class Logic<
    * Only the owning hook calls this, when the keep-alive scope hides or shows
    * the route. The Logic gives the value to its plugins.
    */
-  setActive(active: boolean): void {
+  receiveActive(active: boolean): void {
     if (this.isClosed() || active === this.activeValue) {
       return;
     }
     this.activeValue = active;
     for (const plugin of Object.values(this.plugins)) {
-      plugin.setActive?.(active);
+      plugin.receiveActive?.(active);
     }
     if (active) {
       this.releaseActiveWaiters();
