@@ -80,7 +80,7 @@ export const enclosingFunction = (node: Node): FunctionNode | undefined => {
   while (current && !functionTypes.has(current.type)) {
     current = current.parent;
   }
-  return current as FunctionNode | undefined;
+  return (current ?? undefined) as FunctionNode | undefined;
 };
 
 const isRenderCallback = (fn: FunctionNode) => {

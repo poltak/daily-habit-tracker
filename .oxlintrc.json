@@ -179,6 +179,7 @@
     ],
     "architecture/log-messages": "error",
     "architecture/logic-inputs": "error",
+    "architecture/logic-signal": "warn",
     "stack/vendor-imports": [
       "error",
       {

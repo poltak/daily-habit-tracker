@@ -438,6 +438,7 @@ export class ErrorsLogic extends Logic<ErrorsProps, ErrorsState> {
           (error) => error.id === before?.id,
         );
         if (before && current?.count === before.count) {
+          // oxlint-disable-next-line architecture/logic-signal -- The retry does not take the signal, so its failure is real also after cleanup.
           await this.deps.services.errorCapture.capture({
             ...before,
             message:
@@ -451,6 +452,7 @@ export class ErrorsLogic extends Logic<ErrorsProps, ErrorsState> {
         (error) => error.key === key && isOpenError(error),
       );
       if (after && after.count === before?.count) {
+        // oxlint-disable-next-line architecture/logic-signal -- The retry succeeded, so its error is resolved also after cleanup.
         await this.deps.services.errorCapture.resolve(key);
       }
     });

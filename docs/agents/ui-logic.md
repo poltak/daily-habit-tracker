@@ -142,6 +142,41 @@ reason.
 Keep the owner above any boundary that disconnects effects for long periods,
 because a Logic cannot restart after cleanup.
 
+Cleanup aborts `this.signal`, and `setState` does nothing after that. But
+async code that waits at an `await` runs on when the wait ends. So after an
+`await`, check the signal before the code writes outside the Logic:
+
+```ts
+const response = await this.deps.api.notes.$get(undefined, {
+  init: { signal: this.signal },
+});
+const { notes } = await response.json();
+if (this.signal.aborted) {
+  return;
+}
+this.currentInputs.onLoaded(notes);
+```
+
+A write outside the Logic is a call on `this.deps`, a call of an input
+callback from `this.currentInputs`, `this.events.emit()` or
+`emitDetached()`, or a navigation through `location`, `history`, or
+`window.open()`. In a production app made from this template, the Logic of a
+result card that had unmounted kept loading a quoted post. Its check for the
+missing post read its own state, which no longer changed, so each load wrote
+to the global cache and started the next load, about 21 times a second. The
+code had moved out of an effect with an `isCancelled` flag, and the move lost
+the cancellation.
+
+The lint rule `architecture/logic-signal` reports such a call in a class that
+extends `Logic` when an `await` or a `.then()` comes before it and no
+`.aborted` check or `throwIfAborted()` call comes between. A call that takes
+`this.signal` is permitted, and so is `setState`. A branch of an `if` that
+does not run after the `await` does not count. The rule is a warning, because
+some writes must happen also after cleanup: for example, when the server
+deleted a note, its local draft must go. Give such a call a disable comment
+with the reason. `pnpm run lint` denies warnings, so each report needs a
+check or a comment.
+
 A page behind the session gate reads the signed-in user with
 `useSignedInUser()`, and passes what a Logic needs, such as the user's ID, in
 `deps`. It reads the events of the session's Logic with `useAuthEvents()`.
