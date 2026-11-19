@@ -115,6 +115,18 @@ useEffect(() => { … }, []);
 The lint rule `stack/effect-reason` stops an effect without this comment. Its
 message gives the list above.
 
+A handler in a component or a hook stays short, such as
+`() => logic.save(id)`. Handler logic goes in a method of the Logic, where the
+Logic tests reach it: an `await`, a `try`, a loop, more than one `if` or
+`switch`, or more than three statements. The JSX calls `logic.method(args)`,
+and the method gets the values that it needs as arguments or from
+`this.currentInputs`. The lint rule `stack/render-handler-logic` reports such
+a handler. It is a warning, because the count is only a rough measure of
+logic. `pnpm run lint` runs with `--deny-warnings`, so CI still stops a
+handler that it reports. When a handler must stay, such as in a
+presentational part that has no Logic, give it a disable comment with the
+reason.
+
 Keep the owner above any boundary that disconnects effects for long periods,
 because a Logic cannot restart after cleanup.
 

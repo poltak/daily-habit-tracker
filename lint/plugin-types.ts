@@ -32,6 +32,9 @@ export interface AstNode extends Node {
   types?: AstNode[];
   superClass?: AstNode | null;
   properties?: ObjectMember[];
+  argument?: AstNode | null;
+  body?: AstNode;
+  id?: AstNode | null;
 }
 
 /** A property or a spread element of an object expression. */
@@ -136,7 +139,7 @@ export interface VariableDeclarator extends Node {
   init?: AstNode | null;
 }
 
-interface JsxAttribute extends Node {
+export interface JsxAttribute extends Node {
   parent?: Node & { name?: Name };
   name: Name;
   value?: AstNode | null;
@@ -161,6 +164,7 @@ export interface Visitors {
   Literal?(node: Literal): void;
   TemplateElement?(node: Template): void;
   JSXAttribute?(node: JsxAttribute): void;
+  FunctionDeclaration?(node: AstNode): void;
 }
 
 export interface RuleContext<Options extends object = object> {

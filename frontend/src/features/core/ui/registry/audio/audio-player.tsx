@@ -49,6 +49,7 @@ export function AudioPlayer({
     : 0;
   const unavailable = disabled || duration <= 0;
   const seekStep = Number.isFinite(stepMs) && stepMs > 0 ? stepMs : 5000;
+  // oxlint-disable-next-line stack/render-handler-logic -- A presentational part has no Logic. The handler only maps a key to a position.
   const seekWithKey = (event: KeyboardEvent<HTMLDivElement>) => {
     if (unavailable) {
       return;

@@ -282,6 +282,7 @@ export function ErrorHistory({
                               variant="ghost"
                               data-dismiss-error={error.renderId ?? error.id}
                               aria-label={`Dismiss ${error.title}`}
+                              // oxlint-disable-next-line stack/render-handler-logic -- The handler moves the focus in the DOM, which a Logic does not see.
                               onClick={(event) => {
                                 const button = event.currentTarget;
                                 const ownerDocument = button.ownerDocument;

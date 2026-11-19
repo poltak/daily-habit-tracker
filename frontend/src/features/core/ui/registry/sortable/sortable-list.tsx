@@ -82,6 +82,7 @@ export function SortableList<Item>({
             "To pick up an item, press Space. Use the up and down arrow keys to move it. Press Space to drop it, or Escape to cancel.",
         },
       }}
+      // oxlint-disable-next-line stack/render-handler-logic -- A presentational part has no Logic. The handler only turns a drop into the new order.
       onDragEnd={({ active, over }) => {
         if (!over || active.id === over.id) {
           return;

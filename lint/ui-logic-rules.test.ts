@@ -116,3 +116,51 @@ test("asks each effect for the reason that it is kept", async (context) => {
     ].map((name) => `${page(name)}: stack(effect-reason)`),
   );
 });
+
+const handler = (body: string) =>
+  `import { useCallback } from "react";\nexport const keep = useCallback;\n${body}\n`;
+
+test("moves handler logic out of components and hooks", async (context) => {
+  const problems = await lint(context, {
+    [page("await")]: handler(
+      "export function Page({ api }: any) {\n  const save = async () => { await api.save(); };\n  return <button onClick={save} />;\n}",
+    ),
+    [page("try")]: handler(
+      "export function Page({ api }: any) {\n  function save() { try { api.save(); } catch {} }\n  return <button onClick={save} />;\n}",
+    ),
+    [page("loop")]: handler(
+      "export function Page({ items }: any) {\n  return <button onClick={() => { for (const item of items) item.save(); }} />;\n}",
+    ),
+    [page("branches")]: handler(
+      "export function Page({ a, b }: any) {\n  const go = useCallback(() => { if (a) a(); if (b) b(); }, [a, b]);\n  return <button onClick={go} />;\n}",
+    ),
+    [page("statements")]: handler(
+      "export function useSave({ a }: any) {\n  const save = () => { a(1); a(2); a(3); a(4); };\n  return save;\n}",
+    ),
+    [page("nested-jsx")]: handler(
+      "export function Page({ rows }: any) {\n  return <ul>{rows.map((row: any) => <button onClick={async () => { await row.save(); }} />)}</ul>;\n}",
+    ),
+
+    [page("allowed")]: handler(
+      [
+        "export function Page({ logic, a }: any) {",
+        "  const short = () => { if (a) a(); logic.save(); };",
+        "  const renderRow = (row: any) => { const x = row.a; const y = row.b; if (x) return <i />; if (y) return <b />; return null; };",
+        "  return <button onClick={() => logic.save(a)} onBlur={short}>{renderRow(a)}</button>;",
+        "}",
+        "async function helper(api: any) { await api.save(); }",
+        "export const all = [helper];",
+      ].join("\n"),
+    ),
+    "frontend/src/features/notes/ui/page.test.tsx": handler(
+      "export function Page({ api }: any) {\n  const save = async () => { await api.save(); };\n  return <button onClick={save} />;\n}",
+    ),
+  });
+
+  assert.deepEqual(
+    only(problems, "render-handler-logic"),
+    ["await", "branches", "loop", "nested-jsx", "statements", "try"].map(
+      (name) => `${page(name)}: stack(render-handler-logic)`,
+    ),
+  );
+});

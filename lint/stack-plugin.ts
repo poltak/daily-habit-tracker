@@ -24,6 +24,7 @@ import type {
   VariableDeclarator,
   Vendor,
 } from "./plugin-types.ts";
+import { renderHandlerLogic } from "./render-handler-logic.ts";
 import { pageClasses, pageImports, cossTypography } from "./ui-rules.ts";
 
 const matches = (vendor: Vendor, source: string) =>
@@ -309,6 +310,7 @@ const plugin: Plugin = {
     "logic-render-reads": logicRenderReads,
     "logic-deps": logicDeps,
     "effect-reason": effectReason,
+    "render-handler-logic": renderHandlerLogic,
     "encode-api-params": encodeApiParams,
     "page-imports": pageImports,
     "page-classes": pageClasses,
