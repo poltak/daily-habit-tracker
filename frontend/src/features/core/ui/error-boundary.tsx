@@ -63,6 +63,11 @@ export class ErrorBoundary extends Component<
     previousState: ErrorBoundaryState,
   ): void {
     if (!Object.is(previousProps.resetKey, this.props.resetKey)) {
+      // The user left a failed part. Its retry is gone, so the data that made
+      // it fail must go too, before the user comes back.
+      if (previousState.failed) {
+        void this.props.beforeReset?.();
+      }
       void previousProps.capture?.forgetRetry(
         previousProps.errorKey ?? "render:app",
       );
