@@ -18,7 +18,7 @@ import { useLogic } from "../logic/use-logic.js";
 import { useFrontendApp } from "./frontend-app-context.js";
 
 /** The most routes that the outlet keeps, with the route that shows. */
-export const KEPT_ROUTES = 5;
+const KEPT_ROUTES = 5;
 
 interface KeptRoute {
   key: string;
