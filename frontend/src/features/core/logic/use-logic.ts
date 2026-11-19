@@ -27,7 +27,12 @@ type LogicErrorHandler = (error: unknown) => void | Promise<void>;
 
 export interface UseLogicOptions<Deps, Instance extends OwnedLogic<object>> {
   LogicClass: new (deps: Deps) => Instance;
-  /** Keep this object stable. A new object creates a new Logic instance. */
+  /**
+   * Compared by value: plain objects and arrays by their entries, anything else
+   * by identity. A changed value creates a new Logic instance. Do not put a
+   * function or object that is new on each render here; pass it through
+   * `initialInputs` or a named Logic method.
+   */
   deps: Deps;
   /** Receives a failed initialization or cleanup. Without it, the logger does. */
   onError?: LogicErrorHandler | undefined;
@@ -39,7 +44,12 @@ export interface UseLogicWithInputsOptions<
   Instance extends OwnedLogic<object>,
 > {
   LogicClass: new (deps: Deps & { initialInputs: Inputs }) => Instance;
-  /** Keep this object stable. A new object creates a new Logic instance. */
+  /**
+   * Compared by value: plain objects and arrays by their entries, anything else
+   * by identity. A changed value creates a new Logic instance. Do not put a
+   * function or object that is new on each render here; pass it through
+   * `initialInputs` or a named Logic method.
+   */
   deps: Deps;
   /**
    * Passed to the constructor as `deps.initialInputs`. A changed value does not
@@ -110,6 +120,48 @@ function reportError(error: unknown, owner: LogicOwner): void {
   }
 }
 
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  if (typeof value !== "object" || value === null) {
+    return false;
+  }
+  const prototype: unknown = Object.getPrototypeOf(value);
+  return prototype === Object.prototype || prototype === null;
+}
+
+/**
+ * Plain objects and arrays are the same when their entries are the same by this
+ * check. Anything else, such as a service or a function, must be the same value.
+ */
+function sameDeps(a: unknown, b: unknown): boolean {
+  if (Object.is(a, b)) {
+    return true;
+  }
+  if (Array.isArray(a) && Array.isArray(b)) {
+    if (a.length !== b.length) {
+      return false;
+    }
+    for (let index = 0; index < a.length; index += 1) {
+      if (!sameDeps(a[index], b[index])) {
+        return false;
+      }
+    }
+    return true;
+  }
+  if (isPlainObject(a) && isPlainObject(b)) {
+    const keys = Object.keys(a);
+    if (keys.length !== Object.keys(b).length) {
+      return false;
+    }
+    for (const key of keys) {
+      if (!Object.hasOwn(b, key) || !sameDeps(a[key], b[key])) {
+        return false;
+      }
+    }
+    return true;
+  }
+  return false;
+}
+
 function createLogic<Instance extends OwnedLogic<object>>(
   options:
     | UseLogicOptions<unknown, Instance>
@@ -129,7 +181,7 @@ function createLogic<Instance extends OwnedLogic<object>>(
 
 /**
  * Create and own one Logic instance for the lifetime of the current class and
- * stable dependency object. Constructors and plugin factories must be pure.
+ * dependency values. Constructors and plugin factories must be pure.
  * Keep this hook above React trees that disconnect effects for delayed periods,
  * such as a hidden Activity. The Logic lifecycle cannot restart after cleanup.
  */
@@ -146,10 +198,10 @@ export function useLogic<Instance extends OwnedLogic<object>>(
 ): UseLogicResult<Instance> {
   const { LogicClass, deps, onError } = options;
   // Held in state, not useMemo, so `initialInputs` can be read without being a
-  // dependency. Only a new class or deps object creates a new instance.
+  // dependency. Only a new class or changed deps values create a new instance.
   const [owned, setOwned] = useState(() => createLogic(options));
   let logic = owned.logic;
-  if (owned.LogicClass !== LogicClass || owned.deps !== deps) {
+  if (owned.LogicClass !== LogicClass || !sameDeps(owned.deps, deps)) {
     const next = createLogic(options);
     logic = next.logic;
     setOwned(next);

@@ -13,24 +13,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { Logic } from "@app/common/features/core/logic/logic";
 import { LogicPlugin } from "@app/common/features/core/logic/logic-plugin";
-import { createApp } from "../tests/index.js";
-import { FrontendAppProvider } from "../ui/frontend-app-context.js";
 import { useLogic, useLogicInstance, useLogicValue } from "./use-logic.js";
+import { renderInApp } from "./use-logic-test-app.js";
 
 afterEach(cleanup);
-
-/** `useLogic` takes its logger from the frontend app, so each view renders inside one. */
-function renderInApp(view: React.ReactElement) {
-  const app = createApp({
-    fetch: () => Promise.reject(new Error("These tests send no requests")),
-  });
-  const result = render(view, {
-    wrapper: ({ children }) => (
-      <FrontendAppProvider app={app}>{children}</FrontendAppProvider>
-    ),
-  });
-  return { ...result, app };
-}
 
 function createDeferred<T>() {
   let resolve!: (value: T | PromiseLike<T>) => void;
@@ -324,7 +310,7 @@ describe("useLogic", () => {
     expect(screen.getByRole("button").textContent).toBe("2");
   });
 
-  it("replaces the instance when the class or dependency identity changes", async () => {
+  it("replaces the instance when the class or a dependency value changes", async () => {
     const firstDeps = { label: "first", trace: [] as string[] };
     const secondDeps = { label: "second", trace: [] as string[] };
     const instances: Array<CounterLogic | AlternateCounterLogic> = [];

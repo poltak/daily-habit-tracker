@@ -1,4 +1,4 @@
-import { createContext, useContext, useMemo, type ReactNode } from "react";
+import { createContext, useContext, type ReactNode } from "react";
 import { useLogic } from "../../../logic/use-logic.js";
 import { useFrontendApp } from "../../frontend-app-context.js";
 import { toastManager } from "../../coss/toast.js";
@@ -15,11 +15,10 @@ export function ErrorTrackingProvider({
   children: ReactNode;
 }) {
   const app = useFrontendApp();
-  const deps = useMemo(
-    () => ({ ...app, userId, notifications: toastManager }),
-    [app, userId],
-  );
-  const { logic, state } = useLogic({ LogicClass: ErrorsLogic, deps });
+  const { logic, state } = useLogic({
+    LogicClass: ErrorsLogic,
+    deps: { ...app, userId, notifications: toastManager },
+  });
   return (
     <ErrorsContext.Provider value={logic}>
       {state.isReady ? children : null}

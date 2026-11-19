@@ -8,31 +8,42 @@ may discard a render. Use a state subscription to connect Logic to rendering;
 React must not replace the Logic instance's state methods.
 
 The owning hook is `useLogic({ LogicClass, deps })` in
-`features/core/logic/use-logic.ts`. It returns `{ logic, state }`. Keep the
-`deps` object stable, with a memo or an existing stable object; a new object
-creates a new Logic instance. A new `LogicClass` also creates a new instance.
+`features/core/logic/use-logic.ts`. It returns `{ logic, state }`. Pass `deps`
+as a plain object literal. The hook compares `deps` with the `deps` of the
+instance by value:
+
+- Plain objects are the same when they have the same keys and each value is
+  the same. The order of the keys has no effect.
+- Arrays are the same when they have the same length and each element is the
+  same.
+- Each other value, such as a Service, a function, or a `Date`, must be the
+  same value.
+
+A changed value or a new `LogicClass` creates a new Logic instance. The hook
+then cleans up the old one. Product code does not use `useMemo`.
+
+Do not put a function or an object that is new on each render in `deps`,
+because it creates a new instance on each render. Give it through
+`initialInputs` or through a named Logic method. The API client gives a new
+object each time you read a route, such as `app.api.me`, so pass `app.api`.
 
 A Logic can need a value of the render at construction, such as the first
 value of a form field from a prop, when a change of that value must not create
 a new instance. Give such values in `initialInputs`, not in `deps`:
 
 ```tsx
-const deps = useMemo(() => ({ services, userId }), [services, userId]);
 const { logic } = useLogic({
   LogicClass: ProfileFormLogic,
-  deps,
+  deps: { services: app.services, userId },
   initialInputs: { name },
 });
 ```
 
 - The constructor receives `{ ...deps, initialInputs }`. Each instance gets the
-  `initialInputs` of the render that creates it.
-- A changed `initialInputs` value does not create a new instance. Only a new
-  `LogicClass` or a new `deps` object does.
+  `deps` and the `initialInputs` of the render that creates it.
+- A changed `initialInputs` value does not create a new instance.
 - Send a later change of such a value to the Logic through a named method, in
   an effect after commit.
-- Do not put such a value in the `deps` memo and leave it out of the memo's
-  dependency list. React Compiler does not compile a component that does this.
 
 Other components observe an owned Logic and never initialize or clean it up.
 `useLogicInstance(logic)` returns the whole state, so the component renders
