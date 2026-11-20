@@ -310,6 +310,13 @@ comes back to shows at once, with its state and its window scroll position.
 - The DOM of a hidden route stays in the page, hidden with `display: none`. In
   a black box test, find elements by role, because `getByRole` skips hidden
   elements, and `getByLabel` and `getByText` do not.
+- Because the DOM of a hidden route stays, two routes can render the same
+  record. Do not make an element `id` from record data alone. Make it with
+  `useId()`, so that the `form`, `aria-controls` and `htmlFor` of a page never
+  find an element of a hidden page.
+- A Close or Back action that returns to the page before it goes back in the
+  history with `navigate(-1)`. It does not add or replace an entry with the
+  same path, because the next Back would then show the same kept page.
 
 ## Error boundaries
 

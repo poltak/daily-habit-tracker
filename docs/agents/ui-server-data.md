@@ -13,8 +13,14 @@ A global data plugin follows these rules:
   `registerCleanup()`. Data that no page asks for is never fetched, and the
   app start sends no requests for it.
 - The data field is `null` until the first load ends. A page shows the spinner
-  only while the key has no data. On a later visit the page shows the cached
-  data at once.
+  only while the key has no data. An empty cached list is data: keep `null`
+  for "not loaded", and show the empty text for `[]`. On a later visit the
+  page shows the cached data at once.
+- A plugin that loads data for each key keeps the load state and the error for
+  each key, such as `loadErrorByPatientId`. A kept page shows only the state
+  of its own key.
+- A page that shows cached data while it loads again shows a failed load as an
+  inline alert with a retry action, above the data that it keeps.
 - `CachedLoad` in `features/core/logic/cached-load.ts` holds all cache and
   concurrency logic for one kind of data. A plugin has one `CachedLoad` for
   each kind of data, such as a list, or a record that a page opens by ID.
