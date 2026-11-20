@@ -154,11 +154,14 @@ handler that it reports. When a handler must stay, such as in a
 presentational part that has no Logic, give it a disable comment with the
 reason.
 
-A Logic cannot restart after cleanup. A hidden `Activity` disconnects the
-effects of its tree, so outside a keep-alive scope, keep the owner above such a
-boundary. Inside a route that `KeepAliveOutlet` keeps, `useLogic` holds the
-cleanup back until the outlet drops the route, as
-[Keep-alive routes](#keep-alive-routes) says.
+A hidden `<Activity>` keeps the state of its subtree and runs the cleanup of
+its effects, so `useLogic` cleans up the Logic: the `signal` aborts, and the
+callbacks of `registerCleanup`, `onCleanup`, and the plugins run. When the
+Activity shows again, the hook initializes the same instance again, with the
+state that it kept, a new `signal`, and the inputs of that commit. So
+`onInitialize` can run more than once, and it must start again what cleanup
+stopped. A task that the cleanup interrupted gets back the task fields from
+before it started, and its end records nothing. Unmount cleans up for good.
 
 Cleanup aborts `this.signal`, and `setState` does nothing after that. But
 async code that waits at an `await` runs on when the wait ends. So after an
@@ -245,11 +248,9 @@ other method of the plugin. A component changes global state through
 
 A local Logic changes global state only through the write methods of a reader.
 A write method changes the state at once, sends the request, corrects the
-state when the request fails, and throws the error. The response's change
-envelope then gives the state the values of the server, as
-[Writes return their changes](ui-server-data.md#writes-return-their-changes) says. A create
-waits for the response when the backend gives the ID. A write that a reset
-overtook changes no state. The caller runs it in its
+state when the request fails, and throws the error. A create waits for the
+response when the backend gives the ID. A write that a reset overtook changes
+no state. The caller runs it in its
 own task, so the task state and the error show at the place of the change. The
 rules of [optimistic UI](optimistic-ui.md) apply. A Logic test passes
 `global.plugins.<name>.reader`.
@@ -269,54 +270,60 @@ signed-in user changes, so that no data of one user stays for the next.
 leaves a failed page. A retry or a later visit then does not render the same bad
 cached data again.
 
-### Server data
+### Server data in global plugins
 
-[Server data in global plugins](ui-server-data.md) has the rules for the
-server data that a global plugin holds, and for the data that a local Logic
-loads itself.
+A global data plugin follows these rules:
 
-## Keep-alive routes
+- It loads nothing in `onInitialize()`. A page calls `ensure…()` on the reader,
+  such as `ensureNotes()`. Data that no page asks for is never fetched, and
+  the app start sends no requests for it.
+- The data field is `null` until the first load ends. A page shows the spinner
+  only while the field is `null`. On a later visit the page shows the cached
+  data at once, and the plugin reloads it in the background.
+- A form that changes a record waits for a new load of that record before it
+  starts, so that a save does not overwrite a change from another device. When
+  the server answers that the record does not exist, the plugin removes it from
+  state and calls `forget()` on its `CachedLoad`.
+- `CachedLoad` in `features/core/logic/cached-load.ts` holds all cache and
+  concurrency logic for one kind of data. `ensure(key)` starts a load and
+  keeps the value that the state holds while the load runs. `invalidate()`
+  reloads each key that was loaded, and a load that a write overtook fetches
+  again before it stores, so an old response never replaces a new one.
+  `reset()` forgets what was loaded and stops the fetch that runs. A plugin has
+  one `CachedLoad` for each kind of data, such as a list, or a record that a
+  page opens by ID.
+- It reloads on writes. The API client sends `{ method, path }` on
+  `apiWriteEvents` after each successful request that is not a GET, HEAD, or
+  OPTIONS request. `apiWriteEvents` is an app-wide listen-only channel on the
+  App, like `apiAccessEvents`. The plugin listens in `onInitialize()` and calls
+  `invalidate()` for each write to its paths. The writes of every Logic then
+  reach the cache, with no event from the Logic that wrote.
 
-`KeepAliveOutlet` in `features/core/ui/keep-alive-outlet.tsx` takes the place
-of `Outlet` in the layout of the signed-in pages. It keeps the last 5 routes
-that it rendered, each in `<Activity mode="hidden">`, so a page that the user
-comes back to shows at once, with its state and its window scroll position.
+The global plugin of [the model feature](README.md#the-model-feature) is the
+model. The page Logic classes of that feature keep only the form, the draft,
+and the state of the write tasks, and get the reader in `deps`.
 
-- The key of a route is its path and its query. A project whose pages keep a
-  tab, a search, or an open panel in the query gives `routeKey` the path
-  only, so that a change of the query keeps the page and gives it the new
-  location. Each kept route renders with its own saved location, so
-  `useParams` and `useLocation` give the values of that route.
-- The outlet drops the least recently shown route after the limit. A replace
-  navigation drops the route that it leaves, because no history entry leads
-  back to it. A page that ends its flow, such as a form after a save,
-  navigates with `replace`.
-- Inside a kept route, `useLogic` cleans up a Logic only when the outlet drops
-  the route. The `KeepAliveScope` of the route holds the cleanup back while the
-  route is hidden.
-- `useLogic` tells the Logic when the route hides and shows. The Logic reads
-  `isActive`, overrides `onActiveChange(active)`, and gives the value to its
-  plugins. A poll, such as the wait for a job, calls `await this.whenActive()`
-  before each round, and checks the signal after it.
-- A hidden route still gets the changes of the global caches through its
-  readers, and React renders it again at a low priority. It keeps its holds,
-  so the outlet keeps the cache keys of the 5 routes.
-- React disconnects the effects of a hidden route. Its listeners, its keyboard
-  shortcuts, its document title and its focus do not act. An effect sets the
-  document title or the focus again when the route shows.
-- `display: none` resets the scroll position of a scroll container inside
-  the page, such as a side rail with its own scroll bar. Only the window
-  scroll position comes back.
-- The DOM of a hidden route stays in the page, hidden with `display: none`. In
-  a black box test, find elements by role, because `getByRole` skips hidden
-  elements, and `getByLabel` and `getByText` do not.
-- Because the DOM of a hidden route stays, two routes can render the same
-  record. Do not make an element `id` from record data alone. Make it with
-  `useId()`, so that the `form`, `aria-controls` and `htmlFor` of a page never
-  find an element of a hidden page.
-- A Close or Back action that returns to the page before it goes back in the
-  history with `navigate(-1)`. It does not add or replace an entry with the
-  same path, because the next Back would then show the same kept page.
+### Where server data lives
+
+Server data that a screen loads lives in a global plugin of its feature. A
+local Logic loads server data itself only when the data belongs to one short
+task (such as an export or a preview), is too large to keep (such as PDF pages
+or audio), or changes faster than a cache can follow (such as a live
+transcript). The Logic then says which in a comment. Interaction state stays in
+the local Logic: form fields, open flags, selections, and the state of write
+tasks.
+
+Interaction state stays in a local Logic for these reasons:
+
+- Each visit starts with a fresh state. A form that the user left does not come
+  back with old text.
+- Each copy of a component has its own instance. Two open forms do not share
+  fields.
+- The Logic gets inputs from the render, such as a record ID or the first value
+  of a field.
+- Nothing loads at app start, and the Logic does not exist until its screen
+  renders.
+- The Logic cancels its work when the screen unmounts, through its `signal`.
 
 ## Error boundaries
 
