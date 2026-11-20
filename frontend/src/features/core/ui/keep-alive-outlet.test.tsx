@@ -6,6 +6,8 @@ import {
   Routes,
   useNavigate,
   useParams,
+  useSearchParams,
+  type Location,
   type NavigateFunction,
 } from "react-router";
 import { useEffect } from "react";
@@ -51,13 +53,14 @@ class PageLogic extends Logic<PageDeps, { value: number }> {
   }
 }
 
-function setup() {
+function setup(routeKey?: (location: Location) => string) {
   const trace: string[] = [];
   const logics = new Map<string, PageLogic>();
   const router: { navigate?: NavigateFunction } = {};
 
   function Page() {
     const pageId = useParams().pageId ?? "";
+    const [params] = useSearchParams();
     const { logic, state } = useLogic({
       LogicClass: PageLogic,
       deps: { pageId, trace },
@@ -69,6 +72,7 @@ function setup() {
     return (
       <p>
         page {pageId} value {state.value}
+        {params.get("tab") && ` tab ${params.get("tab")}`}
       </p>
     );
   }
@@ -86,7 +90,7 @@ function setup() {
     <MemoryRouter initialEntries={["/pages/1"]}>
       <Navigator />
       <Routes>
-        <Route element={<KeepAliveOutlet />}>
+        <Route element={<KeepAliveOutlet routeKey={routeKey} />}>
           <Route path="/pages/:pageId" element={<Page />} />
         </Route>
       </Routes>
@@ -186,5 +190,24 @@ describe("KeepAliveOutlet", () => {
     expect(windowScroll.position).toEqual(300);
     await go("/pages/2");
     expect(windowScroll.position).toEqual(40);
+  });
+
+  it("keeps the page of a key when the query changes, with a key of the path only", async () => {
+    const { trace, logics, go } = setup(({ pathname }) => pathname);
+    await act(async () => {});
+    const first = logics.get("1");
+    act(() => first?.increment());
+
+    await go("/pages/1?tab=notes", { replace: true });
+
+    expect(trace).toEqual(["init:1"]);
+    expect(screen.getByText("page 1 value 1 tab notes")).toBeTruthy();
+
+    await go("/pages/2");
+    expect(isHidden("page 1 value 1 tab notes")).toEqual(true);
+    await go("/pages/1?tab=notes");
+
+    expect(logics.get("1")).toBe(first);
+    expect(isHidden("page 1 value 1 tab notes")).toEqual(false);
   });
 });

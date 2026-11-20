@@ -282,9 +282,11 @@ of `Outlet` in the layout of the signed-in pages. It keeps the last 5 routes
 that it rendered, each in `<Activity mode="hidden">`, so a page that the user
 comes back to shows at once, with its state and its window scroll position.
 
-- The key of a route is its path and its query. Each kept route renders with
-  its own saved location, so `useParams` and `useLocation` give the values of
-  that route.
+- The key of a route is its path and its query. A project whose pages keep a
+  tab, a search, or an open panel in the query gives `routeKey` the path
+  only, so that a change of the query keeps the page and gives it the new
+  location. Each kept route renders with its own saved location, so
+  `useParams` and `useLocation` give the values of that route.
 - The outlet drops the least recently shown route after the limit. A replace
   navigation drops the route that it leaves, because no history entry leads
   back to it. A page that ends its flow, such as a form after a save,
@@ -302,6 +304,9 @@ comes back to shows at once, with its state and its window scroll position.
 - React disconnects the effects of a hidden route. Its listeners, its keyboard
   shortcuts, its document title and its focus do not act. An effect sets the
   document title or the focus again when the route shows.
+- `display: none` resets the scroll position of a scroll container inside
+  the page, such as a side rail with its own scroll bar. Only the window
+  scroll position comes back.
 - The DOM of a hidden route stays in the page, hidden with `display: none`. In
   a black box test, find elements by role, because `getByRole` skips hidden
   elements, and `getByLabel` and `getByText` do not.

@@ -34,7 +34,7 @@ interface Kept {
   current: string;
 }
 
-const routeKey = (location: Location) =>
+const pathAndQuery = (location: Location) =>
   `${location.pathname}${location.search}`;
 
 /**
@@ -81,10 +81,17 @@ function keep(
 export function KeepAliveOutlet({
   context,
   limit = KEPT_ROUTES,
+  routeKey = pathAndQuery,
 }: {
   /** The outlet context, as `Outlet` takes it. */
   context?: unknown;
   limit?: number;
+  /**
+   * Two locations with one key show one page. The default is the path and
+   * the query. A project whose pages keep a tab or a search in the query
+   * gives the path only, so that a change of the query keeps the page.
+   */
+  routeKey?: (location: Location) => string;
 }) {
   const location = useLocation();
   const navigationType = useNavigationType();
@@ -96,7 +103,9 @@ export function KeepAliveOutlet({
     current: key,
   }));
   let shown = kept;
-  if (kept.current !== key) {
+  const current = kept.routes.find((route) => route.key === kept.current);
+  // A new query under the same key updates the location of the kept route.
+  if (kept.current !== key || current?.location !== location) {
     shown = keep(
       kept,
       { key, location, element: outlet },
