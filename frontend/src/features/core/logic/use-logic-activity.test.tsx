@@ -199,7 +199,6 @@ describe("useLogic inside an Activity", () => {
         expect(deps.ticks.size).toBe(1);
         expect(logics[0]?.signals.at(-1)?.aborted).toBe(false);
 
-        // The state stayed, and the owner and an observer render new state.
         await tick();
         await waitFor(() =>
           expect(button().textContent).toBe(

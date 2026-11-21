@@ -193,7 +193,7 @@ export const logicSignal: Rule = {
     schema: [],
     messages: {
       signal:
-        "This call writes outside the Logic after an `await`, and nothing checks `this.signal` between them. When the Logic is cleaned up during the wait, setState does nothing, but this call still runs for a closed page. Check `if (this.signal.aborted) return;` or call `this.signal.throwIfAborted()` after the await, or pass `this.signal` to this call. When the call must run also after cleanup, disable the rule on this line and give the reason. See docs/agents/ui-logic.md.",
+        "This call writes outside the Logic after an `await`, and nothing checks `this.signal` between them. When the Logic is cleaned up during the wait, setState does nothing, but this call still runs for a closed page. Keep `this.signal` in a constant before the await, because a restart replaces it, and check `if (signal.aborted) return;` or call `signal.throwIfAborted()` after the await, or pass the signal to this call. When the call must run also after cleanup, disable the rule on this line and give the reason. See docs/agents/ui-logic.md.",
     },
   },
   create(context) {

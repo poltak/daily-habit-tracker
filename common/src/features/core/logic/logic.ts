@@ -46,7 +46,6 @@ export type LogicInputs<Deps> = (Deps & {
 type LifecycleState =
   "new" | "initializing" | "initialized" | "failed" | "cleaning" | "cleaned";
 
-/** A task that runs, and its fields from before it started. */
 interface RunningTask<State> {
   run: number;
   before: Partial<State>;
@@ -186,8 +185,8 @@ export abstract class Logic<
 
   /**
    * Only the owning hook calls this, after each commit. Equal inputs (the same
-   * keys, each value the same by `Object.is`) are ignored, and so is any call
-   * after cleanup starts.
+   * keys, each value the same by `Object.is`) are ignored, and so is a call
+   * from the start of a cleanup until `initialize()` starts the Logic again.
    */
   receiveInputs(inputs: LogicInputs<Deps>): void {
     const previous = this.inputsValue;
@@ -204,7 +203,8 @@ export abstract class Logic<
 
   /**
    * Aborts when cleanup starts. Pass it to requests and other async work so
-   * teardown cancels them.
+   * teardown cancels them. A restart gives a new signal, so async work must
+   * keep the signal that it started with.
    */
   protected get signal(): AbortSignal {
     return this.abortController.signal;
@@ -227,7 +227,11 @@ export abstract class Logic<
     };
   }
 
-  /** Ignored once cleanup starts, so late async work cannot change state. */
+  /**
+   * Ignored from the start of a cleanup until a restart, so late async work
+   * cannot change state while the Logic is closed. After a restart, it takes
+   * calls again, also from the work of the earlier run.
+   */
   protected setState(updates: Partial<State>): void {
     if (this.isClosed()) {
       return;
@@ -306,7 +310,9 @@ export abstract class Logic<
         } as Partial<State>);
       }
     } finally {
-      if (this.runningTasks.get(name) === runningTask) {
+      // While the Logic is closed, setState ignored the end of the task, so
+      // the record stays for restoreInterruptedTasks.
+      if (!this.isClosed() && this.runningTasks.get(name) === runningTask) {
         this.runningTasks.delete(name);
       }
     }

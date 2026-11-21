@@ -57,8 +57,8 @@ const { logic } = useLogic({
   `this.currentInputs`.
 - When the inputs changed, `receiveInputs()` calls the Logic's
   `onInputsChange(previous)`. Override it to react to a change. Inputs with
-  the same keys and the same values, by `Object.is`, are no change. After
-  cleanup starts, the Logic takes no inputs.
+  the same keys and the same values, by `Object.is`, are no change. From
+  the start of a cleanup until the Logic starts again, it takes no inputs.
 - A component never gives inputs to a Logic itself, with a setter or with an
   effect. Only the hook calls `receiveInputs()`. The lint rule
   `architecture/logic-inputs` stops such a call.
@@ -163,16 +163,21 @@ state that it kept, a new `signal`, and the inputs of that commit. So
 stopped. A task that the cleanup interrupted gets back the task fields from
 before it started, and its end records nothing. Unmount cleans up for good.
 
-Cleanup aborts `this.signal`, and `setState` does nothing after that. But
-async code that waits at an `await` runs on when the wait ends. So after an
-`await`, check the signal before the code writes outside the Logic:
+Cleanup aborts `this.signal`, and `setState` does nothing until the Logic
+starts again. But async code that waits at an `await` runs on when the wait
+ends. So after an `await`, check the signal before the code writes outside
+the Logic. Keep the signal in a constant before the first `await`: after a
+restart, `this.signal` is a new signal that is not aborted, and `setState`
+takes calls again, so a check of `this.signal` lets the work of the earlier
+run through.
 
 ```ts
+const signal = this.signal;
 const response = await this.deps.api.notes.$get(undefined, {
-  init: { signal: this.signal },
+  init: { signal },
 });
 const { notes } = await response.json();
-if (this.signal.aborted) {
+if (signal.aborted) {
   return;
 }
 this.currentInputs.onLoaded(notes);
