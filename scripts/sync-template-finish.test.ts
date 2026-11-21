@@ -179,19 +179,36 @@ test("runs a check only when the project took a template commit", async (context
 
 const OLD_REASONS = "docs/agents/project/template-changes.json";
 
-async function syncNewCommit({
+/**
+ * Syncs one new template commit into a project that has the records of the
+ * old shared starter check. `defaultBranch` is what `origin/main` holds:
+ * nothing, the old check, or no old check.
+ */
+async function syncWithOldRecords({
   context,
-  baselineFiles,
+  defaultBranch,
 }: {
   context: TestContext;
-  baselineFiles: Record<string, string>;
+  defaultBranch: "missing" | "old check" | "no old check";
 }) {
   const { template, project, start } = await createProject(context);
   await write(project, {
-    "template-baseline.json": json({ commit: start, files: baselineFiles }),
+    "template-baseline.json": json({
+      commit: start,
+      files: { "src/app.txt": `100644 ${"0".repeat(40)}` },
+    }),
     [OLD_REASONS]: json({ "src/app.txt": "A reason." }),
   });
   commit(project, "Add the shared starter records");
+  if (defaultBranch === "old check") {
+    await write(project, { "scripts/check-starter.ts": "export {};\n" });
+    commit(project, "Add the old check");
+    git(project, "update-ref", "refs/remotes/origin/main", "HEAD");
+    git(project, "rm", "--quiet", "scripts/check-starter.ts");
+    commit(project, "Remove the old check");
+  } else if (defaultBranch === "no old check") {
+    git(project, "update-ref", "refs/remotes/origin/main", "HEAD");
+  }
   const tip = await templateCommit({
     template,
     message: "Change the application",
@@ -202,37 +219,35 @@ async function syncNewCommit({
   const result = sync(project, "finish");
   assert.equal(result.status, 0, result.output);
   assert.equal(git(project, "status", "--porcelain"), "");
+  assert.equal(
+    git(project, "show", "--name-only", "--format=", "HEAD"),
+    `${OLD_REASONS}\ntemplate-baseline.json\ntemplate-version.json`,
+  );
+  assert.equal(git(project, "ls-files", OLD_REASONS), "");
   return { project, tip };
 }
 
-test("empties the old baseline and removes the old reasons in the commit of the version", async (context) => {
-  const { project, tip } = await syncNewCommit({
+for (const defaultBranch of ["missing", "old check"] as const) {
+  test(`empties the old baseline when origin/main is ${defaultBranch === "missing" ? "missing" : "on the old check"}`, async (context) => {
+    const { project, tip } = await syncWithOldRecords({
+      context,
+      defaultBranch,
+    });
+
+    assert.deepEqual(
+      JSON.parse(await readProjectFile(project, "template-baseline.json")),
+      { commit: tip, files: {} },
+    );
+  });
+}
+
+test("removes the old baseline when origin/main has no old check", async (context) => {
+  const { project } = await syncWithOldRecords({
     context,
-    baselineFiles: { "src/app.txt": `100644 ${"0".repeat(40)}` },
+    defaultBranch: "no old check",
   });
 
-  assert.equal(
-    git(project, "show", "--name-only", "--format=", "HEAD"),
-    `${OLD_REASONS}\ntemplate-baseline.json\ntemplate-version.json`,
-  );
-  assert.deepEqual(
-    JSON.parse(await readProjectFile(project, "template-baseline.json")),
-    { commit: tip, files: {} },
-  );
-  assert.equal(git(project, "ls-files", OLD_REASONS), "");
-});
-
-test("removes an empty old baseline in the commit of the version", async (context) => {
-  const { project } = await syncNewCommit({ context, baselineFiles: {} });
-
-  assert.equal(
-    git(project, "show", "--name-only", "--format=", "HEAD"),
-    `${OLD_REASONS}\ntemplate-baseline.json\ntemplate-version.json`,
-  );
-  assert.equal(
-    git(project, "ls-files", "template-baseline.json", OLD_REASONS),
-    "",
-  );
+  assert.equal(git(project, "ls-files", "template-baseline.json"), "");
 });
 
 test("makes no commit when the project is up to date", async (context) => {

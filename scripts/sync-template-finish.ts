@@ -1,5 +1,5 @@
 // The last command of a sync: compare the owned files, and record the version.
-import { readFileSync, writeFileSync } from "node:fs";
+import { writeFileSync } from "node:fs";
 import path from "node:path";
 import {
   PATHS_FILE,
@@ -74,15 +74,16 @@ function differingOwnedFiles({
 
 const OLD_REASONS = "docs/agents/project/template-changes.json";
 const OLD_BASELINE = "template-baseline.json";
+const OLD_CHECK = "scripts/check-starter.ts";
 
 /**
  * Stages the removal of the records of the shared starter check, which the
  * template dropped. The "Template-owned files" job runs the check of the
  * project's default branch, and the old check fails a pull request whose
- * baseline does not name the new template commit. So the first sync replaces
- * the baseline with one that names the new commit and lists no files, which
- * the old check accepts. A later sync, from a default branch without the old
- * check, removes it.
+ * baseline does not name the new template commit. So while `origin/main`
+ * still has the old check, or is not there, the baseline names the new commit
+ * and lists no files, which the old check accepts. A sync after the default
+ * branch dropped the old check removes the baseline.
  */
 function retireStarterRecords(tip: string): void {
   if (holds("ls-files", "--error-unmatch", "--", OLD_REASONS)) {
@@ -91,14 +92,14 @@ function retireStarterRecords(tip: string): void {
   if (!holds("ls-files", "--error-unmatch", "--", OLD_BASELINE)) {
     return;
   }
-  const file = path.join(root, OLD_BASELINE);
-  const { files = {} } = JSON.parse(readFileSync(file, "utf8")) as {
-    files?: Record<string, string>;
-  };
-  if (Object.keys(files).length === 0) {
+  if (
+    holds("rev-parse", "--verify", "--quiet", "origin/main") &&
+    !holds("cat-file", "-e", `origin/main:${OLD_CHECK}`)
+  ) {
     read("rm", "--quiet", "--", OLD_BASELINE);
     return;
   }
+  const file = path.join(root, OLD_BASELINE);
   writeFileSync(
     file,
     `${JSON.stringify({ commit: tip, files: {} }, null, 2)}\n`,

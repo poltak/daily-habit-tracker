@@ -32,9 +32,10 @@ should be `templateOwned` when the author forgot to declare it.
 A project that synced before this change has `template-baseline.json` and
 `docs/agents/project/template-changes.json`. The project's "Template-owned
 files" job runs the old check from the default branch until a sync merges.
-So the next `finish` removes the reasons and leaves a baseline with no files,
-which the old check accepts. The `finish` of the sync after that removes the
-baseline.
+So `finish` removes the reasons. While `origin/main` still has
+`scripts/check-starter.ts`, `finish` leaves a baseline with no files, which
+the old check accepts. When `origin/main` no longer has it, `finish` removes
+the baseline.
 
 ## Supply standard audio parts over audiocn logic
 
