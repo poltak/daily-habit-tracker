@@ -74,8 +74,10 @@ local parts. [UI components](ui-components.md) has the rules.
 ## A project's own documents
 
 A project made from the template keeps its own text in `docs/agents/project/`.
-The template has no such files, and a sync never changes them. A project adds
-a file when it needs one:
+The template has no such files, and a sync does not change them. The one
+exception is `template-changes.json`, the record of a check that the template
+removed. A sync's `finish` step deletes it. A project adds a file when it
+needs one:
 
 - `rules.md`: rules that apply to each task in this project. `AGENTS.md` makes
   Codex and Claude Code read this file when it exists. A note for a skill goes
