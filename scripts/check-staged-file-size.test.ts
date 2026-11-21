@@ -1,6 +1,13 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
+import {
+  mkdir,
+  mkdtemp,
+  readFile,
+  rm,
+  symlink,
+  writeFile,
+} from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -129,6 +136,25 @@ test("skips binary files, generated files, and links", async (context) => {
   });
   await symlink("pnpm-lock.yaml", path.join(directory, "link.yaml"));
   git(directory, "add", "--all");
+
+  const result = check(directory);
+
+  assert.equal(result.status, 0, result.output);
+});
+
+// The sync writes template-version.json, and in a project that skips many
+// commits and owns many paths, it grows past the limit. Then the commit of
+// each sync command fails.
+test("skips the version file of a project with the attributes of this repository", async (context) => {
+  const attributes = await readFile(
+    fileURLToPath(new URL("../.gitattributes", import.meta.url)),
+    "utf8",
+  );
+  const directory = await repository(context, {
+    ".gitattributes": attributes,
+    "template-version.json": text(LIMIT * 2),
+  });
+  await stage(directory, { "template-version.json": text(LIMIT * 3) });
 
   const result = check(directory);
 
