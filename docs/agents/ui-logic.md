@@ -166,6 +166,17 @@ Inside a route that `KeepAliveOutlet` keeps, `useLogic` does not clean up:
 it holds the cleanup back until the outlet drops the route, as
 [Keep-alive routes](#keep-alive-routes) says.
 
+Only the owner of a Logic calls `initialize()`: `useLogic`, or a test. A
+Logic does not call `this.initialize()` on itself, for example to wait in a
+method until it is ready. After a cleanup, that call starts a new run, so
+`onInitialize` and the start work of the plugins run again. In a project made
+from this template, a recorder Logic waited this way in a public method. When
+the template added the restart, the recorder started two times and sent each
+audio part two times. To wait for the start, use a flag or a promise that
+`onInitialize` sets and the cleanup clears. The lint rule
+`architecture/logic-self-initialize` reports `this.initialize()` in a class
+that extends `Logic`.
+
 Cleanup aborts `this.signal`, and `setState` does nothing until the Logic
 starts again. But async code that waits at an `await` runs on when the wait
 ends. So after an `await`, check the signal before the code writes outside
