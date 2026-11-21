@@ -93,7 +93,8 @@
   file is outside `lint/`, because the hook and the CI check treat each file in
   that directory as owned. It has no `vendors` key, because a stricter rule needs
   no help from the template: a second oxlint run does it. So each key loosens a
-  rule, and `personOnly` makes each change a person's decision. A shared feature
+  rule, except `removedNames`, which refuses names that the project deleted.
+  `personOnly` makes each change a person's decision. A shared feature
   of a project imports only the template's shared features. Other features import
   it, so an import back can start a cycle, and a list of all features cannot turn
   off the boundary rule.
