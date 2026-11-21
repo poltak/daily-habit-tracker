@@ -1,5 +1,5 @@
-import { createContext } from "react";
 import { Logic } from "@app/common/features/core/logic/logic";
+import type { KeepAliveScope } from "../logic/keep-alive-context.js";
 
 interface KeepAliveScopeDeps {
   initialInputs: { hidden: boolean };
@@ -15,10 +15,10 @@ interface KeepAliveScopeState {
  * again. The cleanup of the scope, when the outlet drops the route, cleans them
  * up.
  */
-export class KeepAliveScope extends Logic<
-  KeepAliveScopeDeps,
-  KeepAliveScopeState
-> {
+export class KeepAliveScopeLogic
+  extends Logic<KeepAliveScopeDeps, KeepAliveScopeState>
+  implements KeepAliveScope
+{
   private readonly deferredCleanups = new Set<() => void>();
   private scrollY = 0;
 
@@ -65,6 +65,3 @@ export class KeepAliveScope extends Logic<
     }
   }
 }
-
-/** The scope of the kept route around a component, or null outside one. */
-export const KeepAliveContext = createContext<KeepAliveScope | null>(null);

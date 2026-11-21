@@ -1,4 +1,5 @@
 import {
+  useContext,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -9,12 +10,14 @@ import { InitializationCancelledError } from "@app/common/features/core/logic/lo
 import type { LoggerServiceInterface } from "@app/common/features/core/services/types";
 import { useFrontendApp } from "../ui/frontend-app-context.js";
 import { useLogicState, type LogicStateStore } from "./use-logic-state.js";
+import { KeepAliveContext } from "./keep-alive-context.js";
 
 export interface OwnedLogic<
   State extends object,
 > extends LogicStateStore<State> {
   initialize(): Promise<void>;
   cleanup(): Promise<void>;
+  receiveActive?(active: boolean): void;
 }
 
 type LogicErrorHandler = (error: unknown) => void | Promise<void>;
@@ -121,6 +124,8 @@ interface LogicOwner {
   initializationAttempted: boolean;
   initialization?: Promise<void>;
   reportedErrors: WeakSet<object>;
+  /** Cancels the cleanup that a hidden keep-alive scope holds back. */
+  cancelDeferredCleanup?: () => void;
   /** The hook cleaned up the Logic, and a later commit can start it again. */
   stopped: boolean;
 }
@@ -322,7 +327,10 @@ function createLogic<Instance extends OwnedLogic<object>>(
  * Create and own one Logic instance for the lifetime of the current class and
  * dependency values. Constructors and plugin factories must be pure.
  * A hidden Activity cleans up the Logic and keeps its state. When the Activity
- * shows again, the same instance initializes again.
+ * shows again, the same instance initializes again. Inside the scope of a
+ * route that `KeepAliveOutlet` keeps, the hook holds the cleanup back until the
+ * outlet drops the route, and it tells the Logic when the route hides and
+ * shows.
  */
 export function useLogic<Deps, Instance extends OwnedLogic<object>>(
   options: UseLogicOptions<Deps, Instance>,
@@ -355,6 +363,7 @@ export function useLogic<Instance extends OwnedLogic<object>>(
     setOwned(next);
   }
   const ownersRef = useRef(new WeakMap<object, LogicOwner>());
+  const keepAliveScope = useContext(KeepAliveContext);
 
   const state = useLogicState(logic) as Instance["state"];
 
@@ -394,32 +403,51 @@ export function useLogic<Instance extends OwnedLogic<object>>(
     owner.activeEffects += 1;
     owner.errorHandler = onError;
     owner.logger = logger;
+    owner.cancelDeferredCleanup?.();
+    owner.cancelDeferredCleanup = undefined;
+    logic.receiveActive?.(!keepAliveScope?.state.hidden);
 
     if (!owner.initializationAttempted) {
       owner.initializationAttempted = true;
       initializeLogic(logic, owner);
     }
 
+    const stop = () => {
+      owner.stopped = true;
+      try {
+        void logic.cleanup().catch((error: unknown) => {
+          reportError(error, owner);
+        });
+      } catch (error) {
+        reportError(error, owner);
+      }
+    };
+
     return () => {
       owner.activeEffects -= 1;
+      // The outlet gives the scope its new `hidden` value in a layout effect,
+      // so the scope has it before this cleanup runs.
+      if (keepAliveScope?.state.hidden) {
+        logic.receiveActive?.(false);
+      }
       // Strict Mode runs the effect again before this microtask, so the
       // Logic is not cleaned up. Unmount and a hidden Activity clean it up.
       queueMicrotask(() => {
         if (owner.activeEffects !== 0 || owner.stopped) {
           return;
         }
-
-        owner.stopped = true;
-        try {
-          void logic.cleanup().catch((error: unknown) => {
-            reportError(error, owner);
+        if (keepAliveScope?.state.hidden && !keepAliveScope.isDropped) {
+          owner.cancelDeferredCleanup = keepAliveScope.deferCleanup(() => {
+            if (owner.activeEffects === 0 && !owner.stopped) {
+              stop();
+            }
           });
-        } catch (error) {
-          reportError(error, owner);
+          return;
         }
+        stop();
       });
     };
-  }, [logic, onError, logger]);
+  }, [logic, onError, logger, keepAliveScope]);
 
   return { logic, state };
 }

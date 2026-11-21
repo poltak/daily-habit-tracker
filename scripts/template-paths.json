@@ -300,6 +300,7 @@
     "frontend/src/features/core/ui/frontend-app-context.tsx",
     "frontend/src/features/core/ui/global-logic*",
     "frontend/src/features/core/ui/keep-alive-outlet*",
+    "frontend/src/features/core/ui/keep-alive-scope-logic.ts",
     "frontend/src/features/core/ui/signed-in-user.tsx",
     "scripts/check-live-start.ts",
     "scripts/check-node-version.ts",

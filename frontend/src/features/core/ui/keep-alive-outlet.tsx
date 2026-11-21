@@ -13,7 +13,8 @@ import {
   type Location,
   type NavigationType,
 } from "react-router";
-import { KeepAliveContext, KeepAliveScope } from "../logic/keep-alive-scope.js";
+import { KeepAliveContext } from "../logic/keep-alive-context.js";
+import { KeepAliveScopeLogic } from "./keep-alive-scope-logic.js";
 import { useLogic } from "../logic/use-logic.js";
 import { useFrontendApp } from "./frontend-app-context.js";
 
@@ -140,7 +141,7 @@ function KeptRouteView({
 }) {
   const { windowScroll } = useFrontendApp().services;
   const { logic } = useLogic({
-    LogicClass: KeepAliveScope,
+    LogicClass: KeepAliveScopeLogic,
     deps: {},
     inputs: { hidden },
   });
