@@ -93,15 +93,6 @@ The checker rejects the old layout. It does not load arbitrary registry paths.
 `apply` names the template commit and the files. `git show <commit>` shows
 what the template changed, and its message gives the reason.
 
-For a `sharedStarter` file, read its reason in
-`docs/agents/project/template-changes.json` before resolving the conflict.
-Preserve the need stated there. Update the reason after the sync. Remove an
-entry when the file now matches the template. Run `pnpm run check:starter-reasons`
-after `finish`, against the newly recorded commit.
-During `verify`, the checker compares with the sync's target commit so an
-upstream change needs no project reason. `finish` checks that target again
-before it records the version.
-
 - Resolve each file in favor of the project's own code, and then apply what
   the template commit intended.
 - When a file has changed too much for that, do not force the patch. Read the

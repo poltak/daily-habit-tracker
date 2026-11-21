@@ -16,8 +16,7 @@
 //       Run one check. It does nothing when the project took no commit.
 //   pnpm run template:sync finish
 //       Compare the template-owned files with the template, then commit the
-//       lockfile, the new template version, and the baseline list. It stops
-//       at a difference.
+//       lockfile and the new template version. It stops at a difference.
 //
 // Each command reads the state from Git and from `template-version.json`, so
 // a command that stopped can run again. The `sync-template` workflow runs

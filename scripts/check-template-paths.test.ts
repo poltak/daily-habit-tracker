@@ -29,38 +29,27 @@ function stage(root: string) {
   execFileSync("git", ["add", "."], { cwd: root });
 }
 
-test("every tracked file and symlink needs a declaration", async (context) => {
+test("a file in no group is editable starter code", async (context) => {
   const root = await fixture(context, {});
   await writeFile(path.join(root, "starter.ts"), "export {};\n");
   await symlink("starter.ts", path.join(root, "linked.ts"));
   stage(root);
-  assert.throws(
-    () => checkTemplatePaths(root),
-    /linked.ts: undeclared[\s\S]*starter.ts: undeclared/,
-  );
-});
-
-test("declares starter files without making them template-owned", async (context) => {
-  const root = await fixture(context, { sharedStarter: ["backend/"] });
-  await mkdir(path.join(root, "backend"));
-  await writeFile(path.join(root, "backend/server.ts"), "export {};\n");
-  stage(root);
   assert.doesNotThrow(() => checkTemplatePaths(root));
 });
 
-test("rejects overlapping declarations", async (context) => {
-  const root = await fixture(context, { sharedStarter: ["scripts/"] });
+test("rejects a file in two groups", async (context) => {
+  const root = await fixture(context, { projectOwned: ["scripts/"] });
   stage(root);
   assert.throws(
     () => checkTemplatePaths(root),
-    /declared in templateOwned, sharedStarter/,
+    /at most one declaration[\s\S]*declared in templateOwned, projectOwned/,
   );
 });
 
 test("rejects unknown groups and unsafe paths", async (context) => {
   for (const declarations of [
     { anotherGroup: ["file.ts"] },
-    { sharedStarter: ["../outside"] },
+    { projectOwned: ["../outside"] },
   ]) {
     const root = await fixture(context, declarations);
     assert.throws(
@@ -78,17 +67,24 @@ test("does not classify consumer additions as template files", async (context) =
   assert.doesNotThrow(() => checkTemplatePaths(root));
 });
 
-test("glob entries classify matching files and leave other files separate", async (context) => {
+test("glob entries match only the files that they name", async (context) => {
   const root = await fixture(context, {
-    sharedStarter: ["error*.ts"],
-    projectOwned: ["project-control.ts"],
+    projectOwned: ["error*.ts", "project-control.ts"],
+    example: ["error-history.ts"],
   });
   await writeFile(path.join(root, "errors-logic.ts"), "export {};\n");
   await writeFile(path.join(root, "error-history.ts"), "export {};\n");
   await writeFile(path.join(root, "project-control.ts"), "export {};\n");
   stage(root);
-  assert.doesNotThrow(() => checkTemplatePaths(root));
+  assert.throws(
+    () => checkTemplatePaths(root),
+    /error-history.ts: declared in projectOwned, example/,
+  );
   await writeFile(path.join(root, "other.ts"), "export {};\n");
   stage(root);
-  assert.throws(() => checkTemplatePaths(root), /other.ts: undeclared/);
+  assert.throws(
+    () => checkTemplatePaths(root),
+    (error: Error) =>
+      !/errors-logic|other\.ts|project-control/.test(error.message),
+  );
 });

@@ -4,10 +4,8 @@
 //
 //   node scripts/check-template-owned-files.ts
 //
-// Shared starter reasons must match the changes, regardless of approval.
-// After that check, it passes when the pull request changes no file in
-// `templateOwned` or `personOnly` of `scripts/template-paths.json`, when a
-// maintainer opened it,
+// It passes when the pull request changes no file in `templateOwned` or
+// `personOnly` of `scripts/template-paths.json`, when a maintainer opened it,
 // or when a maintainer added the `template-change-approved` label. A later
 // push that changes the pull request's own change to such a file removes the
 // label, so an approval is for the version that the maintainer saw. A change
@@ -33,7 +31,6 @@ import {
   matchesPath,
 } from "./template-files.ts";
 import type { VersionFile } from "./template-files.ts";
-import { checkPullSharedStarter } from "./check-starter.ts";
 
 interface ChangedFile {
   filename: string;
@@ -183,7 +180,6 @@ function check() {
     ).filter(isOwned),
   );
   if (changed.size === 0) {
-    checkPullSharedStarter(root, repository, pull.number);
     console.log(
       "The pull request changes no file that needs the approval of a maintainer.",
     );
@@ -222,8 +218,6 @@ function check() {
       );
     }
   }
-
-  checkPullSharedStarter(root, repository, pull.number);
 
   if (isMaintainer(pull.user.login)) {
     console.log(

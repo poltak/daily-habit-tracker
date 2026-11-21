@@ -6,7 +6,6 @@ import { matchesPath, PATHS_FILE, VERSION_FILE } from "./template-files.ts";
 
 const GROUPS = [
   "templateOwned",
-  "sharedStarter",
   "templateOnly",
   "example",
   "withExample",
@@ -51,15 +50,13 @@ export function checkTemplatePaths(root: string): void {
         (entries as string[]).some((entry) => matchesPath({ entry, file })),
       )
       .map(([group]) => group);
-    if (groups.length !== 1) {
-      errors.push(
-        `${file}: ${groups.length ? `declared in ${groups.join(", ")}` : "undeclared"}`,
-      );
+    if (groups.length > 1) {
+      errors.push(`${file}: declared in ${groups.join(", ")}`);
     }
   }
   if (errors.length) {
     throw new Error(
-      `Template paths must have exactly one declaration:\n${errors.join("\n")}`,
+      `Template paths must have at most one declaration:\n${errors.join("\n")}`,
     );
   }
 }

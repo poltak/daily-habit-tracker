@@ -91,11 +91,7 @@ async function check({
   context.after(() => rm(directory, { recursive: true, force: true }));
   await mkdir(path.join(directory, "scripts"));
   await mkdir(path.join(directory, "bin"));
-  for (const file of [
-    "check-template-owned-files.ts",
-    "template-files.ts",
-    "check-starter.ts",
-  ]) {
+  for (const file of ["check-template-owned-files.ts", "template-files.ts"]) {
     await cp(
       path.join(scriptsDirectory, file),
       path.join(directory, "scripts", file),
@@ -186,7 +182,6 @@ test("allows project coss and vendor additions but protects template files", asy
   const paths = JSON.parse(
     await readFile(path.join(scriptsDirectory, "template-paths.json"), "utf8"),
   ) as { templateOwned: string[]; personOnly?: string[] };
-  Reflect.deleteProperty(paths, "sharedStarter");
   const additions = await check({
     context,
     paths,

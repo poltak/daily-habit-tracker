@@ -370,17 +370,6 @@ test("asks before an agent edits the version file, also while a sync waits at a 
   }
 });
 
-test("asks before an agent edits the baseline list, and names the sync", async (context) => {
-  const project = await createProject(context);
-  const result = await runGuardAnswer(
-    claudeEdit({ project, file: "template-baseline.json" }),
-  );
-  assert.equal(result.permissionDecision, "ask");
-  assert.match(result.permissionDecisionReason, /`template-baseline\.json`/);
-  assert.match(result.permissionDecisionReason, /`finish` step writes it/);
-  assert.doesNotMatch(result.permissionDecisionReason, /template:sync own/);
-});
-
 test("asks before an agent edits a person-only file while a sync waits at a conflict", async (context) => {
   const project = await createProject(context);
   await writeFile(

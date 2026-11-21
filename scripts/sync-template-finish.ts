@@ -1,7 +1,7 @@
-// The last command of a sync: compare the owned files, and record the version
-// and the baseline list.
+// The last command of a sync: compare the owned files, and record the version.
+import { readFileSync, writeFileSync } from "node:fs";
+import path from "node:path";
 import {
-  BASELINE_FILE,
   PATHS_FILE,
   VERSION_FILE,
   fail,
@@ -25,11 +25,6 @@ import type {
   TemplatePaths,
 } from "./sync-template-common.ts";
 import { loadPlan, requireApplied } from "./sync-template-plan.ts";
-import {
-  baselineAt,
-  checkSharedStarter,
-  writeBaseline,
-} from "./check-starter.ts";
 
 /**
  * The template-owned files that differ from the template at the commit that
@@ -77,23 +72,38 @@ function differingOwnedFiles({
   return differing;
 }
 
-function baselineIsCurrent(commit: string): boolean {
-  const committed = git({
-    root,
-    args: ["show", `HEAD:${BASELINE_FILE}`],
-    allowFailure: true,
-  });
-  if (committed.status !== 0) {
-    return false;
+const OLD_REASONS = "docs/agents/project/template-changes.json";
+const OLD_BASELINE = "template-baseline.json";
+
+/**
+ * Stages the removal of the records of the shared starter check, which the
+ * template dropped. The "Template-owned files" job runs the check of the
+ * project's default branch, and the old check fails a pull request whose
+ * baseline does not name the new template commit. So the first sync replaces
+ * the baseline with one that names the new commit and lists no files, which
+ * the old check accepts. A later sync, from a default branch without the old
+ * check, removes it.
+ */
+function retireStarterRecords(tip: string): void {
+  if (holds("ls-files", "--error-unmatch", "--", OLD_REASONS)) {
+    read("rm", "--quiet", "--", OLD_REASONS);
   }
-  try {
-    return (
-      JSON.stringify(JSON.parse(committed.stdout)) ===
-      JSON.stringify(baselineAt({ root, commit }))
-    );
-  } catch {
-    return false;
+  if (!holds("ls-files", "--error-unmatch", "--", OLD_BASELINE)) {
+    return;
   }
+  const file = path.join(root, OLD_BASELINE);
+  const { files = {} } = JSON.parse(readFileSync(file, "utf8")) as {
+    files?: Record<string, string>;
+  };
+  if (Object.keys(files).length === 0) {
+    read("rm", "--quiet", "--", OLD_BASELINE);
+    return;
+  }
+  writeFileSync(
+    file,
+    `${JSON.stringify({ commit: tip, files: {} }, null, 2)}\n`,
+  );
+  read("add", "--", OLD_BASELINE);
 }
 
 // `finish` records the version, so it fetches the template's branch again and
@@ -122,7 +132,6 @@ export async function finish() {
   const plan = loadPlan({ fetch: false });
   requireApplied({ plan, command: "finish" });
   requireOnTemplateBranch(plan);
-  checkSharedStarter(root, plan.tip);
 
   const changed = changedFiles();
   const other = changed.filter((file) => file !== LOCKFILE);
@@ -163,16 +172,6 @@ export async function finish() {
   }
 
   if (plan.tip === plan.version.commit) {
-    if (!baselineIsCurrent(plan.tip)) {
-      await writeBaseline({ root, commit: plan.tip });
-      read("add", "--", BASELINE_FILE);
-      git({
-        root,
-        args: ["commit", "--quiet", "--file=-", "--", BASELINE_FILE],
-        input: `Record the shared starter files of template version ${short(plan.tip)}\n\n- The starter check compares the project with this list, because CI cannot read a private template.\n`,
-      });
-      console.log(`Committed ${BASELINE_FILE}.`);
-    }
     console.log("The project is up to date with the template.");
     return;
   }
@@ -204,11 +203,11 @@ export async function finish() {
   // script does not know.
   const { unchanged: _unchanged, conflicts = [], ...version } = plan.version;
   await writeVersionFile({ root, version: { ...version, commit: plan.tip } });
-  await writeBaseline({ root, commit: plan.tip });
-  read("add", "--", VERSION_FILE, BASELINE_FILE);
+  read("add", "--", VERSION_FILE);
+  retireStarterRecords(plan.tip);
   git({
     root,
-    args: ["commit", "--quiet", "--file=-", "--", VERSION_FILE, BASELINE_FILE],
+    args: ["commit", "--quiet", "--file=-"],
     input:
       `Record template version ${short(plan.tip)}\n\n` +
       `- The project has the template up to: ${read("log", "-1", "--format=%s", plan.tip)}\n` +

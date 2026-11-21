@@ -10,8 +10,7 @@
 // `template-version.json` names is the project's own. `personOnly` lists the
 // second kind, because each can loosen a rule of the project. The version file
 // is of the second kind too, because a new entry there turns this hook off for
-// a file. So is the baseline list, because a change to it can hide a change
-// to a shared starter file. The hook does nothing in the template, which has no
+// a file. The hook does nothing in the template, which has no
 // `template-version.json`. While a sync waits for a person to resolve a
 // conflict, it allows the edit of a template file.
 //
@@ -23,7 +22,6 @@ import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
-  BASELINE_FILE,
   GUARDED_FILES,
   PATHS_FILE,
   VERSION_FILE,
@@ -224,13 +222,6 @@ async function main(): Promise<void> {
           `\`${VERSION_FILE}\` records what this project took over from the`,
           "template, and a new entry there turns off this check for a file. A",
           "person changes it, with `pnpm run template:sync own`.",
-        ]
-      : []),
-    ...(isEdited(BASELINE_FILE)
-      ? [
-          `\`${BASELINE_FILE}\` lists the shared starter files of the template`,
-          "commit, and the starter check compares the project with it. The",
-          "sync's `finish` step writes it.",
         ]
       : []),
     ...(owned.length > 0

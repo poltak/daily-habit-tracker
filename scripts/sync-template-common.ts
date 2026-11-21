@@ -37,7 +37,6 @@ export const RULE_FILES = [
   "scripts/sync-template-finish.ts",
   "scripts/sync-template.mjs",
   "scripts/template-files.ts",
-  "scripts/check-starter.ts",
 ];
 // The commit to go back to, for an `apply` that an `apply` started.
 export const SYNC_START = "TEMPLATE_SYNC_START";
@@ -60,8 +59,8 @@ export const USAGE = `Usage: pnpm run template:sync <command>
   own <path> [<path> ...] -- <reason>
                             Take paths over from the template, in a terminal.
   verify <${Object.keys(CHECKS).join("|")}>
-  finish                    Check the owned files, then commit the lockfile,
-                            the template version, and the baseline list.`;
+  finish                    Check the owned files, then commit the lockfile
+                            and the template version.`;
 
 /** The lists of `scripts/template-paths.json` that a sync reads. */
 export interface TemplatePaths {
@@ -70,7 +69,6 @@ export interface TemplatePaths {
   withExample: string[];
   projectOwned: string[];
   templateOwned?: string[];
-  sharedStarter?: string[];
 }
 
 /** What `apply` stopped at: the commit, its conflicts, and the start. */

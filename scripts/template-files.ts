@@ -37,21 +37,16 @@ export interface GitResult {
 }
 
 export const VERSION_FILE = "template-version.json";
-// The mode and the blob hash of each `sharedStarter` file at the template
-// commit of the version file. The template can be private, and a project's CI
-// cannot read it, so the starter check compares with this list.
-export const BASELINE_FILE = "template-baseline.json";
 // `ownPaths` turns off the two checks for a file, so the checks also cover this
 // list of files. In a project, an agent or a pull request changes them only
-// with a person's approval. A pull request that changes the baseline can make
-// its own starter changes look unchanged.
-export const GUARDED_FILES: string[] = [VERSION_FILE, BASELINE_FILE];
+// with a person's approval.
+export const GUARDED_FILES: string[] = [VERSION_FILE];
 // The template and each project that turned on beads have issues of their own
 // in this directory.
 const ISSUES_DIRECTORY = ".beads/";
 
 /**
- * The file with seven lists of paths. A path that ends with `/` is a
+ * The file with six lists of paths. A path that ends with `/` is a
  * directory. Entries can also use shell glob patterns.
  *
  * - `templateOnly`: files that only the template needs. `start-project`
@@ -67,14 +62,14 @@ const ISSUES_DIRECTORY = ".beads/";
  *   rule of the project, such as `lint.project.json` and the hooks of
  *   `.agents/project-hooks/`. The hook and the check below read this list
  *   too. A sync does not read it.
- * - `sharedStarter`: editable starter files. A sync offers changes through
- *   its normal three-way merge. This declaration does not skip a change or
- *   require an ownership approval.
  * - `templateOwned`: files that a project takes from the template and does
  *   not change, unless the project's `ownPaths` names them.
  *   `.agents/hooks/guard-template-owned-files.ts` and
  *   `check-template-owned-files.ts` read this list from the project. `apply`
  *   does not read it. `finish` compares these files with the template.
+ *
+ * A file in no list is editable starter code, and a sync merges its changes
+ * normally.
  *
  * A sync leaves out each template change to a `templateOnly` path that the
  * project is without, and each change to a `projectOwned` path, except a file

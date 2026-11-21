@@ -135,13 +135,12 @@ export const SYNC_SCRIPTS = [
   "sync-template-finish.ts",
   "sync-template.mjs",
   "template-files.ts",
-  "check-starter.ts",
 ];
 
 /**
  * A template, and a project in the state that `start-project` leaves. The
  * project is without the files that only the template needs, and it has a
- * version file and a baseline list.
+ * version file.
  */
 export async function createProject(
   context: TestContext,
@@ -198,8 +197,6 @@ export async function createProject(
       commit: start,
       skipped: [],
     }),
-    // TEMPLATE_PATHS has no `sharedStarter` list.
-    "template-baseline.json": json({ commit: start, files: {} }),
   });
   commit(project, "Start the project");
   return { template, project, start };

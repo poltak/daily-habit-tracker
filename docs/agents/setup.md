@@ -224,38 +224,6 @@ See [swamp](sync.md#swamp).
 
 ### Files that come from the template
 
-For each changed `sharedStarter` file, record a short reason in
-`docs/agents/project/template-changes.json`. Use repository-relative file
-paths as keys and reasons as string values, for example:
-
-```json
-{
-  "frontend/src/features/core/ui/routes.tsx": "Use the project's signed-in navigation."
-}
-```
-
-`pnpm run check:starter-reasons` compares these files with
-`template-baseline.json`. That list has the mode and the blob hash of each
-`sharedStarter` file at the template commit in `template-version.json`. The
-template repository can be private, and the CI of a project cannot read it,
-so the check reads the list and not the template. The sync's `finish` step
-and `start-project` write the list. To find the starter files that the
-project changed, run `pnpm run check:starter-reasons`. Do not read the list.
-The check fails when the list is missing, or when it names a different
-commit than `template-version.json`. Run a sync to write the list again.
-A pull request that changes the list needs the approval of a maintainer, as
-a change to `template-version.json` does.
-
-The check rejects missing or empty reasons and entries for unchanged files.
-`pnpm run check` and the "Template-owned files" CI check run it. CI reads the
-pull request's files without running its code, also when a maintainer
-approves protected changes. The template itself needs no record. Read each
-reason during a sync conflict and update it after the sync. The sync's
-`verify` and `finish` steps compare with the target commit of the sync, which
-the clone has from the sync, before the version record advances.
-`start-project` records its setup changes. New project files need no entry.
-`templateOwned` files still require a sync or an approved `ownPaths` entry.
-
 See [files that come from the template](sync.md#files-that-come-from-the-template).
 
 ### Lint rules of a project

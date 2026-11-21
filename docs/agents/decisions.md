@@ -17,17 +17,24 @@ how to correct state on failure. There is no required optimistic helper, and
 the Logic core does not change. Show failures at the place of the change.
 See [optimistic UI](optimistic-ui.md).
 
-## Record project reasons for shared starter changes
+## Leave editable template files undeclared
 
-`docs/agents/project/template-changes.json` maps each changed shared starter
-file to its reason. These are editable project decisions, so they belong
-beside project documentation, not in the sync tool's version record. Checks
-compare files with `template-baseline.json`, the list of the shared starter
-files at the recorded template commit. The template repository is private,
-and a fetch of it in CI needed a token in each project, so each project
-keeps the list. The checks reject missing reasons and reasons for unchanged
-files. Protected CI reads pull request blobs, never its code. A sync reads and
-updates each reason to preserve project behavior.
+A template file in no group of `scripts/template-paths.json` is editable
+starter code, and a sync merges it with the normal three-way merge. The
+template once kept a `sharedStarter` group, and each project had to record a
+reason for each starter file that it changed. Each project changes most
+starter files, so the reasons repeated a few generic texts. One project had 72
+entries with 13 different texts. Each pull request that changed a starter
+file needed a new entry. A file in no group already merges in the same way.
+The cost is that the declaration check no longer catches a new file that
+should be `templateOwned` when the author forgot to declare it.
+
+A project that synced before this change has `template-baseline.json` and
+`docs/agents/project/template-changes.json`. The project's "Template-owned
+files" job runs the old check from the default branch until a sync merges.
+So the next `finish` removes the reasons and leaves a baseline with no files,
+which the old check accepts. The `finish` of the sync after that removes the
+baseline.
 
 ## Supply standard audio parts over audiocn logic
 
