@@ -41,7 +41,8 @@ describe("KeepAliveScopeLogic tests", () => {
     await logic.cleanup();
     const ran: string[] = [];
 
-    logic.deferCleanup(() => ran.push("late"));
+    const cancel = logic.deferCleanup(() => ran.push("late"));
+    cancel();
 
     expect(ran).toEqual(["late"]);
   });
