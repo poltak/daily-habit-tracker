@@ -330,12 +330,27 @@ if (
   // Node gives the module its real path.
   realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))
 ) {
-  const { values } = parseArgs({ options: { root: { type: "string" } } });
+  const { values } = parseArgs({
+    options: {
+      root: { type: "string" },
+      // A repository that adopts the template with a merge has the template
+      // commit, and no sync or `start-project` writes its list.
+      "write-baseline": { type: "boolean" },
+    },
+  });
+  const root = path.resolve(
+    values.root ?? fileURLToPath(new URL("..", import.meta.url)),
+  );
   try {
+    if (values["write-baseline"]) {
+      const { commit } = JSON.parse(
+        readFileSync(path.join(root, VERSION_FILE), "utf8"),
+      ) as VersionFile;
+      await writeBaseline({ root, commit });
+      console.log(`Wrote ${BASELINE_FILE} for template commit ${commit}.`);
+    }
     const count = checkSharedStarter(
-      path.resolve(
-        values.root ?? fileURLToPath(new URL("..", import.meta.url)),
-      ),
+      root,
       process.env.TEMPLATE_SYNC_VERIFY_COMMIT,
     );
     console.log(`Checked reasons for ${count} changed shared starter files.`);

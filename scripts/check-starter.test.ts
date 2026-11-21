@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { chmod, cp, rm } from "node:fs/promises";
+import { chmod, cp, readFile, rm } from "node:fs/promises";
 import path from "node:path";
 import test from "node:test";
 import {
@@ -20,7 +20,6 @@ import {
 } from "./sync-template-fixtures.ts";
 import type { TestContext } from "node:test";
 
-/** A project with `src/` as its shared starter files, and their list. */
 async function starterProject(context: TestContext) {
   const created = await createProject(context);
   await write(created.project, {
@@ -288,4 +287,31 @@ test("a sync compares with its target commit from Git", async (context) => {
   assert.deepEqual(baselineAt({ root: project, commit: tip }).files, {
     "src/app.txt": `100644 ${git(project, "rev-parse", `${tip}:src/app.txt`)}`,
   });
+});
+
+test("--write-baseline writes the list at the commit of the version file", async (context) => {
+  const { project, start } = await starterProject(context);
+  await rm(path.join(project, "template-baseline.json"));
+  const result = spawnSync(
+    process.execPath,
+    ["scripts/check-starter.ts", "--write-baseline"],
+    {
+      cwd: project,
+      encoding: "utf8",
+      env: { ...GIT_ENVIRONMENT, TEMPLATE_SYNC_VERIFY_COMMIT: "" },
+    },
+  );
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  assert.deepEqual(
+    JSON.parse(
+      await readFile(path.join(project, "template-baseline.json"), "utf8"),
+    ),
+    {
+      commit: start,
+      files: {
+        "src/app.txt": `100644 ${git(project, "rev-parse", `${start}:src/app.txt`)}`,
+      },
+    },
+  );
+  assert.equal(checkSharedStarter(project), 0);
 });

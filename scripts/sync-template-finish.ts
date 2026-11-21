@@ -74,7 +74,6 @@ function differingOwnedFiles({
   return differing;
 }
 
-/** True when the committed baseline list is the list at the commit. */
 function baselineIsCurrent(commit: string): boolean {
   const committed = git({
     root,
