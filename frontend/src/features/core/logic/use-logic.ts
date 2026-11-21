@@ -431,7 +431,9 @@ export function useLogic<Instance extends OwnedLogic<object>>(
         logic.receiveActive?.(false);
       }
       // Strict Mode runs the effect again before this microtask, so the
-      // Logic is not cleaned up. Unmount and a hidden Activity clean it up.
+      // Logic is not cleaned up. Unmount and a hidden Activity clean it up,
+      // except in a route that the outlet keeps: there the cleanup waits
+      // until the outlet drops the route.
       queueMicrotask(() => {
         if (owner.activeEffects !== 0 || owner.stopped) {
           return;
