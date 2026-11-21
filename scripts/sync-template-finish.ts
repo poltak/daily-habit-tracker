@@ -1,5 +1,7 @@
-// The last command of a sync: compare the owned files, and record the version.
+// The last command of a sync: compare the owned files, and record the version
+// and the baseline list.
 import {
+  BASELINE_FILE,
   PATHS_FILE,
   VERSION_FILE,
   fail,
@@ -20,7 +22,11 @@ import type {
   TemplatePaths,
 } from "./sync-template-common.ts";
 import { loadPlan, requireApplied } from "./sync-template-plan.ts";
-import { checkSharedStarter } from "./check-starter.ts";
+import {
+  baselineAt,
+  checkSharedStarter,
+  writeBaseline,
+} from "./check-starter.ts";
 
 /**
  * The template-owned files that differ from the template at the commit that
@@ -68,6 +74,26 @@ function differingOwnedFiles({
   return differing;
 }
 
+/** True when the committed baseline list is the list at the commit. */
+function baselineIsCurrent(commit: string): boolean {
+  const committed = git({
+    root,
+    args: ["show", `HEAD:${BASELINE_FILE}`],
+    allowFailure: true,
+  });
+  if (committed.status !== 0) {
+    return false;
+  }
+  try {
+    return (
+      JSON.stringify(JSON.parse(committed.stdout)) ===
+      JSON.stringify(baselineAt({ root, commit }))
+    );
+  } catch {
+    return false;
+  }
+}
+
 export async function finish() {
   const plan = loadPlan({ fetch: false });
   requireApplied({ plan, command: "finish" });
@@ -112,6 +138,16 @@ export async function finish() {
   }
 
   if (plan.tip === plan.version.commit) {
+    if (!baselineIsCurrent(plan.tip)) {
+      await writeBaseline({ root, commit: plan.tip });
+      read("add", "--", BASELINE_FILE);
+      git({
+        root,
+        args: ["commit", "--quiet", "--file=-", "--", BASELINE_FILE],
+        input: `Record the shared starter files of template version ${short(plan.tip)}\n\n- The starter check compares the project with this list, because CI cannot read a private template.\n`,
+      });
+      console.log(`Committed ${BASELINE_FILE}.`);
+    }
     console.log("The project is up to date with the template.");
     return;
   }
@@ -143,10 +179,11 @@ export async function finish() {
   // script does not know.
   const { unchanged: _unchanged, conflicts = [], ...version } = plan.version;
   await writeVersionFile({ root, version: { ...version, commit: plan.tip } });
-  read("add", "--", VERSION_FILE);
+  await writeBaseline({ root, commit: plan.tip });
+  read("add", "--", VERSION_FILE, BASELINE_FILE);
   git({
     root,
-    args: ["commit", "--quiet", "--file=-", "--", VERSION_FILE],
+    args: ["commit", "--quiet", "--file=-", "--", VERSION_FILE, BASELINE_FILE],
     input:
       `Record template version ${short(plan.tip)}\n\n` +
       `- The project has the template up to: ${read("log", "-1", "--format=%s", plan.tip)}\n` +

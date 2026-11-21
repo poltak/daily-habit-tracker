@@ -3,7 +3,12 @@ import { spawnSync } from "node:child_process";
 import { chmod, cp, rm } from "node:fs/promises";
 import path from "node:path";
 import test from "node:test";
-import { checkSharedStarter, STARTER_REASONS } from "./check-starter.ts";
+import {
+  baselineAt,
+  checkSharedStarter,
+  STARTER_REASONS,
+  writeBaseline,
+} from "./check-starter.ts";
 import {
   createProject,
   templateCommit,
@@ -13,6 +18,20 @@ import {
   TEMPLATE_PATHS,
   GIT_ENVIRONMENT,
 } from "./sync-template-fixtures.ts";
+import type { TestContext } from "node:test";
+
+/** A project with `src/` as its shared starter files, and their list. */
+async function starterProject(context: TestContext) {
+  const created = await createProject(context);
+  await write(created.project, {
+    "scripts/template-paths.json": json({
+      ...TEMPLATE_PATHS,
+      sharedStarter: ["src/"],
+    }),
+  });
+  await writeBaseline({ root: created.project, commit: created.start });
+  return created;
+}
 
 test("the template needs no project record", async (context) => {
   const { template } = await createProject(context);
@@ -20,13 +39,7 @@ test("the template needs no project record", async (context) => {
 });
 
 test("reasons match changes to shipped starter files, including deletions", async (context) => {
-  const { project } = await createProject(context);
-  await write(project, {
-    "scripts/template-paths.json": json({
-      ...TEMPLATE_PATHS,
-      sharedStarter: ["src/"],
-    }),
-  });
+  const { project } = await starterProject(context);
   assert.equal(checkSharedStarter(project), 0);
   await write(project, {
     "src/app.txt": "project change\n",
@@ -46,14 +59,8 @@ test("reasons match changes to shipped starter files, including deletions", asyn
 });
 
 test("invalid, empty and non-starter reasons fail", async (context) => {
-  const { project } = await createProject(context);
-  await write(project, {
-    "scripts/template-paths.json": json({
-      ...TEMPLATE_PATHS,
-      sharedStarter: ["src/"],
-    }),
-    "src/app.txt": "changed",
-  });
+  const { project } = await starterProject(context);
+  await write(project, { "src/app.txt": "changed" });
   for (const record of [
     [],
     { "src/app.txt": " " },
@@ -69,12 +76,8 @@ test("invalid, empty and non-starter reasons fail", async (context) => {
 });
 
 test("ownPaths retain their existing reason instead of a starter reason", async (context) => {
-  const { project, start, template } = await createProject(context);
+  const { project, start, template } = await starterProject(context);
   await write(project, {
-    "scripts/template-paths.json": json({
-      ...TEMPLATE_PATHS,
-      sharedStarter: ["src/"],
-    }),
     "src/app.txt": "changed",
     "template-version.json": json({
       template,
@@ -92,7 +95,7 @@ const makeBlob = (content: unknown) => ({
 });
 
 test("protected CI checks reasons even for a maintainer's pull request", async (context) => {
-  const { project, start, template } = await createProject(context);
+  const { project, start, template } = await starterProject(context);
   const repository = "example/project";
   const routes = `repos/${repository}`;
   const version = { template, commit: start, skipped: [] };
@@ -107,16 +110,21 @@ test("protected CI checks reasons even for a maintainer's pull request", async (
           sha: "version",
           type: "blob",
         },
+        {
+          path: "template-baseline.json",
+          mode: "100644",
+          sha: "baseline",
+          type: "blob",
+        },
         { path: "src/app.txt", mode: "100644", sha: "changed", type: "blob" },
       ],
     },
     [`${routes}/git/blobs/version`]: makeBlob(version),
+    [`${routes}/git/blobs/baseline`]: makeBlob(
+      baselineAt({ root: project, commit: start }),
+    ),
   };
   await write(project, {
-    "scripts/template-paths.json": json({
-      ...TEMPLATE_PATHS,
-      sharedStarter: ["src/"],
-    }),
     "event.json": json({
       repository: { full_name: repository },
       pull_request: { number: 7, user: { login: "Owner" }, labels: [] },
@@ -200,138 +208,84 @@ test("protected CI checks reasons even for a maintainer's pull request", async (
   const stale = run();
   assert.equal(stale.status, 1, stale.stdout + stale.stderr);
   assert.match(stale.stderr, /file is unchanged/);
+  tree.tree = tree.tree.filter(
+    ({ path: filename }) => filename !== "template-baseline.json",
+  );
+  await write(project, { "answers.json": json(answers) });
+  const withoutList = run();
+  assert.equal(withoutList.status, 1, withoutList.stdout + withoutList.stderr);
+  assert.match(withoutList.stderr, /template-baseline\.json is missing/);
 });
 
-test("fetches a missing template baseline before checking reasons", async (context) => {
-  const { project, template } = await createProject(context);
-  const baseline = await templateCommit({
-    template,
-    message: "Change the template starter",
-    files: { "src/app.txt": "new baseline\n" },
-  });
-  await write(project, {
-    "scripts/template-paths.json": json({
-      ...TEMPLATE_PATHS,
-      sharedStarter: ["src/"],
-    }),
-    "template-version.json": json({ template, commit: baseline, skipped: [] }),
-    [STARTER_REASONS]: json({ "src/app.txt": "Keep the project entry point." }),
-  });
-  assert.equal(checkSharedStarter(project), 1);
-  assert.equal(git(project, "rev-parse", `${baseline}^{commit}`), baseline);
+test("a missing list fails, and names the sync", async (context) => {
+  const { project } = await starterProject(context);
+  await rm(path.join(project, "template-baseline.json"));
+  assert.throws(
+    () => checkSharedStarter(project),
+    /template-baseline\.json is missing\. Run a template sync/,
+  );
 });
 
-test("ordinary CI skips only an unavailable baseline without credentials", async (context) => {
-  const { project } = await createProject(context);
-  await write(project, {
-    "template-version.json": json({
-      template: path.join(project, "missing-template"),
-      commit: "a".repeat(40),
-      skipped: [],
-    }),
-  });
-  const run = (environment: Record<string, string>) =>
-    spawnSync(process.execPath, ["scripts/check-starter.ts"], {
-      cwd: project,
-      encoding: "utf8",
-      env: {
-        ...GIT_ENVIRONMENT,
-        TEMPLATE_READ_TOKEN: "",
-        GH_TOKEN: "",
-        TEMPLATE_SYNC_VERIFY_COMMIT: "",
-        GITHUB_ACTIONS: "true",
-        GITHUB_EVENT_NAME: "pull_request",
-        ...environment,
-      },
-    });
-  const skipped = run({});
-  assert.equal(skipped.status, 0, skipped.stderr);
-  assert.match(skipped.stdout, /::notice.*Skipped check:starter-reasons/);
-  assert.match(skipped.stdout, /protected Template-owned files workflow/);
-  assert.doesNotMatch(skipped.stdout, /Checked reasons/);
-  for (const environment of [
-    { GITHUB_ACTIONS: "false" },
-    { GITHUB_EVENT_NAME: "pull_request_target" },
-    { TEMPLATE_READ_TOKEN: "test-token" },
-    { GH_TOKEN: "test-token" },
-    { TEMPLATE_SYNC_VERIFY_COMMIT: "a".repeat(40) },
-  ]) {
-    const failed = run(environment);
-    assert.equal(failed.status, 1, failed.stdout + failed.stderr);
-    assert.doesNotMatch(failed.stdout, /::notice/);
-  }
-});
-
-test("CI runs the full check with a local or reachable baseline", async (context) => {
-  const { project, template, start } = await createProject(context);
-  const baseline = await templateCommit({
+test("a list of another template commit fails", async (context) => {
+  const { project, template } = await starterProject(context);
+  const later = await templateCommit({
     template,
     message: "Change the starter",
     files: { "src/app.txt": "new baseline\n" },
   });
-  for (const commit of [start, baseline]) {
-    await write(project, {
-      "scripts/template-paths.json": json({
-        ...TEMPLATE_PATHS,
-        sharedStarter: ["src/"],
-      }),
-      "template-version.json": json({ template, commit, skipped: [] }),
-      "src/app.txt": "project change\n",
-    });
-    const result = spawnSync(process.execPath, ["scripts/check-starter.ts"], {
-      cwd: project,
-      encoding: "utf8",
-      env: {
-        ...GIT_ENVIRONMENT,
-        GITHUB_ACTIONS: "true",
-        GITHUB_EVENT_NAME: "pull_request",
-        TEMPLATE_READ_TOKEN: "",
-        GH_TOKEN: "",
-        TEMPLATE_SYNC_VERIFY_COMMIT: "",
-      },
-    });
-    assert.equal(result.status, 1, result.stdout + result.stderr);
-    assert.match(result.stderr, /src\/app.txt: Record why/);
-    assert.doesNotMatch(result.stdout, /::notice/);
-  }
+  await write(project, {
+    "template-version.json": json({ template, commit: later, skipped: [] }),
+  });
+  assert.throws(
+    () => checkSharedStarter(project),
+    /lists the files of template commit [0-9a-f]{40}, but template-version\.json records/,
+  );
 });
 
-test("a token fetch uses HTTPS for GitHub SSH template URLs", async (context) => {
-  for (const url of [
-    "git@github.com:example/template.git",
-    "ssh://git@github.com/example/template.git",
-  ]) {
-    const { project, template } = await createProject(context);
-    const baseline = await templateCommit({
-      template,
-      message: "Add a baseline",
-      files: { "new.txt": "baseline\n" },
-    });
-    // Only the HTTPS URL can reach this local repository.
-    git(
-      project,
-      "config",
-      `url.${template}.insteadOf`,
-      "https://github.com/example/template.git",
-    );
-    await write(project, {
-      "template-version.json": json({
-        template: url,
-        commit: baseline,
-        skipped: [],
-      }),
-    });
-    const result = spawnSync(process.execPath, ["scripts/check-starter.ts"], {
+test("the command line check needs no template access", async (context) => {
+  const { project } = await starterProject(context);
+  // Without the template remote, only the list can give the baseline.
+  git(project, "remote", "remove", "template");
+  await write(project, { "src/app.txt": "project change\n" });
+  const run = () =>
+    spawnSync(process.execPath, ["scripts/check-starter.ts"], {
       cwd: project,
       encoding: "utf8",
-      env: {
-        ...GIT_ENVIRONMENT,
-        TEMPLATE_READ_TOKEN: "test-token",
-        TEMPLATE_SYNC_VERIFY_COMMIT: "",
-      },
+      env: { ...GIT_ENVIRONMENT, TEMPLATE_SYNC_VERIFY_COMMIT: "" },
     });
-    assert.equal(result.status, 0, result.stdout + result.stderr);
-    assert.match(result.stdout, /Checked reasons/);
-    assert.equal(git(project, "rev-parse", `${baseline}^{commit}`), baseline);
-  }
+  const missing = run();
+  assert.equal(missing.status, 1, missing.stdout + missing.stderr);
+  assert.match(missing.stderr, /src\/app.txt: Record why/);
+  await write(project, {
+    [STARTER_REASONS]: json({
+      "src/app.txt": "Use the project's entry point.",
+    }),
+  });
+  const recorded = run();
+  assert.equal(recorded.status, 0, recorded.stdout + recorded.stderr);
+  assert.match(recorded.stdout, /Checked reasons for 1 changed/);
+});
+
+test("a sync compares with its target commit from Git", async (context) => {
+  const { project, template } = await starterProject(context);
+  const tip = await templateCommit({
+    template,
+    message: "Change the starter",
+    files: { "src/app.txt": "new baseline\n" },
+  });
+  assert.throws(
+    () => checkSharedStarter(project, tip),
+    /does not have the template commit/,
+  );
+  git(project, "fetch", "--quiet", "template");
+  // The project has the old text, so it differs from the target commit.
+  assert.throws(
+    () => checkSharedStarter(project, tip),
+    /src\/app.txt: Record why/,
+  );
+  await write(project, { "src/app.txt": "new baseline\n" });
+  assert.equal(checkSharedStarter(project, tip), 0);
+  assert.deepEqual(baselineAt({ root: project, commit: tip }).files, {
+    "src/app.txt": `100644 ${git(project, "rev-parse", `${tip}:src/app.txt`)}`,
+  });
 });

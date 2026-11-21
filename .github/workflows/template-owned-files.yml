@@ -56,5 +56,4 @@ jobs:
         run: node scripts/check-template-owned-files.ts
         env:
           GH_TOKEN: ${{ github.token }}
-          TEMPLATE_READ_TOKEN: ${{ secrets.TEMPLATE_READ_TOKEN }}
           TEMPLATE_MAINTAINERS: ${{ vars.TEMPLATE_MAINTAINERS }}

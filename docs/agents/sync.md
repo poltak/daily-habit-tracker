@@ -92,16 +92,27 @@ paths as keys and reasons as string values, for example:
 }
 ```
 
-`pnpm run check:starter-reasons` compares these files with the template commit
-in `template-version.json`. It rejects missing or empty reasons and entries
-for unchanged files. `pnpm run check` and the "Template-owned files" CI check
-run it. CI reads the pull request's files without running its code, also
-when a maintainer approves protected changes. The template itself needs no
-record. Read each reason during a sync conflict and update it after the sync.
-The sync's `verify` and `finish` steps compare with its target commit before
-the version record advances. `start-project` records its setup changes.
-New project files need no entry. `templateOwned` files still require a sync
-or an approved `ownPaths` entry.
+`pnpm run check:starter-reasons` compares these files with
+`template-baseline.json`. That list has the mode and the blob hash of each
+`sharedStarter` file at the template commit in `template-version.json`. The
+template repository can be private, and the CI of a project cannot read it,
+so the check reads the list and not the template. The sync's `finish` step
+and `start-project` write the list. To find the starter files that the
+project changed, run `pnpm run check:starter-reasons`. Do not read the list.
+The check fails when the list is missing, or when it names a different
+commit than `template-version.json`. Run a sync to write the list again.
+A pull request that changes the list needs the approval of a maintainer, as
+a change to `template-version.json` does.
+
+The check rejects missing or empty reasons and entries for unchanged files.
+`pnpm run check` and the "Template-owned files" CI check run it. CI reads the
+pull request's files without running its code, also when a maintainer
+approves protected changes. The template itself needs no record. Read each
+reason during a sync conflict and update it after the sync. The sync's
+`verify` and `finish` steps compare with the target commit of the sync, which
+the clone has from the sync, before the version record advances.
+`start-project` records its setup changes. New project files need no entry.
+`templateOwned` files still require a sync or an approved `ownPaths` entry.
 
 `templateOwned` in
 [`scripts/template-paths.json`](../../scripts/template-paths.json) lists the
@@ -135,9 +146,7 @@ files are the project's own, but they can loosen a rule. `reversals.md` in
 [Reverse a decision](README.md#reverse-a-decision).
 
 Set the maintainer variable and the approval label on GitHub one time,
-after the first push. A project with a private template also needs the
-`TEMPLATE_READ_TOKEN` repository secret. See
-[Private template access in CI](#private-template-access-in-ci).
+after the first push.
 
 ```sh
 gh variable set TEMPLATE_MAINTAINERS --body "<login>,<login>"
@@ -259,28 +268,8 @@ back, delete its entry. Later template changes then reach the path, and the
 changes that the project left out do not, so copy the file from the template
 first.
 
-## Private template access in CI
+### Old sync checks
 
-The protected workflow uses `gh auth git-credential` when it fetches a missing
-baseline commit. For a private template, set the project repository secret
-`TEMPLATE_READ_TOKEN` to a token with Contents read access to the template.
-The fetch uses that token only for Git authentication. Pull request API calls
-still use the workflow token. For a public template, no extra token is needed.
-
-Set this secret in each project repository. The token needs Contents read
-access to the private template repository. A token fetch changes a GitHub SSH
-URL to HTTPS. It does not change the URL in `template-version.json`.
-
-The Checks job in `ci.yml` gets no secret. It runs
-`check:starter-reasons` when the baseline is local or a fetch succeeds.
-If the baseline is missing and a fetch without a token fails, the command
-prints a notice and skips. The protected "Template-owned files" workflow
-still checks the pull request's starter reasons with the token. It reads
-the pull request as data and never runs its code. A missing token or a
-failed fetch makes that protected check fail.
-
-Local checks and sync verification do not skip. Run them with access to the
-template. Sync commands also need access to the template remote.
 The current template has no `template:check-scripts` command or
 `template:sync` check in `pnpm run check`. If a project still has those old
 checks, remove them when it takes the current scripts and package scripts

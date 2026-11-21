@@ -128,14 +128,3 @@ the checks job of CI run each of them, because each is a `check:` script.
   `pnpm run check:file-size --update`, which only makes the baseline smaller.
   `--update --accept-growth` writes larger sizes and new files. Only a person
   decides that.
-
-## Private template baselines
-
-No job in `ci.yml` gets `TEMPLATE_READ_TOKEN`. A project's starter reason
-check skips with a notice only when its baseline is missing and a fetch
-without a token fails. An available baseline still gets the full check.
-The protected "Template-owned files" workflow runs on GitHub's runners and
-checks pull request reasons with the token, even for approved changes.
-Set the `TEMPLATE_READ_TOKEN` repository secret in each project with a private
-template. Give it Contents read access to the template repository. See
-[Private template access in CI](sync.md#private-template-access-in-ci).

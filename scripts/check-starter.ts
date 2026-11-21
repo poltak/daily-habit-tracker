@@ -1,17 +1,50 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync, realpathSync } from "node:fs";
+import {
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { matchesPath, PATHS_FILE, VERSION_FILE } from "./template-files.ts";
+import {
+  BASELINE_FILE,
+  PATHS_FILE,
+  VERSION_FILE,
+  formatted,
+  matchesPath,
+} from "./template-files.ts";
 import type { VersionFile } from "./template-files.ts";
 
 export const STARTER_REASONS = "docs/agents/project/template-changes.json";
 
-function git(root: string, ...args: string[]) {
+/**
+ * The `sharedStarter` files of one template commit. Each value is the mode
+ * and the blob hash of the file, as `git ls-tree` and the trees of the GitHub
+ * API give them, for example `100644 3b18e5…`.
+ */
+export interface Baseline {
+  commit: string;
+  files: Record<string, string>;
+}
+
+const RUN_SYNC = `Run a template sync, as docs/agents/sync.md says. Its \`finish\` step writes ${BASELINE_FILE}.`;
+
+function git(
+  root: string,
+  args: string[],
+  environment: NodeJS.ProcessEnv = process.env,
+  input?: string,
+) {
   return execFileSync("git", args, {
     cwd: root,
     encoding: "utf8",
+    env: environment,
+    input,
     maxBuffer: 32 * 1024 * 1024,
     stdio: "pipe",
   });
@@ -36,68 +69,131 @@ function api(route: string) {
   );
 }
 
-class TemplateBaselineUnavailable extends Error {}
-
-function templateTree(root: string, version: VersionFile): Map<string, string> {
-  if (!/^[a-f0-9]{40}$/.test(version.commit)) {
+/**
+ * The baseline at a template commit that this clone has. Only a sync and
+ * `start-project` call it, because they have the template commit. The
+ * project's `sharedStarter` list selects the files. A sync takes that list
+ * from the template, so it is the same list as at the commit.
+ */
+export function baselineAt({
+  root,
+  commit,
+}: {
+  root: string;
+  commit: string;
+}): Baseline {
+  try {
+    git(root, ["cat-file", "-e", `${commit}^{commit}`]);
+  } catch {
     throw new Error(
-      `${VERSION_FILE}: commit must be a full template commit hash.`,
+      `This clone does not have the template commit ${commit}. Fetch the template, and run the command again.`,
     );
   }
-  try {
-    git(root, "cat-file", "-e", `${version.commit}^{commit}`);
-  } catch {
-    if (!version.template || version.template.startsWith("-")) {
-      throw new Error(
-        `${VERSION_FILE}: template must name the template repository.`,
-      );
-    }
-    const token = process.env.TEMPLATE_READ_TOKEN || process.env.GH_TOKEN;
-    const url = token
-      ? version.template
-          .replace(/^git@github\.com:/, "https://github.com/")
-          .replace(/^ssh:\/\/git@github\.com\//, "https://github.com/")
-      : version.template;
-    try {
-      execFileSync(
-        "git",
-        [
-          "-c",
-          "credential.helper=",
-          "-c",
-          "credential.helper=!gh auth git-credential",
-          "fetch",
-          "--no-tags",
-          url,
-          version.commit,
-        ],
-        {
-          cwd: root,
-          stdio: "pipe",
-          env: {
-            ...process.env,
-            GH_TOKEN: token,
-            GIT_TERMINAL_PROMPT: "0",
-          },
-        },
-      );
-    } catch (error) {
-      throw new TemplateBaselineUnavailable(
-        "Cannot fetch the template baseline. Check template access and TEMPLATE_READ_TOKEN.",
-        { cause: error },
-      );
+  const paths = starterPaths(root);
+  const files: Record<string, string> = {};
+  for (const entry of git(root, ["ls-tree", "-r", "-z", commit])
+    .split("\0")
+    .filter(Boolean)) {
+    const [metadata = "", file = ""] = entry.split("\t");
+    const [mode, , sha] = metadata.split(" ");
+    if (paths.some((pattern) => matchesPath({ entry: pattern, file }))) {
+      files[file] = `${mode} ${sha}`;
     }
   }
-  return new Map(
-    git(root, "ls-tree", "-r", "-z", version.commit)
-      .split("\0")
-      .filter(Boolean)
-      .map((entry) => {
-        const [metadata, filename] = entry.split("\t");
-        const [mode, , sha] = metadata!.split(" ");
-        return [filename!, `${mode} ${sha}`];
-      }),
+  return { commit, files };
+}
+
+export async function writeBaseline({
+  root,
+  commit,
+}: {
+  root: string;
+  commit: string;
+}) {
+  const file = path.join(root, BASELINE_FILE);
+  writeFileSync(
+    file,
+    await formatted({
+      file,
+      text: `${JSON.stringify(baselineAt({ root, commit }), null, 2)}\n`,
+    }),
   );
+}
+
+function parseBaseline({
+  text,
+  version,
+}: {
+  text: string | undefined;
+  version: VersionFile;
+}): Baseline {
+  if (text === undefined) {
+    throw new Error(`${BASELINE_FILE} is missing. ${RUN_SYNC}`);
+  }
+  const baseline = JSON.parse(text) as Partial<Baseline>;
+  if (
+    typeof baseline.commit !== "string" ||
+    !baseline.files ||
+    typeof baseline.files !== "object" ||
+    Array.isArray(baseline.files) ||
+    !Object.values(baseline.files).every((value) => typeof value === "string")
+  ) {
+    throw new Error(
+      `${BASELINE_FILE} must have "commit" and "files". ${RUN_SYNC}`,
+    );
+  }
+  if (baseline.commit !== version.commit) {
+    throw new Error(
+      `${BASELINE_FILE} lists the files of template commit ${baseline.commit}, but ${VERSION_FILE} records ${version.commit}. ${RUN_SYNC}`,
+    );
+  }
+  return baseline as Baseline;
+}
+
+const shippedFiles = (baseline: Baseline, version: VersionFile) =>
+  new Set(
+    Object.keys(baseline.files).filter(
+      (file) =>
+        !version.ownPaths?.some(({ path: entry }) =>
+          matchesPath({ entry, file }),
+        ),
+    ),
+  );
+
+/**
+ * The mode and the blob hash of each file in the working tree, as `git add`
+ * would record them. A temporary index keeps the project's index as it is. A
+ * deleted file is not in the result.
+ */
+function workingTree(root: string, files: string[]): Map<string, string> {
+  const directory = mkdtempSync(path.join(os.tmpdir(), "starter-index-"));
+  try {
+    const environment = {
+      ...process.env,
+      GIT_INDEX_FILE: path.join(directory, "index"),
+    };
+    git(root, ["read-tree", "HEAD"], environment);
+    git(
+      root,
+      ["update-index", "--add", "--remove", "-z", "--stdin"],
+      environment,
+      files.map((file) => `${file}\0`).join(""),
+    );
+    const wanted = new Set(files);
+    const entries = new Map<string, string>();
+    for (const entry of git(root, ["ls-files", "-s", "-z"], environment)
+      .split("\0")
+      .filter(Boolean)) {
+      const [metadata = "", file = ""] = entry.split("\t");
+      const [mode, sha] = metadata.split(" ");
+      if (wanted.has(file)) {
+        entries.set(file, `${mode} ${sha}`);
+      }
+    }
+    return entries;
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
 }
 
 function validateReasons(
@@ -138,40 +234,29 @@ function validateReasons(
   return changed.size;
 }
 
+/**
+ * Compares the working tree with the baseline list. A sync gives the commit
+ * that it reaches, because the list and the version file still name the old
+ * commit until `finish`. The sync has that commit, so the check reads it
+ * from Git.
+ */
 export function checkSharedStarter(root: string, templateCommit?: string) {
   const versionFile = path.join(root, VERSION_FILE);
   if (!existsSync(versionFile)) {
     return 0;
   }
   const version = JSON.parse(readFileSync(versionFile, "utf8")) as VersionFile;
-  if (templateCommit) {
-    version.commit = templateCommit;
-  }
-  const paths = starterPaths(root);
-  const shipped = new Set(
-    [...templateTree(root, version).keys()].filter(
-      (file) =>
-        paths.some((entry) => matchesPath({ entry, file })) &&
-        !version.ownPaths?.some(({ path: entry }) =>
-          matchesPath({ entry, file }),
-        ),
-    ),
-  );
+  const listFile = path.join(root, BASELINE_FILE);
+  const baseline = templateCommit
+    ? baselineAt({ root, commit: templateCommit })
+    : parseBaseline({
+        text: existsSync(listFile) ? readFileSync(listFile, "utf8") : undefined,
+        version,
+      });
+  const shipped = shippedFiles(baseline, version);
+  const current = workingTree(root, [...shipped]);
   const changed = new Set(
-    shipped.size
-      ? git(
-          root,
-          "diff",
-          "--no-renames",
-          "--name-only",
-          "-z",
-          version.commit,
-          "--",
-          ...shipped,
-        )
-          .split("\0")
-          .filter(Boolean)
-      : [],
+    [...shipped].filter((file) => baseline.files[file] !== current.get(file)),
   );
   const record = path.join(root, STARTER_REASONS);
   return validateReasons(
@@ -228,22 +313,13 @@ export function checkPullSharedStarter(
     throw new Error(`The project pull request must keep ${VERSION_FILE}.`);
   }
   const version = JSON.parse(versionText) as VersionFile;
-  const baseline = templateTree(root, version);
-  const paths = starterPaths(root);
-  const shipped = new Set(
-    [...baseline.keys()].filter(
-      (file) =>
-        paths.some((entry) => matchesPath({ entry, file })) &&
-        !version.ownPaths?.some(({ path: entry }) =>
-          matchesPath({ entry, file }),
-        ),
-    ),
-  );
+  const baseline = parseBaseline({ text: read(BASELINE_FILE), version });
+  const shipped = shippedFiles(baseline, version);
   const current = new Map(
     tree.tree.map((entry) => [entry.path, `${entry.mode} ${entry.sha}`]),
   );
   const changed = new Set(
-    [...shipped].filter((file) => baseline.get(file) !== current.get(file)),
+    [...shipped].filter((file) => baseline.files[file] !== current.get(file)),
   );
   return validateReasons(shipped, changed, read(STARTER_REASONS));
 }
@@ -264,20 +340,7 @@ if (
     );
     console.log(`Checked reasons for ${count} changed shared starter files.`);
   } catch (error) {
-    if (
-      error instanceof TemplateBaselineUnavailable &&
-      process.env.GITHUB_ACTIONS === "true" &&
-      process.env.GITHUB_EVENT_NAME !== "pull_request_target" &&
-      !process.env.TEMPLATE_READ_TOKEN &&
-      !process.env.GH_TOKEN &&
-      !process.env.TEMPLATE_SYNC_VERIFY_COMMIT
-    ) {
-      console.log(
-        "::notice title=Template baseline unavailable::Skipped check:starter-reasons because the template baseline is not local and the fetch failed without a token. The protected Template-owned files workflow checks pull requests with TEMPLATE_READ_TOKEN. Set that secret in this project repository, or run pnpm run check:starter-reasons locally with template access.",
-      );
-    } else {
-      console.error(error instanceof Error ? error.message : String(error));
-      process.exitCode = 1;
-    }
+    console.error(error instanceof Error ? error.message : String(error));
+    process.exitCode = 1;
   }
 }

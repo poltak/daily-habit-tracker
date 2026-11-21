@@ -37,10 +37,15 @@ export interface GitResult {
 }
 
 export const VERSION_FILE = "template-version.json";
+// The mode and the blob hash of each `sharedStarter` file at the template
+// commit of the version file. The template can be private, and a project's CI
+// cannot read it, so the starter check compares with this list.
+export const BASELINE_FILE = "template-baseline.json";
 // `ownPaths` turns off the two checks for a file, so the checks also cover this
 // list of files. In a project, an agent or a pull request changes them only
-// with a person's approval.
-export const GUARDED_FILES: string[] = [VERSION_FILE];
+// with a person's approval. A pull request that changes the baseline can make
+// its own starter changes look unchanged.
+export const GUARDED_FILES: string[] = [VERSION_FILE, BASELINE_FILE];
 // The template and each project that turned on beads have issues of their own
 // in this directory.
 const ISSUES_DIRECTORY = ".beads/";

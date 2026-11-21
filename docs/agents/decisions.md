@@ -22,9 +22,12 @@ See [optimistic UI](optimistic-ui.md).
 `docs/agents/project/template-changes.json` maps each changed shared starter
 file to its reason. These are editable project decisions, so they belong
 beside project documentation, not in the sync tool's version record. Checks
-compare files with the recorded template commit. They reject missing reasons
-and reasons for unchanged files. Protected CI reads pull request blobs, never
-its code. A sync reads and updates each reason to preserve project behavior.
+compare files with `template-baseline.json`, the list of the shared starter
+files at the recorded template commit. The template repository is private,
+and a fetch of it in CI needed a token in each project, so each project
+keeps the list. The checks reject missing reasons and reasons for unchanged
+files. Protected CI reads pull request blobs, never its code. A sync reads and
+updates each reason to preserve project behavior.
 
 ## Supply standard audio parts over audiocn logic
 

@@ -11,6 +11,7 @@ import {
   readProjectFile,
   short,
   createProject,
+  TEMPLATE_PATHS,
 } from "./sync-template-fixtures.ts";
 
 test("commits the lockfile and the new template version, one time", async (context) => {
@@ -144,4 +145,57 @@ test("runs a check only when the project took a template commit", async (context
 
   assert.equal(taken.status, 0, taken.output);
   assert.equal(await readProjectFile(project, "check-ran"), "");
+});
+
+test("writes the baseline list in the commit of the version", async (context) => {
+  const { template, project } = await createProject(context);
+  const tip = await templateCommit({
+    template,
+    message: "Make src a shared starter directory",
+    files: {
+      "scripts/template-paths.json": json({
+        ...TEMPLATE_PATHS,
+        sharedStarter: ["src/"],
+      }),
+      "src/app.txt": "one\ntwo\nthree\nfour\n",
+    },
+  });
+  sync(project, "plan");
+  sync(project, "apply");
+
+  const result = sync(project, "finish");
+
+  assert.equal(result.status, 0, result.output);
+  assert.deepEqual(
+    JSON.parse(await readProjectFile(project, "template-baseline.json")),
+    {
+      commit: tip,
+      files: {
+        "src/app.txt": `100644 ${git(project, "rev-parse", `${tip}:src/app.txt`)}`,
+      },
+    },
+  );
+  assert.equal(
+    git(project, "show", "--name-only", "--format=", "HEAD"),
+    "template-baseline.json\ntemplate-version.json",
+  );
+  assert.equal(git(project, "status", "--porcelain"), "");
+});
+
+test("writes a missing baseline list when the project is up to date", async (context) => {
+  const { project, start } = await createProject(context);
+  git(project, "rm", "--quiet", "template-baseline.json");
+  commit(project, "Remove the baseline list");
+  sync(project, "plan");
+  sync(project, "apply");
+
+  const result = sync(project, "finish");
+
+  assert.equal(result.status, 0, result.output);
+  assert.match(result.output, /Committed template-baseline\.json/);
+  assert.deepEqual(
+    JSON.parse(await readProjectFile(project, "template-baseline.json")),
+    { commit: start, files: {} },
+  );
+  assert.equal(git(project, "status", "--porcelain"), "");
 });

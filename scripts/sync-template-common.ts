@@ -56,8 +56,8 @@ export const USAGE = `Usage: pnpm run template:sync <command>
   own <path> [<path> ...] -- <reason>
                             Take paths over from the template, in a terminal.
   verify <${Object.keys(CHECKS).join("|")}>
-  finish                    Check the owned files, then commit the lockfile and
-                            the template version.`;
+  finish                    Check the owned files, then commit the lockfile,
+                            the template version, and the baseline list.`;
 
 /** The lists of `scripts/template-paths.json` that a sync reads. */
 export interface TemplatePaths {
