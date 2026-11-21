@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { rm, writeFile } from "node:fs/promises";
+import path from "node:path";
 import test from "node:test";
 import type { TestContext } from "node:test";
 import {
@@ -260,4 +262,51 @@ test("makes no commit when the project is up to date", async (context) => {
 
   assert.equal(result.status, 0, result.output);
   assert.equal(git(project, "rev-parse", "HEAD"), head);
+});
+
+// `plan` reads the version from the working tree. When `finish` left the new
+// commit there after a failed commit, the next `finish` said that the project
+// was up to date, and the version file stayed without a commit.
+test("puts the files back when its commit fails, so that the next finish records the version", async (context) => {
+  const { template, project } = await createProject(context);
+  await write(project, { [OLD_REASONS]: json({ "src/app.txt": "A reason." }) });
+  commit(project, "Add the old reasons");
+  const tip = await templateCommit({
+    template,
+    message: "Change the application",
+    files: { "src/app.txt": "one\ntwo\nthree\nfour\n" },
+  });
+  sync(project, "plan");
+  sync(project, "apply");
+  const status = git(project, "status", "--porcelain");
+  const version = await readProjectFile(project, "template-version.json");
+  const hook = path.join(project, ".git", "hooks", "pre-commit");
+  await writeFile(
+    hook,
+    "#!/bin/sh\necho 'The hook stops the commit.'\nexit 1\n",
+    {
+      mode: 0o755,
+    },
+  );
+
+  const failed = sync(project, "finish");
+
+  assert.equal(failed.status, 1, failed.output);
+  assert.match(failed.output, /The hook stops the commit\./);
+  assert.equal(git(project, "status", "--porcelain"), status);
+  assert.equal(
+    await readProjectFile(project, "template-version.json"),
+    version,
+  );
+
+  await rm(hook);
+  const result = sync(project, "finish");
+
+  assert.equal(result.status, 0, result.output);
+  assert.equal(git(project, "status", "--porcelain"), "");
+  assert.equal((await readVersion(project)).commit, tip);
+  assert.equal(
+    git(project, "show", "--name-only", "--format=%s", "HEAD"),
+    `Record template version ${short(tip)}\n\n${OLD_REASONS}\ntemplate-version.json`,
+  );
 });

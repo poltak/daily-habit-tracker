@@ -1,5 +1,5 @@
 // The last command of a sync: compare the owned files, and record the version.
-import { writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import {
   PATHS_FILE,
@@ -203,11 +203,13 @@ export async function finish() {
   // those lists end. A project's other fields stay, also a field that this
   // script does not know.
   const { unchanged: _unchanged, conflicts = [], ...version } = plan.version;
+  const versionText = readFileSync(path.join(root, VERSION_FILE), "utf8");
   await writeVersionFile({ root, version: { ...version, commit: plan.tip } });
   read("add", "--", VERSION_FILE);
   retireStarterRecords(plan.tip);
-  git({
+  const committed = git({
     root,
+    allowFailure: true,
     args: ["commit", "--quiet", "--file=-"],
     input:
       `Record template version ${short(plan.tip)}\n\n` +
@@ -220,6 +222,30 @@ export async function finish() {
         )
         .join(""),
   });
+  if (committed.status !== 0) {
+    // `plan` reads the version from the working tree. With the new commit
+    // there, the next `finish` says that the project is up to date, and the
+    // version file stays without a commit.
+    const records = [OLD_REASONS, OLD_BASELINE].filter((file) =>
+      holds("cat-file", "-e", `HEAD:${file}`),
+    );
+    read("restore", "--staged", "--", VERSION_FILE);
+    if (records.length > 0) {
+      read(
+        "restore",
+        "--source=HEAD",
+        "--staged",
+        "--worktree",
+        "--",
+        ...records,
+      );
+    }
+    writeFileSync(path.join(root, VERSION_FILE), versionText);
+    fail(
+      `git commit failed:\n${`${committed.stdout}\n${committed.stderr}`.trim()}\n\n` +
+        `\`finish\` put back ${VERSION_FILE} as it was. Fix the cause, then run \`finish\` again.`,
+    );
+  }
   console.log(
     `The project has the template up to ${short(plan.tip)}. Push the branch when it is ready.`,
   );
