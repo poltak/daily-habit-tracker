@@ -15,9 +15,10 @@
   while validation, handlers, and error mapping still run. A test can then
   assert on UI Logic state and on database rows together.
 - **Vitest tests do not render components.** Behavior lives in UI Logic, so a
-  rendered test adds little and is slower to write and to read. The one
-  exception is the hook that owns a Logic's lifecycle, which exists only inside
-  React.
+  rendered test adds little and is slower to write and to read. There are two
+  exceptions, because their behavior exists only inside React: the hook that
+  owns a Logic's lifecycle, and `KeepAliveOutlet`, which keeps hidden routes
+  and their effects. A browser test would be slower and less direct.
 - **Tests read the database with direct queries, not through Storage.** Storage
   has methods only for production paths. The operation under test already runs
   the production Storage code, and a direct query checks what it stored.
@@ -44,7 +45,7 @@
   `authenticated: false` starts from the first snapshot, which has no session.
 - **Logic tests run in plain Node, not a simulated browser.** They need no DOM,
   and the simulated browser adds startup time to every test file. The
-  rendered tests of the `useLogic` hook opt into it.
+  rendered tests of the `useLogic` hook and of `KeepAliveOutlet` opt into it.
 - **Coverage requires only that every UI Logic function runs in a test.**
   Meeting that takes a test of each operation. We set no line or branch
   thresholds, because they reward tests written to raise a number. The same run
