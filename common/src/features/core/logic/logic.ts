@@ -391,6 +391,9 @@ export abstract class Logic<
 
     this.lifecycleState = "cleaning";
     this.abortController.abort();
+    // An onInitialize that waits in whenActive() would hold the cleanup back
+    // for good, so release it before the wait for the initialization.
+    this.releaseActiveWaiters();
     const initializationPromise = this.initializationPromise;
     const run = this.run;
     const cleanupCallbacks = this.cleanupCallbacks;

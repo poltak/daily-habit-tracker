@@ -23,6 +23,8 @@ afterEach(cleanup);
 interface PageDeps {
   pageId: string;
   trace: string[];
+  /** The initialization waits for it, and then for the route to show. */
+  gate?: Promise<void> | undefined;
 }
 
 class PageLogic extends Logic<PageDeps, { value: number }> {
@@ -42,6 +44,15 @@ class PageLogic extends Logic<PageDeps, { value: number }> {
 
   protected override async onInitialize(): Promise<void> {
     this.deps.trace.push(`init:${this.deps.pageId}`);
+    if (!this.deps.gate) {
+      return;
+    }
+    await this.deps.gate;
+    await this.whenActive();
+    if (this.signal.aborted) {
+      return;
+    }
+    this.deps.trace.push(`ready:${this.deps.pageId}`);
   }
 
   protected override onActiveChange(active: boolean): void {
@@ -53,7 +64,10 @@ class PageLogic extends Logic<PageDeps, { value: number }> {
   }
 }
 
-function setup(routeKey?: (location: Location) => string) {
+function setup(
+  routeKey?: (location: Location) => string,
+  gates = new Map<string, Promise<void>>(),
+) {
   const trace: string[] = [];
   const logics = new Map<string, PageLogic>();
   const router: { navigate?: NavigateFunction } = {};
@@ -63,7 +77,7 @@ function setup(routeKey?: (location: Location) => string) {
     const [params] = useSearchParams();
     const { logic, state } = useLogic({
       LogicClass: PageLogic,
-      deps: { pageId, trace },
+      deps: { pageId, trace, gate: gates.get(pageId) },
     });
     // Effect: gives the test the Logic of each page.
     useEffect(() => {
@@ -162,6 +176,27 @@ describe("KeepAliveOutlet", () => {
     ]);
     expect(screen.queryByText("page 2 value 0")).toEqual(null);
     expect(screen.getByText("page 1 value 0")).toBeTruthy();
+  });
+
+  it("cleans up a dropped route whose Logic waits to be active in its initialization", async () => {
+    let open = () => {};
+    const gate = new Promise<void>((resolve) => {
+      open = resolve;
+    });
+    const { trace, go } = setup(undefined, new Map([["1", gate]]));
+    await act(async () => {});
+    await go("/pages/2");
+    await act(async () => {
+      open();
+    });
+
+    for (const pageId of ["3", "4", "5", "6"]) {
+      await go(`/pages/${pageId}`);
+    }
+    await act(async () => {});
+
+    expect(trace).toContain("cleanup:1");
+    expect(trace).not.toContain("ready:1");
   });
 
   it("drops the route that a replace navigation leaves", async () => {
