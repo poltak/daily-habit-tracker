@@ -272,7 +272,8 @@ export class NotesGlobalPlugin extends LogicPlugin<
     }
   }
 
-  /** Puts `next` in place of each version that is still `current`. */
+  // A rollback compares by identity, so that it does not undo a change that
+  // a later write or a change envelope made after the optimistic update.
   private replaceNote(
     current: { opened: Note | undefined; listed: Note | undefined },
     next: { opened: Note | undefined; listed: Note | undefined },
