@@ -216,7 +216,6 @@ function verify(name: string | undefined) {
     const { status, error } = spawnSync(command, args, {
       cwd: root,
       stdio: "inherit",
-      env: { ...process.env, TEMPLATE_SYNC_VERIFY_COMMIT: plan.tip },
     });
     if (error) {
       fail(`Could not run ${command}: ${error.message}`);
