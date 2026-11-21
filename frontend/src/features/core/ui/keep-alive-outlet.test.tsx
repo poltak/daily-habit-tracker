@@ -179,7 +179,7 @@ describe("KeepAliveOutlet", () => {
   });
 
   it("cleans up a dropped route whose Logic waits to be active in its initialization", async () => {
-    let open = () => {};
+    let open: (() => void) | undefined;
     const gate = new Promise<void>((resolve) => {
       open = resolve;
     });
@@ -187,7 +187,7 @@ describe("KeepAliveOutlet", () => {
     await act(async () => {});
     await go("/pages/2");
     await act(async () => {
-      open();
+      open?.();
     });
 
     for (const pageId of ["3", "4", "5", "6"]) {
