@@ -371,8 +371,7 @@ export function useLogic<Instance extends OwnedLogic<object>>(
   const inputs = hasInputs ? options.inputs : undefined;
   // Effect: gives the inputs of each commit to the Logic before paint. It has
   // no dependency list, so that no commit is missed. It first starts a Logic
-  // that a hidden Activity stopped, because a stopped Logic takes no inputs
-  // and no subscriptions, and the observers subscribe after layout effects.
+  // that a hidden Activity stopped, because a stopped Logic takes no inputs.
   useLayoutEffect(() => {
     const owner = ownersRef.current.get(logic);
     if (owner?.stopped) {
