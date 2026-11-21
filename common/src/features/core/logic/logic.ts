@@ -379,8 +379,9 @@ export abstract class Logic<
    * as React starts the effects of a hidden Activity again when it shows it.
    * The new run waits for the cleanup to end, and has a new `signal`.
    *
-   * Only the owner calls this: `useLogic`, or a test. A call from the Logic's
-   * own methods after a cleanup starts a second run.
+   * Only the owner calls this: `useLogic` in the frontend, `initializeLogic`
+   * or a script in the backend, or a test. A call from the Logic's own
+   * methods after a cleanup starts a second run.
    */
   initialize(): Promise<void> {
     if (this.lifecycleState === "initialized") {
