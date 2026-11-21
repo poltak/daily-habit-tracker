@@ -173,14 +173,13 @@ run through.
 
 ```ts
 const signal = this.signal;
-const response = await this.deps.api.notes.$get(undefined, {
-  init: { signal },
-});
-const { notes } = await response.json();
+await this.deps.notes.ensureNote(this.deps.noteId);
 if (signal.aborted) {
   return;
 }
-this.currentInputs.onLoaded(notes);
+this.currentInputs.onLoaded(
+  this.deps.notes.state.openedNotes[this.deps.noteId],
+);
 ```
 
 A write outside the Logic is a call on `this.deps`, a call of an input
