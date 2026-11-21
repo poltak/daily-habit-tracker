@@ -70,8 +70,9 @@ function api(route: string) {
 }
 
 /**
- * The baseline at a template commit that this clone has. Only a sync and
- * `start-project` call it, because they have the template commit. The
+ * The baseline at a template commit that this clone has. Only a sync,
+ * `start-project`, and `--write-baseline` in an adoption call it, because
+ * only they have the template commit. The
  * project's `sharedStarter` list selects the files. A sync takes that list
  * from the template, so it is the same list as at the commit.
  */
