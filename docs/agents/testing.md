@@ -190,9 +190,9 @@ A few files that are not Logic classes have tests of their own:
   check, and its base URL, which each fixture sets to one value. The UI Logic
   tests cover its other behavior.
 - `latest-request.test.ts` tests a small helper that has no I/O.
-- The `use-logic*.test.tsx` files are the only Vitest tests that render
-  components, because the hook's lifecycle is only in React. Add no other
-  rendered Vitest tests; UI components hold no logic of their own.
+- The `use-logic*.test.tsx` and `keep-alive-outlet.test.tsx` files are the
+  only Vitest tests that render components, because what they test is only in
+  React. Add no other rendered Vitest tests.
 - `backend-http.test.ts` covers backend behavior that no UI Logic reaches: the
   list of public routes, the health routes, the security headers, the request
   ID and request log, the request size limit, and the answer to an unexpected
