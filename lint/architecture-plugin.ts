@@ -23,6 +23,7 @@ import {
   cacheMapReads,
   removedNames,
 } from "./api-access.ts";
+import { logicSelfInitialize } from "./logic-self-initialize.ts";
 import { logicSignal } from "./logic-signal.ts";
 import { logMessages } from "./architecture-logging.ts";
 import {
@@ -49,6 +50,7 @@ const plugin: Plugin = {
     "log-messages": logMessages,
     "logic-inputs": logicInputs,
     "logic-signal": logicSignal,
+    "logic-self-initialize": logicSelfInitialize,
     "api-writes": apiWrites,
     "api-reads": apiReads,
     "cache-map-reads": cacheMapReads,
