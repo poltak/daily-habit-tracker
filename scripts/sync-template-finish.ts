@@ -10,7 +10,10 @@ import {
 } from "./template-files.ts";
 import {
   LOCKFILE,
+  SYNC_TIP_REF,
+  TEMPLATE_BRANCH,
   changedFiles,
+  holds,
   list,
   read,
   root,
@@ -93,9 +96,32 @@ function baselineIsCurrent(commit: string): boolean {
   }
 }
 
+// `finish` records the version, so it fetches the template's branch again and
+// does not trust the ref of `plan`: a ref that something else wrote would let
+// the project record commits of an unmerged template branch.
+function requireOnTemplateBranch(plan: Plan): void {
+  const checkRef = `${SYNC_TIP_REF}-check`;
+  read(
+    "fetch",
+    "--quiet",
+    plan.remote,
+    `+refs/heads/${TEMPLATE_BRANCH}:${checkRef}`,
+  );
+  const onBranch = holds("merge-base", "--is-ancestor", plan.tip, checkRef);
+  read("update-ref", "-d", checkRef);
+  if (!onBranch) {
+    fail(
+      `Commit ${short(plan.tip)} is not in the "${TEMPLATE_BRANCH}" branch of the template. ` +
+        `A project takes template changes only from that branch. ` +
+        `Merge the template's pull request first, then run the sync again.`,
+    );
+  }
+}
+
 export async function finish() {
   const plan = loadPlan({ fetch: false });
   requireApplied({ plan, command: "finish" });
+  requireOnTemplateBranch(plan);
   checkSharedStarter(root, plan.tip);
 
   const changed = changedFiles();

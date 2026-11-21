@@ -8,6 +8,10 @@ import type { VersionFile } from "./template-files.ts";
 
 export const root = fileURLToPath(new URL("..", import.meta.url));
 export const TEMPLATE_BRANCH = "main";
+// Only the sync writes this ref, with a fetch of the template's branch. A
+// remote-tracking ref can hold another branch after any fetch, and a project
+// then records template commits that the template's main does not have.
+export const SYNC_TIP_REF = "refs/template-sync/main";
 export const LOCKFILE = "pnpm-lock.yaml";
 export const DEPENDENCY_LISTS = [
   "dependencies",

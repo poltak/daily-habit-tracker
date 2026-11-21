@@ -11,6 +11,7 @@ import {
   sameRepository,
 } from "./template-files.ts";
 import {
+  SYNC_TIP_REF,
   TEMPLATE_BRANCH,
   holds,
   list,
@@ -77,11 +78,18 @@ export function loadPlan({
   if (!remote) {
     fail("No remote has the template's URL. Run `plan` first.");
   }
-  if (fetch) {
-    read("fetch", "--quiet", remote);
+  // A step before the first plan, or a sync that an older script started, has
+  // no ref of the sync yet.
+  if (fetch || !holds("rev-parse", "--verify", "--quiet", SYNC_TIP_REF)) {
+    read(
+      "fetch",
+      "--quiet",
+      remote,
+      `+refs/heads/${TEMPLATE_BRANCH}:${SYNC_TIP_REF}`,
+    );
   }
 
-  const tipRef = `refs/remotes/${remote}/${TEMPLATE_BRANCH}`;
+  const tipRef = SYNC_TIP_REF;
   if (!holds("rev-parse", "--verify", "--quiet", `${tipRef}^{commit}`)) {
     fail(
       `The remote "${remote}" has no "${TEMPLATE_BRANCH}" branch here. Run \`plan\` first.`,

@@ -90,6 +90,36 @@ test("keeps each field of the version file, and ends the list of unchanged commi
   });
 });
 
+test("refuses to record a template commit that is not in the template's main", async (context) => {
+  const { template, project, start } = await createProject(context);
+  git(template, "switch", "--quiet", "-c", "feature");
+  const branchTip = await templateCommit({
+    template,
+    message: "Change the application on a branch",
+    files: { "src/app.txt": "one\ntwo\nthree\nfour\n" },
+  });
+  git(template, "switch", "--quiet", "main");
+  sync(project, "plan");
+  // Something other than the sync points the sync's ref at the branch.
+  git(
+    project,
+    "fetch",
+    "--quiet",
+    template,
+    "+refs/heads/feature:refs/template-sync/main",
+  );
+  assert.equal(sync(project, "apply").status, 0);
+
+  const result = sync(project, "finish");
+
+  assert.equal(result.status, 1);
+  assert.match(
+    result.output,
+    new RegExp(`Commit ${short(branchTip)} is not in the "main" branch`),
+  );
+  assert.equal((await readVersion(project)).commit, start);
+});
+
 test("refuses to finish while other changes have no commit", async (context) => {
   const { template, project, start } = await createProject(context);
   await templateCommit({
