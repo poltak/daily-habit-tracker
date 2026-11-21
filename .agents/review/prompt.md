@@ -140,7 +140,7 @@ Resolution: fix-required
 A UI Logic class that a component owns loads server data in `onInitialize()`
 or on a visit to its page, and the data has no global plugin. Each visit then
 starts with no data and shows a spinner again.
-`docs/agents/ui-logic.md` ("Server data in global plugins") says that this
+`docs/agents/ui-server-data.md` ("Server data in global plugins") says that this
 data lives in a global plugin of its feature.
 
 Do not report the Logic when a comment on the load gives one of these reasons:

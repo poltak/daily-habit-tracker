@@ -330,7 +330,7 @@ How to write a page object:
   goal, such as `signIn()`, not after the elements that it uses.
 - A locator is a field or a method that returns a Playwright `Locator`, for the
   checks of a test, such as `heading` or `userName(name)`.
-- Find elements with `getByRole`, `getByLabel`, or `getByText`. Do not use CSS,
+- Find elements with `getByRole`, which skips hidden routes. Do not use CSS,
   XPath, or test IDs. When an element has no accessible name, give it one in
   the component, such as a label. A screen reader needs it too.
 - A page object imports no application code, also not the product name. Find

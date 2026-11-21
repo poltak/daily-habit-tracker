@@ -206,9 +206,9 @@ Then add this script to the root `package.json`. `pnpm run check` runs each
 "check:project-lint": "oxlint -c .oxlintrc.project.json --deny-warnings backend frontend common"
 ```
 
-To allow more, add `lint.project.json` at the root. It adds to the lists in
-`.oxlintrc.json`, and it cannot remove a value. A project with no file has the
-template's rules. Each key is optional:
+To allow more, add `lint.project.json` at the root. It adds to the lists of
+the template's lint rules, and it cannot remove a value. A project with no
+file has the template's rules. Each key is optional:
 
 - `roles`: role directories for each feature.
 - `rolesByFeature`: role directories for one feature, such as
@@ -218,11 +218,19 @@ template's rules. Each key is optional:
   Three lint rules skip such a file.
 - `sharedFeatures`: features that each feature may import. Such a feature
   imports only `core` and `api`.
+- `noCacheRoutes`: write routes that change no cached data, each with its
+  reason. It adds to the template's list in `lint/api-route-lists.json`.
+- `localLoads`: frontend files whose Logic loads server data itself, each
+  with its reason, as [Server data in UI Logic](ui-server-data.md#where-server-data-lives)
+  says.
+- `removedNames`: names that the project deleted, which no code may use
+  again. This key makes lint stricter.
 
 An unknown key stops lint. The file has no `vendors` key, because a vendor rule
 is stricter, and it goes in the second run.
 
-These keys loosen a rule, so a person decides each change to the file.
+Each key except `removedNames` loosens a rule, so a person decides each
+change to the file.
 `personOnly` in
 [`scripts/template-paths.json`](../../scripts/template-paths.json) lists it. The
 hook and the "Template-owned files" check treat it as they treat a file from the

@@ -46,9 +46,9 @@ feature must be added to.
    test file beside it. Use the `write-integration-test` skill for the tests.
 9. Write the page component, and add its route and its navigation link in
    `frontend/src/features/core/ui/routes.tsx`.
-10. Ask: "Does a user come back to this data?" If yes, the feature gets a
-    global plugin. Follow the `notes` feature, and read
-    `docs/agents/ui-logic.md` ("Global UI state"):
+10. Give the feature a global plugin. Lint stops each API call outside a
+    `*-global-plugin.ts`. Follow the `notes` feature, and read
+    `docs/agents/ui-server-data.md`:
     - Write `ui/<feature>-global-plugin.ts` with a `CachedLoad` for each kind
       of data. It loads nothing in `onInitialize()`, and its data field is
       `null` until the first load.
@@ -56,10 +56,16 @@ feature must be added to.
     - Export the type of its reader from the feature's `types.ts`.
     - Give the reader to the page's Logic in `deps`, with
       `useGlobalReader("<feature>")`. The page's Logic keeps only form, draft,
-      and write-task state, and calls `ensure…()` on the reader.
-    - A Logic that loads its own data needs one of three reasons, and a comment
-      that says which: the data belongs to one short task, it is too large to
-      keep, or it changes faster than a cache can follow.
+      and write-task state, and holds and ensures its keys on the reader.
+    - Give each write route the `returnsChanges` middleware, and add the
+      feature's kind of entity to `backend/src/features/core/server/api-changes.ts`.
+      A write that changes no cached data goes in `noCacheRoutes` of
+      `lint.project.json`, with the reason. The route contract test fails for
+      a write route that has neither.
+    - A Logic that loads its own data needs one of three reasons: the data
+      belongs to one short task, it is too large to keep, or it changes faster
+      than a cache can follow. Say which in a comment, and add its file to
+      `localLoads` of `lint.project.json`, with the reason.
 11. If the feature has a frontend Storage or Service class, add it to
     `frontend/src/features/core/types.ts`, and construct it in
     `core/live/index.ts` and in `core/tests/index.ts`.
