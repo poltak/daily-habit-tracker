@@ -13,6 +13,12 @@ in common with the template.
 the same steps and the same result. One step needs your judgment. That step
 is a conflict that no rule of the script resolves.
 
+A sync takes commits only from the template's `main`. When the project needs
+a change of an open template pull request, merge that pull request first.
+Do not point the sync at another branch: `finish` fetches `main` again and
+refuses a commit that it does not have. The template's `main` must hold each
+commit that a project records, or the next sync of the project cannot start.
+
 ## Workflow
 
 1. Check that the working tree has no changes.

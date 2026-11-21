@@ -25,6 +25,10 @@ Read and follow @docs/agents/project/rules.md and @docs/agents/project/reversals
   skill says, so that the template learns of it. A path in `ownPaths` of
   `template-version.json` is the project's own. Only a person changes that
   list.
+- A project takes template changes only from the template's `main`, with a
+  sync. When a project needs a change of an open template pull request, merge
+  that pull request first. Do not sync from a template branch, or point the
+  sync at one.
 
 ## Start of a task
 
