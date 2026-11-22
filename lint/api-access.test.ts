@@ -119,9 +119,9 @@ test("stops the names that change envelopes replaced, and a reload after a write
   assert.deepEqual(
     only(await lint(context, files, { plugins }), "removed-names"),
     [
+      `${ui("notes-global-plugin.ts")}: architecture(removed-names)`,
+      `${ui("notes-global-plugin.ts")}: architecture(removed-names)`,
       "server/src/features/notes/handlers/notes-handlers.ts: architecture(removed-names)",
-      `${ui("notes-global-plugin.ts")}: architecture(removed-names)`,
-      `${ui("notes-global-plugin.ts")}: architecture(removed-names)`,
     ],
   );
 });

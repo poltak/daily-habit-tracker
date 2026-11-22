@@ -67,10 +67,10 @@ test("confines vendor packages to the layer that wraps them", async (context) =>
   });
 
   assert.deepEqual(problems, [
-    "server/src/features/notes/logic/notes-logic.ts: stack(vendor-imports)",
-    "server/src/features/notes/logic/notes-logic.ts: stack(vendor-imports)",
     "client/src/features/notes/ui/notes-logic.ts: stack(vendor-imports)",
     "client/src/features/notes/ui/notes-logic.ts: stack(vendor-imports)",
+    "server/src/features/notes/logic/notes-logic.ts: stack(vendor-imports)",
+    "server/src/features/notes/logic/notes-logic.ts: stack(vendor-imports)",
   ]);
 });
 

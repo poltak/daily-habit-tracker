@@ -156,9 +156,9 @@ test("gives a project that has the example each new part of the example", async 
     git(project, "show", "--name-only", "--format=", "HEAD").split("\n"),
     [
       ".agents/skills/remove-example/SKILL.md",
+      pathsFile,
       migration,
       "server/src/features/notes/new.txt",
-      pathsFile,
     ],
   );
 });

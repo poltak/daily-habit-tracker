@@ -24,7 +24,7 @@ local parts. [UI components](ui-components.md) has the rules.
 - [Error tracking](error-tracking.md): capture, private stored history, retries,
   and the one-line sidebar entry.
 - [UI components](ui-components.md): the shared components, the theme, and the
-  rules for UI. Read before writing or changing UI in `frontend`.
+  rules for UI. Read before writing or changing UI in `client/`.
 - [Optimistic UI](optimistic-ui.md): change state before async business work,
   correct failures, and show them at the place of the change.
 - [UI style guide](ui-style-guide.md): the tokens and classes that each coss
