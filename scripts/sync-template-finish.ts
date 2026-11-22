@@ -18,6 +18,7 @@ import {
   read,
   root,
   short,
+  writeTarget,
 } from "./sync-template-common.ts";
 import type {
   Plan,
@@ -174,6 +175,7 @@ export async function finish() {
 
   if (plan.tip === plan.version.commit) {
     console.log("The project is up to date with the template.");
+    recordFinalized(plan);
     return;
   }
   const labels: [PlanCommit["action"], string][] = [
@@ -246,7 +248,18 @@ export async function finish() {
         `\`finish\` put back ${VERSION_FILE} as it was. Fix the cause, then run \`finish\` again.`,
     );
   }
+  console.log(`The project has the template up to ${short(plan.tip)}.`);
+  recordFinalized(plan);
+}
+
+function recordFinalized(plan: Plan): void {
+  const finalizedHead = read("rev-parse", "HEAD");
+  writeTarget({
+    template: plan.version.template,
+    commit: plan.tip,
+    finalizedHead,
+  });
   console.log(
-    `The project has the template up to ${short(plan.tip)}. Push the branch when it is ready.`,
+    `Sync finalized locally at ${finalizedHead}. Remote E2E verification pending. Publish this final head as a draft when authorized, then run \`pnpm run template:sync verify evidence\`.`,
   );
 }

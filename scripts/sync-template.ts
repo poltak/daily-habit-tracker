@@ -1,7 +1,7 @@
 // Takes the later commits of the template into a project that started from it.
 //
-//   pnpm run template:sync plan
-//       Fetch the template. List each new commit, and what `apply` does to it.
+//   pnpm run template:sync plan [--target <SHA>]
+//       Pin a template main commit. List what `apply` does to each new commit.
 //   pnpm run template:sync apply
 //       Cherry-pick the new commits, oldest first. It stops at a conflict that
 //       no rule resolves. Resolve the conflict, then run it again.
@@ -12,8 +12,8 @@
 //       The form `own <path> <reason>` takes one path. Each later sync leaves
 //       out each template change to them. Only a person at a terminal can run
 //       this.
-//   pnpm run template:sync verify <install|check|browser|live-start>
-//       Run one check. It does nothing when the project took no commit.
+//   pnpm run template:sync verify <install|check|live-start|evidence>
+//       Local checks precede finish. Remote evidence follows final publication.
 //   pnpm run template:sync finish
 //       Compare the template-owned files with the template, then commit the
 //       lockfile and the new template version. It stops at a difference.
@@ -39,6 +39,7 @@ import {
   list,
   read,
   readStopped,
+  readTarget,
   root,
   short,
   stoppedFile,
@@ -205,7 +206,18 @@ function verify(name: string | undefined) {
   }
   const plan = loadPlan({ fetch: false });
   requireApplied({ plan, command: "verify" });
-  if (!plan.commits.some(({ action }) => action === "have")) {
+  const remote = name === "evidence" || name === "browser";
+  if (
+    remote &&
+    (plan.version.commit !== plan.tip ||
+      readTarget()?.finalizedHead !== read("rev-parse", "HEAD") ||
+      read("status", "--porcelain"))
+  ) {
+    fail(
+      "Run finish at a clean checkpoint before remote evidence verification. Publish its final head as a draft first.",
+    );
+  }
+  if (!remote && !plan.commits.some(({ action }) => action === "have")) {
     console.log(
       "The project took no template commit, so this check does not run.",
     );
@@ -228,7 +240,10 @@ function verify(name: string | undefined) {
 
 const [command, ...rest] = process.argv.slice(2);
 if (command === "plan") {
-  showPlan();
+  if (rest.length > 0 && (rest.length !== 2 || rest[0] !== "--target")) {
+    fail(USAGE);
+  }
+  showPlan(rest[1]);
 } else if (command === "apply") {
   await apply();
 } else if (command === "skip") {

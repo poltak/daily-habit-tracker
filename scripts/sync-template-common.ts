@@ -1,9 +1,9 @@
 // What the parts of `sync-template.ts` share: the constants, the Git helpers,
 // and the types of a plan.
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { VERSION_FILE, git } from "./template-files.ts";
+import { VERSION_FILE, fail, git } from "./template-files.ts";
 import type { VersionFile } from "./template-files.ts";
 
 export const root = fileURLToPath(new URL("..", import.meta.url));
@@ -45,22 +45,63 @@ export const CHECKS: Record<string, string[][]> = {
   // A template commit can change dependencies, so the lockfile can change.
   install: [["pnpm", "install", "--no-frozen-lockfile"]],
   check: [["pnpm", "run", "check"]],
-  browser: [
-    ["pnpm", "run", "test:browser:install"],
-    ["pnpm", "run", "test:browser"],
-  ],
+  evidence: [[process.execPath, "scripts/pr-ready.ts", "evidence"]],
+  browser: [[process.execPath, "scripts/pr-ready.ts", "evidence"]],
   "live-start": [["pnpm", "run", "test:live-start"]],
 };
 
 export const USAGE = `Usage: pnpm run template:sync <command>
-  plan                      List the new template commits.
+  plan [--target <SHA>]      Pin a template main commit and list its changes.
   apply                     Cherry-pick them. Run it again after a conflict.
   skip <commit> <reason>    Leave one new commit out of the project.
   own <path> [<path> ...] -- <reason>
                             Take paths over from the template, in a terminal.
   verify <${Object.keys(CHECKS).join("|")}>
   finish                    Check the owned files, then commit the lockfile
-                            and the template version.`;
+                            and the template version. Remote proof follows
+                            publication of the final draft head.`;
+
+export interface SyncTarget {
+  template: string;
+  commit: string;
+  finalizedHead?: string;
+}
+
+export const targetFile = (): string =>
+  path.resolve(
+    root,
+    read("rev-parse", "--git-path", "template-sync-target.json"),
+  );
+
+export function readTarget(): SyncTarget | undefined {
+  if (!existsSync(targetFile())) {
+    return undefined;
+  }
+  try {
+    const target = JSON.parse(readFileSync(targetFile(), "utf8")) as SyncTarget;
+    if (
+      typeof target.template !== "string" ||
+      typeof target.commit !== "string" ||
+      !/^[0-9a-f]{40}$/.test(target.commit) ||
+      (target.finalizedHead !== undefined &&
+        (typeof target.finalizedHead !== "string" ||
+          !/^[0-9a-f]{40}$/.test(target.finalizedHead)))
+    ) {
+      fail(
+        "The persisted template target is invalid. Inspect template-sync-target.json in the Git directory.",
+      );
+    }
+    return target;
+  } catch {
+    fail(
+      "The persisted template target is invalid. Inspect template-sync-target.json in the Git directory.",
+    );
+  }
+}
+
+export function writeTarget(target: SyncTarget): void {
+  writeFileSync(targetFile(), JSON.stringify(target, null, 2) + "\n");
+}
 
 /** The lists of `scripts/template-paths.json` that a sync reads. */
 export interface TemplatePaths {

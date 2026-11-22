@@ -15,25 +15,26 @@ is a conflict that no rule of the script resolves.
 
 A sync takes commits only from the template's `main`. When the project needs
 a change of an open template pull request, merge that pull request first.
-Do not point the sync at another branch: `finish` fetches `main` again and
-refuses a commit that it does not have. The template's `main` must hold each
-commit that a project records, or the next sync of the project cannot start.
+Use the approved full SHA with `plan --target <SHA>`. The script persists it
+across apply, verification, conflicts, and restarts. Later ref updates do not
+advance it. `finish` fetches `main` again to check membership, not to change
+the target. [Sync](../../../docs/agents/sync.md) documents the persisted state.
 
 ## Workflow
 
 1. Check that the working tree has no changes.
-2. Run the workflow with Swamp:
+2. Pin the approved template commit, then run the local phase with Swamp:
    ```sh
+   pnpm run template:sync plan --target <full approved SHA>
    swamp workflow run sync-template
    ```
    When Swamp is not installed, run the steps of the workflow yourself, in
    this order:
    ```sh
-   pnpm run template:sync plan
+   pnpm run template:sync plan --target <full approved SHA>
    pnpm run template:sync apply
    pnpm run template:sync verify install
    pnpm run template:sync verify check
-   pnpm run template:sync verify browser
    pnpm run template:sync verify live-start
    pnpm run template:sync finish
    ```
@@ -56,7 +57,19 @@ commit that a project records, or the next sync of the project cannot start.
    `git checkout <commit> -- <path>` with the commit that `finish` prints,
    commit the result, and run `finish` again. Use `own` only when no template
    input fits and the person agrees.
-6. Show the person the new commits. Push only when the person asks for it.
+6. Show the person the final commits and report remote verification pending.
+   `finish` must commit the lockfile and version before publication. Push and
+   publish a draft only when authorized. Draft publication does not need
+   prior E2E evidence and does not authorize readiness.
+7. After publishing that final head, consume its remote evidence:
+   ```sh
+   pnpm run template:sync verify evidence
+   ```
+   This uses authenticated read-only `gh` checks, not local E2E. Report the
+   source head and run URL. Pending, stale, missing, or failed evidence is not
+   a pass. A later source commit requires another `finish`, publication, and
+   evidence check. Do not add a source commit merely to record remote proof.
+   Making the pull request ready still needs explicit authority.
 
 ## Move project code out of newly owned files
 
@@ -183,7 +196,7 @@ the project, its data, or a secret in the issue.
 - A project can have a template commit before an older one. The change of
   the older commit can then go to only one of several equal lines, with no
   conflict. After a sync that changed a configuration file, compare the file
-  with the template's file: `git diff <template remote>/main -- <file>`.
+  with the pinned template file: `git diff <approved SHA> -- <file>`.
 - A template migration has a timestamp. The project's migrator accepts one
   that is older than a migration that already ran, so take it as it is. Do not
   rename it.

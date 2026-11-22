@@ -60,7 +60,7 @@ test("keeps project registries, vendor source and licenses through a template sy
       [ownList]: "[]\n",
     },
   });
-  sync(project, "plan");
+  sync(project, "plan", "--target", git(template, "rev-parse", "HEAD"));
   const applied = sync(project, "apply");
   assert.equal(applied.status, 0, applied.output);
   const finished = sync(project, "finish");
@@ -113,7 +113,7 @@ test("keeps project coss files and their list while protecting template coss fil
     message: "Change the template project list",
     files: { [projectList]: '["kbd"]\n' },
   });
-  sync(project, "plan");
+  sync(project, "plan", "--target", tip);
   assert.equal(sync(project, "apply").status, 0);
   const rejected = sync(project, "finish");
   assert.equal(rejected.status, 1, rejected.output);
@@ -148,7 +148,7 @@ async function createSyncedProject(context: TestContext) {
       "docs/agents/tests/a.md": "test a\n",
     },
   });
-  sync(project, "plan");
+  sync(project, "plan", "--target", git(template, "rev-parse", "HEAD"));
   assert.equal(sync(project, "apply").status, 0);
   assert.equal(sync(project, "finish").status, 0);
   assert.equal((await readVersion(project)).commit, first);
@@ -165,7 +165,7 @@ test("stops finish at an owned file that differs from the template, and goes on 
     message: "Change the last line",
     files: { [GUIDE]: "one\ntwo\nthree\nfour of the template\n" },
   });
-  sync(project, "plan");
+  sync(project, "plan", "--target", tip);
   assert.equal(sync(project, "apply").status, 0);
   const head = git(project, "rev-parse", "HEAD");
 
@@ -195,7 +195,7 @@ test("finishes when each owned file is the same as the template", async (context
       "docs/agents/tests/b.md": "test b\n",
     },
   });
-  sync(project, "plan");
+  sync(project, "plan", "--target", tip);
   assert.equal(sync(project, "apply").status, 0);
 
   const result = sync(project, "finish");
@@ -213,7 +213,7 @@ test("reports a file that only one side has in an owned directory", async (conte
     message: "Change the guide",
     files: { [GUIDE]: "one\ntwo\nthree\nfour\nfive\n" },
   });
-  sync(project, "plan");
+  sync(project, "plan", "--target", git(template, "rev-parse", "HEAD"));
   assert.equal(sync(project, "apply").status, 0);
   await rm(path.join(project, "docs/agents/tests/a.md"));
   commit(project, "Delete a test");
@@ -251,7 +251,7 @@ test("does not report a path in ownPaths", async (context) => {
     message: "Change the application",
     files: { "src/app.txt": "one\ntwo\nthree\nfour\n" },
   });
-  sync(project, "plan");
+  sync(project, "plan", "--target", tip);
   assert.equal(sync(project, "apply").status, 0);
 
   const result = sync(project, "finish");
@@ -272,7 +272,7 @@ test("does not report an owned example file after the project removed the exampl
       [GUIDE]: "one\ntwo\nthree\nfour\nfive\n",
     },
   });
-  sync(project, "plan");
+  sync(project, "plan", "--target", tip);
   assert.equal(sync(project, "apply").status, 0);
 
   const result = sync(project, "finish");

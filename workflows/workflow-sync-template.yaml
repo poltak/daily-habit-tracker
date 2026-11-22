@@ -2,6 +2,12 @@
 #
 #   swamp workflow run sync-template
 #
+# For an approved target, run `pnpm run template:sync plan --target <SHA>`
+# first. The workflow reuses that pin even when template main moves.
+# This workflow ends with local finalization, not remote verification. After
+# authorized draft publication, run `pnpm run template:sync verify evidence`.
+# That read-only step checks the final published head without another commit.
+#
 # Each step runs `scripts/sync-template.ts`, which has the logic and
 # describes each command. The `apply-commits` step fails when a template
 # commit has a conflict that no rule resolves. Resolve the conflict, stage the
@@ -12,7 +18,8 @@ id: 1e00e196-b9f6-45dc-a835-3a812817d8d8
 name: sync-template
 description: >-
   Take the later commits of the template into this project: cherry-pick each
-  new commit, run each check, and record the new template version.
+  new commit, run local checks, and finalize the pinned template version.
+  Remote verification remains pending until publication of the final head.
 version: 1
 # Swamp runs the steps of a job at the same time, and also the jobs. Each
 # `dependsOn` here makes one step or job wait for the one before it.
@@ -43,7 +50,7 @@ jobs:
             run: pnpm run template:sync apply
   # Each of these steps does nothing when the project took no commit.
   - name: verify
-    description: Run each check that CI runs.
+    description: Install dependencies and run local checks before finalization.
     dependsOn:
       - job: take
         condition:
@@ -69,21 +76,9 @@ jobs:
           methodName: execute
           inputs:
             run: pnpm run template:sync verify check
-      - name: browser-tests
-        dependsOn:
-          - step: check
-            condition:
-              type: succeeded
-        task:
-          type: model_method
-          modelType: command/shell
-          modelName: sync-template-browser-tests
-          methodName: execute
-          inputs:
-            run: pnpm run template:sync verify browser
       - name: live-start
         dependsOn:
-          - step: browser-tests
+          - step: check
             condition:
               type: succeeded
         task:
@@ -94,7 +89,7 @@ jobs:
           inputs:
             run: pnpm run template:sync verify live-start
   - name: finish
-    description: Commit the lockfile and the new template version.
+    description: Commit the lockfile and version, then report remote proof pending.
     dependsOn:
       - job: verify
         condition:

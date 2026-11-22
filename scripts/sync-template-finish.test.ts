@@ -51,7 +51,10 @@ test("commits the lockfile and the new template version, one time", async (conte
   assert.equal(git(project, "status", "--porcelain"), "");
 
   const head = git(project, "rev-parse", "HEAD");
-  assert.match(sync(project, "plan").output, /up to date with the template/);
+  assert.match(
+    sync(project, "plan").output,
+    /up to date with the template at its pinned target/,
+  );
   assert.equal(sync(project, "apply").status, 0);
   assert.equal(sync(project, "finish").status, 0);
   assert.equal(git(project, "rev-parse", "HEAD"), head);
@@ -92,7 +95,7 @@ test("keeps each field of the version file, and ends the list of unchanged commi
   });
 });
 
-test("refuses to record a template commit that is not in the template's main", async (context) => {
+test("does not apply or record an unapproved branch after the fetched ref drifts", async (context) => {
   const { template, project, start } = await createProject(context);
   git(template, "switch", "--quiet", "-c", "feature");
   const branchTip = await templateCommit({
@@ -114,12 +117,13 @@ test("refuses to record a template commit that is not in the template's main", a
 
   const result = sync(project, "finish");
 
-  assert.equal(result.status, 1);
-  assert.match(
-    result.output,
-    new RegExp(`Commit ${short(branchTip)} is not in the "main" branch`),
-  );
+  assert.equal(result.status, 0, result.output);
   assert.equal((await readVersion(project)).commit, start);
+  assert.notEqual((await readVersion(project)).commit, branchTip);
+  assert.equal(
+    await readProjectFile(project, "src/app.txt"),
+    "one\ntwo\nthree\n",
+  );
 });
 
 test("refuses to finish while other changes have no commit", async (context) => {
@@ -164,13 +168,14 @@ test("runs a check only when the project took a template commit", async (context
   assert.equal(nothingTaken.status, 0);
   assert.match(nothingTaken.output, /took no template commit/);
   await assert.rejects(readProjectFile(project, "check-ran"));
+  assert.equal(sync(project, "finish").status, 0);
 
-  await templateCommit({
+  const target = await templateCommit({
     template,
     message: "Change the application",
     files: { "src/app.txt": "one\ntwo\nthree\nfour\n" },
   });
-  sync(project, "plan");
+  sync(project, "plan", "--target", target);
   sync(project, "apply");
 
   const taken = sync(project, "verify", "check");

@@ -31,6 +31,9 @@
     "frontend/src/features/core/tests/errors-retry.test.ts"
   ],
   "projectOwned": [
+    "testing/e2e/project.ts",
+    "testing/e2e/scenarios/",
+    "testing/e2e/mobile/",
     "README.md",
     ".agents/review/project-rules.md",
     "backend/src/features/core/database/pglite-extensions.ts",
@@ -50,6 +53,17 @@
     ".agents/project-hooks/"
   ],
   "templateOwned": [
+    "e2e.config.ts",
+    "e2e.mobile.config.ts",
+    "testing/e2e/e2e.config.ts",
+    "testing/e2e/mobile.config.ts",
+    "testing/e2e/start-app.ts",
+    "scripts/e2e-*",
+    "scripts/external-http-replay.test.ts",
+    "scripts/pr-ready-ci.test.ts",
+    "scripts/sync-template-target.test.ts",
+    "frontend/src/features/core/tests/external-http-replay.ts",
+    "frontend/src/features/core/tests/external-http-replay.unit.test.ts",
     "docs/agents/decisions/",
     "docs/agents/sync.md",
     "docs/agents/optimistic-ui.md",

@@ -134,6 +134,7 @@ export const SYNC_SCRIPTS = [
   "sync-template-apply.ts",
   "sync-template-finish.ts",
   "sync-template.mjs",
+  "pr-ready.ts",
   "template-files.ts",
 ];
 

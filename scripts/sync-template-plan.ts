@@ -17,8 +17,10 @@ import {
   list,
   read,
   readStopped,
+  readTarget,
   root,
   short,
+  writeTarget,
 } from "./sync-template-common.ts";
 import type {
   Plan,
@@ -41,9 +43,11 @@ const entryFor = ({ entries, file }: { entries: string[]; file: string }) =>
 export function loadPlan({
   fetch,
   before = readStopped()?.before ?? "HEAD",
+  target,
 }: {
   fetch: boolean;
   before?: string;
+  target?: string;
 }): Plan {
   const version = readVersionFile({ root });
   if (!version) {
@@ -80,7 +84,32 @@ export function loadPlan({
   }
   // A step before the first plan, or a sync that an older script started, has
   // no ref of the sync yet.
-  if (fetch || !holds("rev-parse", "--verify", "--quiet", SYNC_TIP_REF)) {
+  const saved = readTarget();
+  if (saved && saved.template !== version.template) {
+    fail(
+      "The persisted target belongs to another template. Inspect template-sync-target.json in the Git directory.",
+    );
+  }
+  if (target !== undefined && !/^[0-9a-f]{40}$/.test(target)) {
+    fail("Use a full 40-character commit SHA with plan --target.");
+  }
+  if (
+    saved &&
+    target &&
+    target !== saved.commit &&
+    (version.commit !== saved.commit ||
+      readStopped() ||
+      read("status", "--porcelain"))
+  ) {
+    fail(
+      "Finish the pinned sync at a clean checkpoint before choosing another target.",
+    );
+  }
+  if (
+    fetch ||
+    !saved ||
+    !holds("rev-parse", "--verify", "--quiet", SYNC_TIP_REF)
+  ) {
     read(
       "fetch",
       "--quiet",
@@ -95,11 +124,22 @@ export function loadPlan({
       `The remote "${remote}" has no "${TEMPLATE_BRANCH}" branch here. Run \`plan\` first.`,
     );
   }
-  const tip = read("rev-parse", tipRef);
+  const tip = target ?? saved?.commit ?? read("rev-parse", tipRef);
+  if (
+    !holds("cat-file", "-e", `${tip}^{commit}`) ||
+    !holds("merge-base", "--is-ancestor", tip, tipRef)
+  ) {
+    fail(
+      `Commit ${short(tip)} is not in the "${TEMPLATE_BRANCH}" branch of the template.`,
+    );
+  }
   if (!holds("merge-base", "--is-ancestor", version.commit, tip)) {
     fail(
       `${VERSION_FILE} names commit ${short(version.commit)}, which is not in the "${TEMPLATE_BRANCH}" branch of the template.`,
     );
+  }
+  if (!saved || tip !== saved.commit) {
+    writeTarget({ template: version.template, commit: tip });
   }
 
   // A cherry-pick with `-x` names its source in the message. The project's
@@ -296,16 +336,27 @@ export function requireApplied({
   }
 }
 
-export function showPlan() {
-  const plan = loadPlan({ fetch: true });
+export function showPlan(target?: string) {
+  const plan = loadPlan({ fetch: true, ...(target ? { target } : {}) });
   console.log(
     `Template: ${plan.version.template} (remote "${plan.remote}", branch "${TEMPLATE_BRANCH}")`,
   );
   console.log(
     `Last template commit that this project has: ${short(plan.version.commit)} ${read("log", "-1", "--format=%s", plan.version.commit)}`,
   );
+  console.log(
+    `Pinned template target: ${plan.tip}. Later main updates do not change this target.`,
+  );
+  const latest = read("rev-parse", SYNC_TIP_REF);
+  if (latest !== plan.tip) {
+    console.log(
+      `Template main is now ${latest}. After finalizing this sync, start a separately authorized update with \`pnpm run template:sync plan --target ${latest}\`.`,
+    );
+  }
   if (plan.commits.length === 0 && plan.tip === plan.version.commit) {
-    console.log("The project is up to date with the template.");
+    console.log(
+      "The project is up to date with the template at its pinned target.",
+    );
     return;
   }
   console.log(`\nNew template commits: ${plan.commits.length}\n`);

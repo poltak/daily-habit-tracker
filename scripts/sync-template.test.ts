@@ -553,12 +553,13 @@ test(
     );
     assert.equal(git(project, "status", "--porcelain"), "");
 
-    await templateCommit({
+    assert.equal(sync(project, "finish").status, 0);
+    const nextTarget = await templateCommit({
       template,
       message: "Change the application again",
       files: { "src/app.txt": "one\ntwo\nthree\nfour\nfive\n" },
     });
-    assert.equal(sync(project, "plan").status, 0);
+    assert.equal(sync(project, "plan", "--target", nextTarget).status, 0);
     const later = sync(project, "apply");
     assert.equal(later.status, 0, later.output);
     assert.match(later.output, /took  \w{7}  Change the application again/);

@@ -6,8 +6,32 @@ names the template, and the last template commit that the project has.
 `pnpm run template:sync <command>` takes the later commits of the template
 into the project. The `sync-template` skill has the order of its commands, and
 [`scripts/sync-template.ts`](../../scripts/sync-template.ts) describes each
-one. `pnpm run template:sync plan` changes no file. It fetches the template
-and lists the new commits.
+one. `pnpm run template:sync plan --target <full SHA>` fetches template `main`,
+checks that it contains the approved commit, and pins that target in the Git
+directory's `template-sync-target.json`. It changes no source file. With no
+target and no existing pin, `plan` pins the fetched `main` tip. With an
+existing pin, it keeps that SHA, even after another fetch or a `main` update.
+
+`apply`, `verify`, and `finish` use the same pin, including after a conflict
+or a script restart. `finish` fetches `main` again to check membership, not to
+advance the target. An explicit new target requires the previous sync to
+finish at a clean checkpoint. A branch-only commit is not a valid target.
+
+Sync has two phases. First apply the changes, install dependencies, run local
+checks, then run `finish`. That step checks ownership and commits any changed
+lockfile and the template version. It records the final source head beside
+the target and reports remote verification pending. Local finalization is
+not remote verification, and cannot require proof for a commit it has yet
+to create.
+
+After authorized publication of that final head as a draft, run
+`pnpm run template:sync verify evidence`. It invokes the same authenticated,
+read-only `gh` consumer as `pnpm run pr:ready evidence`, described in
+[CI](ci.md#draft-publication-and-readiness). The compatibility command
+`verify browser` also consumes remote evidence, never local E2E. Pending,
+failed, skipped, and stale evidence fail verification. The consumer changes
+no source file and creates no commit. A later source commit or lockfile
+change requires another `finish` and evidence for the resulting head.
 
 `apply` takes the commits one at a time, and the template can have merged
 them in another order. A file from the template can then end the sync with a

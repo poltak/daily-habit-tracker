@@ -280,7 +280,7 @@ test("gives an existing project a new project-owned file, and leaves later chang
   });
 
   assert.match(
-    sync(project, "plan").output,
+    sync(project, "plan", "--target", later).output,
     new RegExp(
       `leave out\\s+${short(later)}  Change the rules\\n\\s+\\(it changes only src/rules\\.txt\\)`,
     ),
