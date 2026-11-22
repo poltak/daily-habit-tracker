@@ -114,12 +114,11 @@ shared feature for it, as [setup](setup.md#lint-rules-of-a-project) describes.
 Each feature may import a shared feature, and a shared feature imports only
 `core` and `api`.
 
-Put each test file beside the file it tests, named `<file>.test.ts`. Tests that
-span features, and the fixtures they share, live in `features/core/tests/`. A
-black box test tests a workflow, not a file. It is a `<workflow>.spec.ts` file
-in the `black-box-tests/` directory of the feature that owns the workflow,
-beside the page objects of the feature's pages. [Testing](testing.md) has the rules for
-what a test contains.
+Put useful tests beside their code as `<file>.test.ts`; no file needs a paired
+test. Cross-feature tests and shared fixtures live in `features/core/tests/`.
+New workflow tests use `<workflow>.e2e.ts` in `testing/e2e/scenarios/`. Keep
+specialized browser/build checks in the owning feature's `black-box-tests/`.
+[Testing](testing.md) defines each layer.
 
 ### `common` workspace
 

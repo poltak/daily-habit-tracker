@@ -122,8 +122,8 @@ The source is the selected branch revision. Both proofs must pass; an empty
 selection or a startup/setup error fails the job. Artifacts retain the base,
 head, selected assertion, and mutation result for seven days. Inputs pass as
 quoted environment values, not shell code. The job has no private credentials.
-It cannot replace the required PR-head baseline evidence. PR events, not this
-manual workflow, bootstrap the first infrastructure draft.
+It cannot replace the required PR-head baseline evidence. PR events collect
+baseline evidence without requiring a manual dispatch.
 
 ## Project adapters
 

@@ -35,7 +35,6 @@ the target. [Sync](../../../docs/agents/sync.md) documents the persisted state.
    pnpm run template:sync apply
    pnpm run template:sync verify install
    pnpm run template:sync verify check
-   pnpm run template:sync verify live-start
    pnpm run template:sync finish
    ```
 3. Read the plan that the first step prints. It lists each new template
@@ -203,8 +202,8 @@ the project, its data, or a secret in the issue.
 - A Better Auth update can change its tables. Compare `AuthTables` in
   `backend/src/features/auth/storage/types.ts` and the column maps in
   `backend/src/features/auth/services/better-auth-service.ts` with the new
-  schema. The
-  `verify live-start` step starts the server on a real database.
+  schema. Required remote evidence includes the live-start check against
+  a real database.
 - A project's own text in `docs/agents/decisions.md`, `docs/agents/setup.md`,
   or `docs/agents/README.md` conflicts in a sync. Those files come from the
   template. In a separate commit, move that text to `docs/agents/project/`.

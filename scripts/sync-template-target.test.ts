@@ -144,7 +144,6 @@ test("sync workflow finishes locally without requiring proof of a future commit"
     "pnpm run template:sync apply",
     "pnpm run template:sync verify install",
     "pnpm run template:sync verify check",
-    "pnpm run template:sync verify live-start",
     "pnpm run template:sync finish",
   ]);
   assert.match(workflow, /Remote verification remains pending/);

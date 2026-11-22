@@ -76,18 +76,6 @@ jobs:
           methodName: execute
           inputs:
             run: pnpm run template:sync verify check
-      - name: live-start
-        dependsOn:
-          - step: check
-            condition:
-              type: succeeded
-        task:
-          type: model_method
-          modelType: command/shell
-          modelName: sync-template-live-start
-          methodName: execute
-          inputs:
-            run: pnpm run template:sync verify live-start
   - name: finish
     description: Commit the lockfile and version, then report remote proof pending.
     dependsOn:

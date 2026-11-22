@@ -1,6 +1,4 @@
-// Makes each check of a black box test fail one time, as step 7 of the
-// write-black-box-test skill asks, because a check that cannot fail checks
-// nothing:
+// A check that cannot fail checks nothing. For legacy browser specs:
 //
 //   pnpm run test:browser:mutate <spec> [--grep <text>]
 //
