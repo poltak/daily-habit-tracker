@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 const script = fileURLToPath(
   new URL("check-vendor-source.ts", import.meta.url),
 );
-const vendor = "frontend/src/features/core/ui/vendor";
+const vendor = "client/src/features/core/ui/vendor";
 
 async function check(context: TestContext, files: Record<string, string>) {
   const root = await mkdtemp(path.join(os.tmpdir(), "vendor-source-"));

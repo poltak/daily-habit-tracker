@@ -12,7 +12,7 @@ const script = fileURLToPath(new URL("coss-style-guide.ts", import.meta.url));
 
 test("includes nested chat parts in the generated guide", async (context) => {
   const root = await fixture(context);
-  const directory = path.join(root, "frontend/src/features/core/ui/coss/chat");
+  const directory = path.join(root, "client/src/features/core/ui/coss/chat");
   await mkdir(directory);
   await writeFile(
     path.join(directory, "chat-bubble.tsx"),
@@ -112,7 +112,7 @@ export function AlertTitle() {
 async function fixture(context: TestContext): Promise<string> {
   const root = await mkdtemp(path.join(os.tmpdir(), "style-guide-"));
   context.after(() => rm(root, { recursive: true, force: true }));
-  const ui = path.join(root, "frontend/src/features/core/ui");
+  const ui = path.join(root, "client/src/features/core/ui");
   await mkdir(path.join(ui, "coss"), { recursive: true });
   await mkdir(path.join(root, "docs/agents"), { recursive: true });
   await writeFile(path.join(ui, "coss.css"), css);

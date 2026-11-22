@@ -16,7 +16,7 @@ import { buildRegistries, readRegistries } from "./check-registry.ts";
 import type { RegistryItem } from "./check-registry.ts";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
-const ui = "frontend/src/features/core/ui";
+const ui = "client/src/features/core/ui";
 
 interface BuiltItem extends RegistryItem {
   files: { path: string; target?: string; content: string }[];
@@ -206,7 +206,7 @@ test("an absent project catalog does not hide unlisted project source", async (c
 test("an older frontend registry gives exact migration paths before building", async (context) => {
   const directory = await fixture(context);
   await writeFile(
-    path.join(directory, "frontend/registry.json"),
+    path.join(directory, "client/registry.json"),
     JSON.stringify({ items: [item("old-part", "registry/audio")] }),
   );
   await assert.rejects(
@@ -214,11 +214,11 @@ test("an older frontend registry gives exact migration paths before building", a
     (error: Error) => {
       assert.match(
         error.message,
-        /frontend\/registry.json to registry.project.json at the repository root/,
+        /client\/registry.json to registry.project.json at the repository root/,
       );
       assert.match(
         error.message,
-        /ui\/registry\/<group>\/ to frontend\/src\/features\/core\/ui\/project-registry\/<group>\//,
+        /ui\/registry\/<group>\/ to client\/src\/features\/core\/ui\/project-registry\/<group>\//,
       );
       assert.match(
         error.message,

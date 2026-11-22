@@ -1,6 +1,6 @@
 packages:
-  - backend
-  - frontend
+  - server
+  - client
   - common
 
 # The embedded PostgreSQL for development has one package for each platform.

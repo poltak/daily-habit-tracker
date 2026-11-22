@@ -69,8 +69,8 @@ async function pluginsWithProjectFile(context: TestContext, text: string) {
 
 test("adds the project's roles, root files, and composition files to the rules", async (context) => {
   const files = {
-    ...coreFiles("backend"),
-    "backend/src/worker.ts": "export const entry = 1;\n",
+    ...coreFiles("server"),
+    "server/src/worker.ts": "export const entry = 1;\n",
     [`${feature("notes")}/jobs/send.ts`]: "export const send = 1;\n",
     [`${feature("rides")}/tiles/read.ts`]: "export const read = 1;\n",
     [`${feature("notes")}/tiles/read.ts`]: "export const read = 1;\n",
@@ -90,14 +90,14 @@ test("adds the project's roles, root files, and composition files to the rules",
   const problems = await lint(context, files, { plugins });
 
   assert.deepEqual(problems, [
-    "backend/src/features/notes/tiles/read.ts: architecture(file-layout)",
+    "server/src/features/notes/tiles/read.ts: architecture(file-layout)",
   ]);
   assert.deepEqual(await lint(context, files), [
-    "backend/src/features/notes/jobs/send.ts: architecture(file-layout)",
-    "backend/src/features/notes/tiles/read.ts: architecture(file-layout)",
-    "backend/src/features/notes/utils/wire.ts: architecture(feature-boundaries)",
-    "backend/src/features/rides/tiles/read.ts: architecture(file-layout)",
-    "backend/src/worker.ts: architecture(file-layout)",
+    "server/src/features/notes/jobs/send.ts: architecture(file-layout)",
+    "server/src/features/notes/tiles/read.ts: architecture(file-layout)",
+    "server/src/features/notes/utils/wire.ts: architecture(feature-boundaries)",
+    "server/src/features/rides/tiles/read.ts: architecture(file-layout)",
+    "server/src/worker.ts: architecture(file-layout)",
   ]);
 });
 
@@ -110,7 +110,7 @@ test("lets each feature import a project's shared feature, which imports only te
   const problems = await lint(
     context,
     {
-      ...coreFiles("backend"),
+      ...coreFiles("server"),
       [`${feature("geo")}/utils/distance.ts`]:
         'import { Logic } from "../../core/logic/logic.js";\nexport const distance = Logic;\n',
       [`${feature("geo")}/utils/reach-types.ts`]:
@@ -125,8 +125,8 @@ test("lets each feature import a project's shared feature, which imports only te
   );
 
   assert.deepEqual(problems, [
-    "backend/src/features/geo/utils/reach-private.ts: architecture(feature-boundaries)",
-    "backend/src/features/geo/utils/reach-types.ts: architecture(feature-boundaries)",
+    "server/src/features/geo/utils/reach-private.ts: architecture(feature-boundaries)",
+    "server/src/features/geo/utils/reach-types.ts: architecture(feature-boundaries)",
   ]);
 });
 
@@ -147,7 +147,7 @@ test("keeps the boundaries when a project lists each feature as shared", async (
   );
 
   assert.deepEqual(problems, [
-    "backend/src/features/notes/utils/note.ts: architecture(feature-boundaries)",
+    "server/src/features/notes/utils/note.ts: architecture(feature-boundaries)",
   ]);
 });
 

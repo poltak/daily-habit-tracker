@@ -19,5 +19,5 @@
   ],
   // An editor reads the source of these projects, not their build output, so
   // it shows correct types before any build. `tsc` still reads the output.
-  "references": [{ "path": "../common" }, { "path": "../backend" }]
+  "references": [{ "path": "../common" }, { "path": "../server" }]
 }

@@ -2,8 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { lint } from "./lint-fixture.ts";
 
-const logic = (name: string) =>
-  `frontend/src/features/notes/ui/${name}-logic.ts`;
+const logic = (name: string) => `client/src/features/notes/ui/${name}-logic.ts`;
 const inClass = (body: string, base = "Logic<any, any>") =>
   `export class ExampleLogic extends ${base} {\n${body}\n}\n`;
 const load = "  async load() { await this.initialize(); }";
@@ -24,8 +23,8 @@ test("reports self-calls to initialize in frontend Logic classes", async (contex
       "  load(other: any) { return other.initialize(); }",
     ),
     [logic("unrelated")]: `export class Store {\n${load}\n}\n`,
-    "frontend/src/features/notes/ui/example-logic.test.ts": inClass(load),
-    "backend/src/features/notes/logic/example-logic.ts": inClass(load),
+    "client/src/features/notes/ui/example-logic.test.ts": inClass(load),
+    "server/src/features/notes/logic/example-logic.ts": inClass(load),
   });
 
   assert.deepEqual(

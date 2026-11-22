@@ -29,7 +29,7 @@ export default defineConfig({
     // The owner's day and the browser's day are the same in each test.
     timezoneId: "UTC",
     // A failed test leaves a trace in the output directory, to open with
-    // `pnpm --filter frontend exec playwright show-trace <file>`.
+    // `pnpm --filter client exec playwright show-trace <file>`.
     trace: "retain-on-failure",
   },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],

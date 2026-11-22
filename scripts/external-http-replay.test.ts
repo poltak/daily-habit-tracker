@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { AnthropicAIService } from "../backend/dist/features/ai/services/anthropic-ai-service.js";
+import { AnthropicAIService } from "../server/dist/features/ai/services/anthropic-ai-service.js";
 import {
   createExternalHttpReplay,
   type ExternalHttpCapture,
-} from "../frontend/src/features/core/tests/external-http-replay.ts";
+} from "../client/src/features/core/tests/external-http-replay.ts";
 
 test("raw replay reaches the real provider parser and normalized answer", async (context) => {
   const capture: ExternalHttpCapture = {

@@ -17,7 +17,7 @@ Choose the cheapest layer that would expose it:
   handler or backend Logic appropriate to the contract. Keep its dependencies
   real and use the isolated test database when persistence matters. The
   existing frontend Vitest host can run these cases in its core test area
-  through `backend/testing`; a backend entry needs no separate runner.
+  through `server/testing`; a backend entry needs no separate runner.
 - Use real-app integration for UI Logic and other cross-layer outcomes. Keep
   the API client, routes, validation, Logic, adapters, Storage, and events real.
 - Use E2E when the failure depends on client interaction, navigation, browser
@@ -88,7 +88,7 @@ API route, or a backend entry. Pure tests do not need the app fixture.
 
 - Use `setupLogicTest` for UI Logic operations. Use `createFullApplication`
   when a cross-layer case needs the app without a separate UI Logic, or
-  `createTestBackend` from `backend/testing` for backend-only behavior.
+  `createTestBackend` from `server/testing` for backend-only behavior.
 - Keep application internals real. Do not replace business Logic, parsing,
   adapters, validation, persistence, or events with mocks or fake returns.
   No `vi.mock`, `vi.spyOn`, or `vi.fn` in real-app integration.
@@ -113,7 +113,7 @@ API route, or a backend entry. Pure tests do not need the app fixture.
 ## The fixture
 
 `setupLogicTest` in
-[`full-application.ts`](../../frontend/src/features/core/tests/full-application.ts)
+[`full-application.ts`](../../client/src/features/core/tests/full-application.ts)
 constructs the frontend and backend in one process. Requests use the real typed
 API client and HTTP application with `Request` and `Response`, without a
 listening server. The embedded auth framework runs against a real isolated
@@ -149,9 +149,9 @@ its original database and is closed by that fixture.
 
 ### The project's side of the fixture
 
-`backend/src/features/core/tests/api.ts` owns the shared backend lifecycle. It
+`server/src/features/core/tests/api.ts` owns the shared backend lifecycle. It
 gets the database, account setup, and test app from the project's
-[`core/tests/index.ts`](../../backend/src/features/core/tests/index.ts).
+[`core/tests/index.ts`](../../server/src/features/core/tests/index.ts).
 
 | Export                                         | Responsibility                           |
 | ---------------------------------------------- | ---------------------------------------- |
@@ -183,7 +183,7 @@ provider replay. Its controls reproduce timing and connection conditions:
 
 ### External transport replay
 
-[`external-http-replay.ts`](../../frontend/src/features/core/tests/external-http-replay.ts)
+[`external-http-replay.ts`](../../client/src/features/core/tests/external-http-replay.ts)
 provides an ordered, injected `fetch` for external HTTP text captures. It never
 contacts a provider. It matches the method, URL, specified headers, and exact
 body before returning the raw captured response or captured network failure.
@@ -218,7 +218,7 @@ Node is the default. Add another Vitest project only when part of the backend
 needs another runtime, such as a Cloudflare binding available only in
 `workerd`. The same risk and outcome rules apply.
 
-- Alias `backend/testing` to the host's fixture in that project. Preserve the
+- Alias `server/testing` to the host's fixture in that project. Preserve the
   real application path and database semantics needed by the case.
 - The Node app project's `global-setup.ts` builds its migrated owner snapshots.
   Another host supplies its own database setup. The `unit` project does not
@@ -252,7 +252,7 @@ not a second executor of the same scenario.
 
 ### Build checks
 
-The existing `frontend/src/features/core/tests/browser/` cases protect built
+The existing `client/src/features/core/tests/browser/` cases protect built
 assets, route loading, cross-origin cookies, API base URLs, error boundaries,
 and other browser-only infrastructure. Keep checks that reach distinct risks.
 The frontend and backend use different origins to expose cross-origin
@@ -287,7 +287,7 @@ new official E2E scenarios need no mandatory page-object hierarchy.
 - Wait for an observable condition, not a fixed delay. Use run-scoped cleanup.
 
 Legacy Playwright cases continue to take `test` from
-`frontend/src/features/core/black-box-tests/black-box-test.ts`. Its `page`
+`client/src/features/core/black-box-tests/black-box-test.ts`. Its `page`
 gets an isolated backend. `authenticated` defaults to true; `accountMode`
 selects `singleOwner` or `openSignUp`. Uncaught page errors fail the case.
 The fixture handles cleanup. Use existing page objects where they already

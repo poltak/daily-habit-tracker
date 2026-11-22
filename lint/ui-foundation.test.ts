@@ -7,9 +7,9 @@ import { spawnSync } from "node:child_process";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 
-const page = "frontend/src/features/notes/ui/page.tsx";
+const page = "client/src/features/notes/ui/page.tsx";
 const part = (name: string) =>
-  `frontend/src/features/core/ui/${name}/example.tsx`;
+  `client/src/features/core/ui/${name}/example.tsx`;
 const onlyUi = (problems: string[]) =>
   problems.filter((problem) => /stack\(page-/.test(problem));
 
@@ -55,7 +55,7 @@ test("pages cannot import or re-export Base UI through any import syntax", async
     dynamic: 'const base = import("@base-ui/react/button");',
     require: 'const base = require("@base-ui/react/button");',
   })) {
-    files[`frontend/src/features/notes/ui/${name}.tsx`] = source;
+    files[`client/src/features/notes/ui/${name}.tsx`] = source;
   }
   assert.equal(onlyUi(await lint(context, files)).length, 6);
 });
@@ -82,13 +82,13 @@ test("icon imports follow components.json and permit brand logos", async (contex
   ]) {
     const problems = onlyUi(
       await lint(context, {
-        "frontend/components.json": JSON.stringify({ iconLibrary: library }),
+        "client/components.json": JSON.stringify({ iconLibrary: library }),
         [page]: `import { Icon } from "${allowed}"; import { Brand } from "simple-icons"; export const icons = [Icon, Brand];`,
-        "frontend/src/features/notes/ui/refused.tsx": `import { Icon } from "${refused}"; export { Icon };`,
+        "client/src/features/notes/ui/refused.tsx": `import { Icon } from "${refused}"; export { Icon };`,
       }),
     );
     assert.deepEqual(problems, [
-      "frontend/src/features/notes/ui/refused.tsx: stack(page-imports)",
+      "client/src/features/notes/ui/refused.tsx: stack(page-imports)",
     ]);
   }
 });
@@ -164,7 +164,7 @@ test("migrated controls have no legacy import or class exceptions", async (conte
       "disclosure",
       "info-tip",
     ].map((name) => [
-      `frontend/src/features/core/ui/components/${name}.tsx`,
+      `client/src/features/core/ui/components/${name}.tsx`,
       `import { Control } from "@base-ui/react/${name === "badge" ? "use-render" : name}"; export const classes = cn("w-[13px]");`,
     ]),
   );
@@ -175,9 +175,9 @@ test("the frontend alias keeps feature and layer boundaries", async (context) =>
   const problems = await lint(context, {
     [page]:
       'import { privateThing } from "@/features/other/ui/private"; export { privateThing };',
-    "frontend/src/features/notes/ui/core.tsx":
+    "client/src/features/notes/ui/core.tsx":
       'import { Button } from "@/features/core/ui/coss/button"; export { Button };',
-    "frontend/src/features/notes/services/wrong-service.ts":
+    "client/src/features/notes/services/wrong-service.ts":
       'import { Storage } from "@/features/notes/storage/note-storage"; export class WrongService { constructor(storage: Storage) {} }',
   });
   assert.ok(problems.includes(`${page}: architecture(feature-boundaries)`));
@@ -205,14 +205,14 @@ test("lint skips generated files with direct and extended configs", async (conte
     JSON.stringify({ extends: ["./.oxlintrc.json"] }),
   );
   for (const layer of ["coss/chat", "vendor/example/nested", "registry"]) {
-    const file = `frontend/src/features/core/ui/${layer}/example.tsx`;
+    const file = `client/src/features/core/ui/${layer}/example.tsx`;
     await mkdir(path.dirname(path.join(directory, file)), { recursive: true });
     await writeFile(path.join(directory, file), "debugger;");
   }
   for (const config of [".oxlintrc.json", "oxlint.project.json"]) {
     const result = spawnSync(
       oxlint,
-      ["--config", config, "--deny-warnings", "--format", "json", "frontend"],
+      ["--config", config, "--deny-warnings", "--format", "json", "client"],
       { cwd: directory, encoding: "utf8" },
     );
     assert.equal(result.status, 1, result.stderr);
@@ -221,7 +221,7 @@ test("lint skips generated files with direct and extended configs", async (conte
     };
     assert.deepEqual(
       output.diagnostics.map((problem) => problem.filename),
-      ["frontend/src/features/core/ui/registry/example.tsx"],
+      ["client/src/features/core/ui/registry/example.tsx"],
     );
   }
 });

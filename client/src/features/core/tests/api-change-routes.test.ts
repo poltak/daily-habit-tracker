@@ -1,5 +1,5 @@
 import { readFileSync, existsSync } from "node:fs";
-import { returnsChanges } from "backend/testing";
+import { returnsChanges } from "server/testing";
 import { describe, expect, it } from "vitest";
 import { createFullApplication } from "./full-application.js";
 

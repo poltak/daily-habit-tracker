@@ -27,7 +27,7 @@
   ],
   "localLoads": [
     {
-      "file": "frontend/src/features/core/ui/registry/errors/errors-logic.ts",
+      "file": "client/src/features/core/ui/registry/errors/errors-logic.ts",
       "reason": "The error history of the app. ErrorTrackingProvider owns it for the life of the app, and it keeps its own copy of the entries that it sends."
     }
   ]

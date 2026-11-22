@@ -7,7 +7,7 @@ const { values } = parseArgs({ options: { root: { type: "string" } } });
 const root = path.resolve(
   values.root ?? fileURLToPath(new URL("..", import.meta.url)),
 );
-const vendor = path.join(root, "frontend/src/features/core/ui/vendor");
+const vendor = path.join(root, "client/src/features/core/ui/vendor");
 
 if (existsSync(vendor)) {
   for (const entry of readdirSync(vendor, { withFileTypes: true })) {

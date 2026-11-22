@@ -2,8 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { lint } from "./lint-fixture.ts";
 
-const logic = (name: string) =>
-  `frontend/src/features/notes/ui/${name}-logic.ts`;
+const logic = (name: string) => `client/src/features/notes/ui/${name}-logic.ts`;
 const inClass = (body: string[]) =>
   `import { Logic } from "../../core/logic/logic.js";\nexport class NotesLogic extends Logic<any, any> {\n${body.join("\n")}\n}\n`;
 
@@ -57,12 +56,12 @@ test("checks the signal after an await before a write outside the Logic", async 
       "  load() { void this.deps.api.get().then(() => { if (!this.signal.aborted) this.deps.cache.set(1); }); }",
       "  async wait() { await this.deps.api.get(); this.deps.cache.size; }",
     ]),
-    "frontend/src/features/notes/ui/other.ts":
+    "client/src/features/notes/ui/other.ts":
       "export class Store { async load(deps: any) { await deps.api.get(); deps.cache.set(1); } }\n",
-    "backend/src/features/notes/logic/notes-logic.ts": inClass([
+    "server/src/features/notes/logic/notes-logic.ts": inClass([
       "  async load() { await this.deps.api.get(); this.deps.cache.set(1); }",
     ]),
-    "frontend/src/features/notes/ui/notes-logic.test.ts": inClass([
+    "client/src/features/notes/ui/notes-logic.test.ts": inClass([
       "  async load() { await this.deps.api.get(); this.deps.cache.set(1); }",
     ]),
   });

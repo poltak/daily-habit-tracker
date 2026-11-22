@@ -145,8 +145,8 @@ export default defineConfig(({ mode }) => {
         allowExternal: true,
         include: [
           "src/features/**/*.ts",
-          "**/backend/dist/features/**",
-          "**/backend/src/features/**",
+          "**/server/dist/features/**",
+          "**/server/src/features/**",
         ],
         exclude: [
           "**/*.test.*",

@@ -63,7 +63,7 @@ export function resolveImport(
     const workspace = filename
       .split(path.sep)
       .join("/")
-      .match(/^(.*\/frontend)\/src\//)?.[1];
+      .match(/^(.*\/client)\/src\//)?.[1];
     return workspace ? path.resolve(workspace, "src", source.slice(2)) : null;
   }
   if (typeof source !== "string" || !source.startsWith(".")) {

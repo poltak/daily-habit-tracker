@@ -163,7 +163,7 @@ const migration = (name: string) =>
 
 test("does not write a list of migrations that the project keeps", async (context) => {
   const { template, project } = await createProject(context);
-  const database = "backend/src/features/core/database";
+  const database = "server/src/features/core/database";
   const list = `${database}/migrations.ts`;
   for (const directory of [template, project]) {
     await symlink(

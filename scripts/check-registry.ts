@@ -15,7 +15,7 @@ export interface RegistryItem {
 
 export async function readRegistries(root: string) {
   root = await realpath(root);
-  const legacy = path.join(root, "frontend/registry.json");
+  const legacy = path.join(root, "client/registry.json");
   if (
     await readFile(legacy, "utf8").then(
       () => true,
@@ -28,7 +28,7 @@ export async function readRegistries(root: string) {
     )
   ) {
     throw new Error(
-      "Old registry layout: Move project items from frontend/registry.json to registry.project.json at the repository root. Move their source from frontend/src/features/core/ui/registry/<group>/ to frontend/src/features/core/ui/project-registry/<group>/. Update files[].path, files[].target, and imports to the new source paths, then remove frontend/registry.json. Keep template items in registry.json and registry/.",
+      "Old registry layout: Move project items from client/registry.json to registry.project.json at the repository root. Move their source from client/src/features/core/ui/registry/<group>/ to client/src/features/core/ui/project-registry/<group>/. Update files[].path, files[].target, and imports to the new source paths, then remove client/registry.json. Keep template items in registry.json and registry/.",
     );
   }
   const names = new Set<string>();
@@ -51,7 +51,7 @@ export async function readRegistries(root: string) {
     if (!Array.isArray(registry.items)) {
       throw new Error(`${filename}: items must be an array.`);
     }
-    const directory = `frontend/src/features/core/ui/${layer}/`;
+    const directory = `client/src/features/core/ui/${layer}/`;
     const sources = new Set<string>();
     for (const item of registry.items) {
       if (names.has(item.name)) {

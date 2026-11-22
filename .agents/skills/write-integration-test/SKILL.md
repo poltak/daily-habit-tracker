@@ -15,9 +15,9 @@ Name the plausible failure and the outcome that would expose it. Use a pure
 unit if it is sufficient. Otherwise reuse the real application:
 
 - UI Logic operations use `setupLogicTest` in
-  `frontend/src/features/core/tests/full-application.ts`.
+  `client/src/features/core/tests/full-application.ts`.
 - Cross-layer API cases can use `createFullApplication` from that module.
-- Backend-only cases use `createTestBackend` from `backend/testing`, or the
+- Backend-only cases use `createTestBackend` from `server/testing`, or the
   existing trusted backend fixture for the required runtime.
 
 Inspect the model feature named in `docs/agents/README.md` only when its path

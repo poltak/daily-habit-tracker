@@ -100,7 +100,7 @@ Give it exactly these three inputs, with no author summary or reasons:
 
 1. The person's request, in their own words, verbatim.
 2. The base ref for `git diff <base>...HEAD` and for the base captures.
-3. The changed route patterns from `frontend/src/features/core/ui/routes.tsx`.
+3. The changed route patterns from `client/src/features/core/ui/routes.tsx`.
 
 The reviewer takes current and base screens of these routes and their sibling
 pages with `pnpm run ui:screens`, then reports findings without changing code.

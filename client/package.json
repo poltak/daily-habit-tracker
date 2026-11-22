@@ -1,16 +1,16 @@
 {
-  "name": "frontend",
+  "name": "client",
   "version": "1.0.0",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "vite --clearScreen false",
     "build": "vite build",
-    "typecheck": "pnpm --filter backend... run build && tsc -p tsconfig.json",
-    "test": "pnpm --filter backend... run build && vitest run",
-    "test:shard": "pnpm --filter backend... run build && VITEST_SHARD=1 vitest run --reporter=blob --reporter=default",
-    "test:merge": "pnpm --filter backend... run build && vitest run --merge-reports",
-    "test:browser": "pnpm --filter backend... run build && playwright test"
+    "typecheck": "pnpm --filter server... run build && tsc -p tsconfig.json",
+    "test": "pnpm --filter server... run build && vitest run",
+    "test:shard": "pnpm --filter server... run build && VITEST_SHARD=1 vitest run --reporter=blob --reporter=default",
+    "test:merge": "pnpm --filter server... run build && vitest run --merge-reports",
+    "test:browser": "pnpm --filter server... run build && playwright test"
   },
   "dependencies": {
     "@app/common": "workspace:*",
@@ -48,7 +48,7 @@
     "@vitejs/plugin-react": "6.3.0",
     "@vitest/coverage-v8": "5.1.0",
     "babel-plugin-react-compiler": "1.0.0",
-    "backend": "workspace:*",
+    "server": "workspace:*",
     "jsdom": "31.0.1",
     "tailwindcss": "4.3.5",
     "vite": "8.3.8",

@@ -8,8 +8,8 @@ import type { TestContext } from "node:test";
 import { fileURLToPath } from "node:url";
 
 const scriptsDirectory = path.dirname(fileURLToPath(import.meta.url));
-const MIGRATIONS = "backend/src/features/core/database/migrations";
-const DEPLOYMENT = "backend/src/features/core/database/deployment.json";
+const MIGRATIONS = "server/src/features/core/database/migrations";
+const DEPLOYMENT = "server/src/features/core/database/deployment.json";
 
 const migration = (
   ...statements: string[]

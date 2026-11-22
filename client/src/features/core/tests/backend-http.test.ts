@@ -1,4 +1,4 @@
-import { routeBodyLimit } from "backend/testing";
+import { routeBodyLimit } from "server/testing";
 import { Hono } from "hono";
 import { describe, expect, it } from "vitest";
 import { inspectRoutes } from "hono/dev";

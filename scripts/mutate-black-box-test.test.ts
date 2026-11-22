@@ -29,7 +29,7 @@ function setup(t: TestContext, specSource = source) {
   t.after(() => rmSync(root, { recursive: true, force: true }));
   mkdirSync(path.join(root, "scripts"));
   mkdirSync(path.join(root, "bin"));
-  const spec = "frontend/src/features/x/black-box-tests/x.spec.ts";
+  const spec = "client/src/features/x/black-box-tests/x.spec.ts";
   const copy = path.join(root, spec.replace(".spec.ts", ".mutated.spec.ts"));
   mkdirSync(path.dirname(copy), { recursive: true });
   writeFileSync(path.join(root, spec), specSource);
@@ -102,7 +102,7 @@ test("reports an unknown result after a timeout", (t) => {
 });
 test("refuses paths outside black-box-tests", (t) => {
   const x = setup(t);
-  assert.equal(x.run({}, "frontend/other.spec.ts").status, 1);
+  assert.equal(x.run({}, "client/other.spec.ts").status, 1);
 });
 test("keeps an existing copy", (t) => {
   const x = setup(t);

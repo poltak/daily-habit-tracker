@@ -56,7 +56,7 @@ and the "Template-owned files" check stay there for that reason. Do not give
   dispatch is not needed to bootstrap a new workflow on a feature branch.
   The "Template-owned files" check keeps its independent draft policy.
 - A passed file-tree cache can skip app shards, never E2E or browser evidence.
-  The key excludes Markdown outside `frontend`, `backend`, and `common`.
+  The key excludes Markdown outside `client`, `server`, and `common`.
   The checks job still runs on ready pull requests. A second run attempt
   ignores the marker. "CI passed" fails on unintended skips, cancellation,
   or failure, and stays blocked on a draft while full checks are deferred.
@@ -146,7 +146,7 @@ the check passes and asks you to tighten the baseline. `pnpm run check` and
 the checks job of CI run each of them, because each is a `check:` script.
 
 - **`check:react-compiler`** runs React Compiler over each source file of
-  `frontend/src` and `common/src`, as the build does, and lists each
+  `client/src` and `common/src`, as the build does, and lists each
   component or hook that the compiler skips, with the reason.
   `scripts/baselines/react-compiler.json` has the skips that are known. A
   skipped component renders its whole subtree again on each render, and a

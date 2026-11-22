@@ -14,7 +14,7 @@ if (!Number.isInteger(port) || port < 1 || port > 65535) {
 const origin = `http://127.0.0.1:${port}`;
 const build = path.resolve(
   process.env.E2E_APP_ROOT ?? process.cwd(),
-  "frontend/.e2e-build",
+  "client/.e2e-build",
 );
 const application = await createApplication(origin);
 const contentTypes: Record<string, string> = {

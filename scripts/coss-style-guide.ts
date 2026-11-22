@@ -328,7 +328,7 @@ function tokens(css: string, selector: string): Map<string, string> {
 }
 
 export async function render(root: string): Promise<string> {
-  const directory = path.join(root, "frontend/src/features/core/ui");
+  const directory = path.join(root, "client/src/features/core/ui");
   const css = await readFile(path.join(directory, "coss.css"), "utf8");
   const light = tokens(css, ":root");
   const dark = tokens(css, "\\.dark");

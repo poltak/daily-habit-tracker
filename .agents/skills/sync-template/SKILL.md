@@ -76,8 +76,8 @@ When `finish` reports differences in files that the template now owns, move
 project code to the matching input before you restore the template file:
 
 - List project parts in root `registry.project.json` and put their source in
-  `frontend/src/features/core/ui/project-registry/`.
-- Put project theme rules in `frontend/src/features/core/ui/project.css`.
+  `client/src/features/core/ui/project-registry/`.
+- Put project theme rules in `client/src/features/core/ui/project.css`.
 - Pass project gallery examples through `ComponentLibraryPage`'s `sections`
   input. Pass a project header through `header`, or `null` for no header.
 - Put project documentation in `docs/agents/project/`.
@@ -89,14 +89,14 @@ after the person agrees. Do not take a path over only to pass `finish`.
 
 ## Template versions
 
-Older versions can have a project registry at `frontend/registry.json`, or
+Older versions can have a project registry at `client/registry.json`, or
 project parts mixed into root `registry.json` and `core/ui/registry/`.
 Move project items to root `registry.project.json` in the same registry
 format. Move their source from
-`frontend/src/features/core/ui/registry/<group>/` to
-`frontend/src/features/core/ui/project-registry/<group>/`. Update each
+`client/src/features/core/ui/registry/<group>/` to
+`client/src/features/core/ui/project-registry/<group>/`. Update each
 `files[].path`, each explicit `files[].target`, and source imports. Remove
-`frontend/registry.json` after the move. Keep template items and source in
+`client/registry.json` after the move. Keep template items and source in
 root `registry.json` and `core/ui/registry/`. Run `pnpm run check:registry`.
 The checker rejects the old layout. It does not load arbitrary registry paths.
 
@@ -200,8 +200,8 @@ the project, its data, or a secret in the issue.
   that is older than a migration that already ran, so take it as it is. Do not
   rename it.
 - A Better Auth update can change its tables. Compare `AuthTables` in
-  `backend/src/features/auth/storage/types.ts` and the column maps in
-  `backend/src/features/auth/services/better-auth-service.ts` with the new
+  `server/src/features/auth/storage/types.ts` and the column maps in
+  `server/src/features/auth/services/better-auth-service.ts` with the new
   schema. Required remote evidence includes the live-start check against
   a real database.
 - A project's own text in `docs/agents/decisions.md`, `docs/agents/setup.md`,

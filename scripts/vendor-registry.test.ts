@@ -17,7 +17,7 @@ import type { TestContext } from "node:test";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
-const vendor = "frontend/src/features/core/ui/vendor/audiocn/";
+const vendor = "client/src/features/core/ui/vendor/audiocn/";
 const source = '"use client";\n\nexport const audio = true;\n';
 const helper = "export const helper = true;\n";
 const license = `MIT License
@@ -66,8 +66,8 @@ async function fixture(
       type: "module",
       devDependencies: { shadcn: "4.23.0" },
     }),
-    "frontend/package.json": '{"dependencies":{"react":"19.0.0"}}',
-    "frontend/components.json": JSON.stringify({
+    "client/package.json": '{"dependencies":{"react":"19.0.0"}}',
+    "client/components.json": JSON.stringify({
       tailwind: {},
       registries: { "@audiocn": registry },
     }),
@@ -97,7 +97,7 @@ async function fixture(
     `,
     ...changes,
   };
-  await mkdir(path.join(directory, "frontend/node_modules"), {
+  await mkdir(path.join(directory, "client/node_modules"), {
     recursive: true,
   });
   for (const [filename, content] of Object.entries(files)) {
@@ -198,7 +198,7 @@ test("fails before installing a new direct or transitive npm package", async (co
       { [name]: { type: "registry:hook", ...dependencies } },
     );
     const before = await readFile(
-      path.join(directory, "frontend/package.json"),
+      path.join(directory, "client/package.json"),
       "utf8",
     );
     const result = await run(directory, "install-vendor.ts");
@@ -208,7 +208,7 @@ test("fails before installing a new direct or transitive npm package", async (co
       /needs approval for npm package.*No files or packages were installed/,
     );
     assert.equal(
-      await readFile(path.join(directory, "frontend/package.json"), "utf8"),
+      await readFile(path.join(directory, "client/package.json"), "utf8"),
       before,
     );
     assert.equal(
@@ -310,7 +310,7 @@ test("rejects a wrong CLI version and links inside copied source", async (contex
   assert.match(wrongCli.stderr, /does not match the pin/);
   const target = path.join(directory, vendor, "hooks/use-audio.ts");
   await rm(target);
-  await symlink(path.join(directory, "frontend/package.json"), target);
+  await symlink(path.join(directory, "client/package.json"), target);
   const link = await run(directory);
   assert.equal(link.status, 1);
   assert.match(link.stderr, /Not a vendor source file/);

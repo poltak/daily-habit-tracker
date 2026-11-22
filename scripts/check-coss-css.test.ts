@@ -12,7 +12,7 @@ const script = fileURLToPath(new URL("./check-coss-css.ts", import.meta.url));
 async function check(context: TestContext, css: string, buildStatus = 0) {
   const root = await mkdtemp(path.join(os.tmpdir(), "coss-css-test-"));
   context.after(() => rm(root, { recursive: true, force: true }));
-  const source = path.join(root, "frontend/src/features/core/ui/coss/nested");
+  const source = path.join(root, "client/src/features/core/ui/coss/nested");
   const binaries = path.join(root, "bin");
   await mkdir(source, { recursive: true });
   await mkdir(binaries);
@@ -30,7 +30,7 @@ async function check(context: TestContext, css: string, buildStatus = 0) {
 import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
 import path from "node:path";
-assert.deepEqual(process.argv.slice(2, -1), ["--filter", "frontend", "exec", "vite", "build", "--outDir"]);
+assert.deepEqual(process.argv.slice(2, -1), ["--filter", "client", "exec", "vite", "build", "--outDir"]);
 if (${buildStatus}) process.exit(${buildStatus});
 writeFileSync(path.join(process.argv.at(-1), "app.css"), ${JSON.stringify(css)});
 `,

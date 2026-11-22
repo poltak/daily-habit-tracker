@@ -44,7 +44,7 @@ return this.deps.transaction(async (storage) => {
 ## Database schema
 
 A change to the schema is a migration: one file in
-`backend/src/features/core/database/migrations/`. Create it with
+`server/src/features/core/database/migrations/`. Create it with
 `pnpm run db:migration:create <name>`. The script names the file with the
 current time, and rewrites the list in `migrations.ts`. Do not edit that list
 by hand.

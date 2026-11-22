@@ -101,7 +101,7 @@ const noComponentState: Rule<StackOptions> = {
     const hooks = context.options[0]?.hooks ?? [];
     const memoHooks = context.options[0]?.memoHooks ?? [];
     const file = describeFile(context.filename ?? context.getFilename());
-    if (!file || file.isTest || !file.workspace.endsWith("/frontend")) {
+    if (!file || file.isTest || !file.workspace.endsWith("/client")) {
       return {};
     }
 

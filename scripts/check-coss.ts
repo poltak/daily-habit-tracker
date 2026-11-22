@@ -50,7 +50,7 @@ async function files(
 async function check() {
   const names = await registryList(root);
   const directory = `src/features/core/ui/coss`;
-  const actual = await files(path.join(root, "frontend", directory), directory);
+  const actual = await files(path.join(root, "client", directory), directory);
   if (!names.length) {
     if (actual.size) {
       throw new Error(`Unexpected coss files with an empty component list.`);
@@ -62,7 +62,7 @@ async function check() {
   if (generated.has(css)) {
     actual.set(
       css,
-      await readFile(path.join(root, "frontend", css)).catch(() =>
+      await readFile(path.join(root, "client", css)).catch(() =>
         Buffer.alloc(0),
       ),
     );

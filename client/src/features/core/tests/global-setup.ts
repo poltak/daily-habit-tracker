@@ -1,4 +1,4 @@
-import { createDatabaseTemplate, type DatabaseTemplate } from "backend/testing";
+import { createDatabaseTemplate, type DatabaseTemplate } from "server/testing";
 import type { TestProject } from "vitest/node";
 import { TEST_OWNER_CREDENTIALS } from "./test-owner.js";
 

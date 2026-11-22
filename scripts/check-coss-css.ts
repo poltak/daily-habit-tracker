@@ -10,7 +10,7 @@ const root = path.resolve(
   values.root ?? fileURLToPath(new URL("..", import.meta.url)),
 );
 const output = await mkdtemp(path.join(os.tmpdir(), "coss-css-"));
-const probe = await mkdtemp(path.join(root, "frontend/src/.coss-breakpoints-"));
+const probe = await mkdtemp(path.join(root, "client/src/.coss-breakpoints-"));
 
 async function files(directory: string): Promise<string[]> {
   const entries = await readdir(directory, { withFileTypes: true });
@@ -26,7 +26,7 @@ async function files(directory: string): Promise<string[]> {
 
 try {
   const hook = await readFile(
-    path.join(root, "frontend/src/features/core/ui/coss/use-media-query.ts"),
+    path.join(root, "client/src/features/core/ui/coss/use-media-query.ts"),
     "utf8",
   );
   const map = hook.match(/const BREAKPOINTS = \{([^}]+)\} as const/);
@@ -47,7 +47,7 @@ try {
   );
   const build = spawnSync(
     "pnpm",
-    ["--filter", "frontend", "exec", "vite", "build", "--outDir", output],
+    ["--filter", "client", "exec", "vite", "build", "--outDir", output],
     {
       cwd: root,
       stdio: "inherit",
@@ -64,7 +64,7 @@ try {
     )
   ).join("\n");
   const sources = await files(
-    path.join(root, "frontend/src/features/core/ui/coss"),
+    path.join(root, "client/src/features/core/ui/coss"),
   );
   const utilities = new Set<string>();
   for (const filename of sources.filter((sourcePath) =>

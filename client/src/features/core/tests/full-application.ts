@@ -1,4 +1,4 @@
-import { createTestBackend, type TestAppOptions } from "backend/testing";
+import { createTestBackend, type TestAppOptions } from "server/testing";
 import { inject, onTestFinished } from "vitest";
 import { GlobalLogic } from "../ui/global-logic.js";
 import type { OwnedLogic } from "../logic/use-logic.js";
@@ -14,7 +14,7 @@ interface FullApplicationParams {
   accountMode?: "singleOwner" | "openSignUp";
   /**
    * Inputs of the project's test backend, which `createApp` in
-   * `backend/src/features/core/tests/index.ts` takes.
+   * `server/src/features/core/tests/index.ts` takes.
    */
   backendOptions?: TestAppOptions;
 }

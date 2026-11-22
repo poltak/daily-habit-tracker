@@ -19,7 +19,7 @@ test("pages cannot load vendor source through any import syntax", async (context
       'import { useAudio } from "../../core/ui/vendor/audiocn/use-audio";',
     normalized: `import { useAudio } from "@/features/core/ui/registry/../vendor/audiocn/use-audio";`,
   })) {
-    files[`frontend/src/features/notes/ui/${name}.tsx`] = source;
+    files[`client/src/features/notes/ui/${name}.tsx`] = source;
   }
   assert.equal(boundaryProblems(await lint(context, files)).length, 8);
 });
@@ -27,14 +27,14 @@ test("pages cannot load vendor source through any import syntax", async (context
 test("only registry parts can wrap vendor source", async (context) => {
   const files = Object.fromEntries(
     ["registry", "project-registry", "core", "components"].map((layer) => [
-      `frontend/src/features/core/ui/${layer}/audio.tsx`,
+      `client/src/features/core/ui/${layer}/audio.tsx`,
       `import { useAudio } from "../vendor/audiocn/use-audio"; export { useAudio };`,
     ]),
   );
-  files["frontend/src/features/notes/ui/page.tsx"] =
+  files["client/src/features/notes/ui/page.tsx"] =
     'import { Audio } from "@/features/core/ui/registry/audio"; export { Audio };';
   assert.deepEqual(boundaryProblems(await lint(context, files)), [
-    "frontend/src/features/core/ui/components/audio.tsx: stack(page-imports)",
-    "frontend/src/features/core/ui/core/audio.tsx: stack(page-imports)",
+    "client/src/features/core/ui/components/audio.tsx: stack(page-imports)",
+    "client/src/features/core/ui/core/audio.tsx: stack(page-imports)",
   ]);
 });

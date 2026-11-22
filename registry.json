@@ -19,15 +19,15 @@
       ],
       "files": [
         {
-          "path": "frontend/src/features/core/ui/registry/errors/error-history.tsx",
+          "path": "client/src/features/core/ui/registry/errors/error-history.tsx",
           "type": "registry:ui"
         },
         {
-          "path": "frontend/src/features/core/ui/registry/errors/error-history-logic.ts",
+          "path": "client/src/features/core/ui/registry/errors/error-history-logic.ts",
           "type": "registry:ui"
         },
         {
-          "path": "frontend/src/features/core/ui/registry/errors/types.ts",
+          "path": "client/src/features/core/ui/registry/errors/types.ts",
           "type": "registry:ui"
         }
       ]
@@ -49,19 +49,19 @@
       ],
       "files": [
         {
-          "path": "frontend/src/features/core/ui/registry/errors/errors-sidebar-entry.tsx",
+          "path": "client/src/features/core/ui/registry/errors/errors-sidebar-entry.tsx",
           "type": "registry:ui"
         },
         {
-          "path": "frontend/src/features/core/ui/registry/errors/error-history-sheet.tsx",
+          "path": "client/src/features/core/ui/registry/errors/error-history-sheet.tsx",
           "type": "registry:ui"
         },
         {
-          "path": "frontend/src/features/core/ui/registry/errors/error-tracking-provider.tsx",
+          "path": "client/src/features/core/ui/registry/errors/error-tracking-provider.tsx",
           "type": "registry:ui"
         },
         {
-          "path": "frontend/src/features/core/ui/registry/errors/errors-logic.ts",
+          "path": "client/src/features/core/ui/registry/errors/errors-logic.ts",
           "type": "registry:ui"
         }
       ]
@@ -81,11 +81,11 @@
       "registryDependencies": ["@coss/button", "@coss/utils"],
       "files": [
         {
-          "path": "frontend/src/features/core/ui/registry/sortable/sortable-list.tsx",
+          "path": "client/src/features/core/ui/registry/sortable/sortable-list.tsx",
           "type": "registry:ui"
         },
         {
-          "path": "frontend/src/features/core/ui/registry/sortable/dnd-kit.d.ts",
+          "path": "client/src/features/core/ui/registry/sortable/dnd-kit.d.ts",
           "type": "registry:ui"
         }
       ]
@@ -98,7 +98,7 @@
       "registryDependencies": ["@audiocn/core"],
       "files": [
         {
-          "path": "frontend/src/features/core/ui/registry/audio/waveform.tsx",
+          "path": "client/src/features/core/ui/registry/audio/waveform.tsx",
           "type": "registry:ui"
         }
       ]
@@ -116,7 +116,7 @@
       ],
       "files": [
         {
-          "path": "frontend/src/features/core/ui/registry/audio/live-waveform.tsx",
+          "path": "client/src/features/core/ui/registry/audio/live-waveform.tsx",
           "type": "registry:ui"
         }
       ]
@@ -136,7 +136,7 @@
       ],
       "files": [
         {
-          "path": "frontend/src/features/core/ui/registry/audio/audio-player.tsx",
+          "path": "client/src/features/core/ui/registry/audio/audio-player.tsx",
           "type": "registry:ui"
         }
       ]

@@ -198,7 +198,7 @@ export const logicSignal: Rule = {
   },
   create(context) {
     const file = currentFile(context);
-    if (!file || file.isTest || !file.workspace.endsWith("/frontend")) {
+    if (!file || file.isTest || !file.workspace.endsWith("/client")) {
       return {};
     }
     const { sourceCode } = context as unknown as ScopeContext;

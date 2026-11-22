@@ -187,11 +187,11 @@ test("allows project coss and vendor additions but protects template files", asy
     paths,
     answers: {
       [`GET ${PULLS}/files?per_page=100`]: files(
-        "frontend/src/features/core/ui/coss/project-control.tsx",
+        "client/src/features/core/ui/coss/project-control.tsx",
         "scripts/coss-components.project.json",
-        "frontend/src/features/core/ui/vendor/audiocn/use-audio.ts",
-        "frontend/src/features/core/ui/vendor/audiocn/LICENSE",
-        "frontend/src/features/core/ui/project-registry/audio.tsx",
+        "client/src/features/core/ui/vendor/audiocn/use-audio.ts",
+        "client/src/features/core/ui/vendor/audiocn/LICENSE",
+        "client/src/features/core/ui/project-registry/audio.tsx",
         "registry.project.json",
         "scripts/vendor-components.project.json",
       ),
@@ -199,15 +199,15 @@ test("allows project coss and vendor additions but protects template files", asy
   });
   assert.equal(additions.status, 0, additions.output);
   for (const file of [
-    "frontend/src/features/core/ui/coss/card.tsx",
-    "frontend/src/features/core/ui/coss/use-media-query.ts",
+    "client/src/features/core/ui/coss/card.tsx",
+    "client/src/features/core/ui/coss/use-media-query.ts",
     "scripts/coss-components.json",
     "scripts/check-vendor-source.ts",
     "scripts/vendor-components.json",
     "scripts/check-vendor.ts",
     "registry.json",
-    "frontend/src/features/core/ui/registry/template-part.tsx",
-    "frontend/components.json",
+    "client/src/features/core/ui/registry/template-part.tsx",
+    "client/components.json",
     ".gitattributes",
     ".oxlintrc.json",
     ".prettierignore",

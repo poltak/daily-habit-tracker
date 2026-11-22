@@ -1,5 +1,5 @@
 import type { EventEmitter } from "@app/common/features/core/events/event-emitter";
-import type { ApiChanges as BackendApiChanges } from "backend/api";
+import type { ApiChanges as BackendApiChanges } from "server/api";
 import type { JSONParsed } from "hono/utils/types";
 
 /** The `changes` of a change envelope, as the client parses them. */

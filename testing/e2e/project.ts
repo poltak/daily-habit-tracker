@@ -1,19 +1,19 @@
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import type { CommandConfig, TargetApp } from "e2e";
-import { TEST_OWNER_CREDENTIALS } from "../../frontend/src/features/core/tests/test-owner.ts";
+import { TEST_OWNER_CREDENTIALS } from "../../client/src/features/core/tests/test-owner.ts";
 
 export const owner = TEST_OWNER_CREDENTIALS;
 export const verifyDeployedRevision:
   ((revision: string) => Promise<void>) | undefined = undefined;
 
 export const buildCommands: readonly CommandConfig[] = [
-  { executable: "pnpm", args: ["--filter", "backend...", "run", "build"] },
+  { executable: "pnpm", args: ["--filter", "server...", "run", "build"] },
   {
     executable: "pnpm",
     args: [
       "--filter",
-      "frontend",
+      "client",
       "exec",
       "vite",
       "build",
@@ -37,11 +37,11 @@ export const webApp: TargetApp = {
 export async function createApplication(origin: string) {
   const appRoot = process.env.E2E_APP_ROOT ?? process.cwd();
   const api = pathToFileURL(
-    path.join(appRoot, "backend/dist/features/core/tests/api.js"),
+    path.join(appRoot, "server/dist/features/core/tests/api.js"),
   );
   const { createDatabaseTemplate, createTestBackend } = (await import(
     api.href
-  )) as typeof import("../../backend/dist/features/core/tests/api.js");
+  )) as typeof import("../../server/dist/features/core/tests/api.js");
   const template = await createDatabaseTemplate(owner);
   return createTestBackend({
     template,

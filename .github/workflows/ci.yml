@@ -29,7 +29,7 @@ concurrency:
 #
 # A pull request skips the fast app tests when
 # the same files passed them before. The plan job ignores the Markdown files
-# outside `frontend`, `backend`, and `common`, because no test, build, or live
+# outside `client`, `server`, and `common`, because no test, build, or live
 # start reads them. A Markdown file in those folders can be a part of the app,
 # so a change to it gets the full run. When a test reads a Markdown file in
 # another folder, move the file into the app, or each change to it goes
@@ -63,7 +63,7 @@ jobs:
       - name: Make a key from the files
         id: key
         run: |
-          files=$(git ls-files --stage | awk -F '\t' '$2 !~ /\.md$/ || $2 ~ /^(frontend|backend|common)\//' | sha256sum | cut -d ' ' -f 1)
+          files=$(git ls-files --stage | awk -F '\t' '$2 !~ /\.md$/ || $2 ~ /^(client|server|common)\//' | sha256sum | cut -d ' ' -f 1)
           echo "key=ci-passed-$files" >> "$GITHUB_OUTPUT"
 
       # A pull request finds the markers of its own earlier runs and of `main`.
@@ -150,7 +150,7 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Run tests
-        run: pnpm --filter frontend run test:shard --shard=${{ matrix.shard }}/4
+        run: pnpm --filter client run test:shard --shard=${{ matrix.shard }}/4
 
   browser:
     name: Browser tests and live start (${{ github.event.pull_request.head.sha || github.sha }})

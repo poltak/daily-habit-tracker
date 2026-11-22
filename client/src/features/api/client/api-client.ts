@@ -1,4 +1,4 @@
-import type { ApiType } from "backend/api";
+import type { ApiType } from "server/api";
 import { hc, type ClientRequestOptions } from "hono/client";
 import { readEnvelopeChanges } from "@app/common/features/core/utils/change-envelope";
 import type { ApiChangeEvent, ApiChanges } from "./change-events.js";

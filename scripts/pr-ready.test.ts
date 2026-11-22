@@ -180,7 +180,7 @@ test("merges origin/main and keeps conflicts for the person to resolve", (t) => 
 });
 test("draft preparation reports local checks without requiring remote evidence", (t) => {
   const x = setup(t);
-  x.commit(x.root, "backend/change", "x");
+  x.commit(x.root, "server/change", "x");
   assert.equal(x.run("draft").status, 0);
   assert.equal(x.record().checks.check.status, "passed");
   const result = x.run("report-local");
@@ -190,7 +190,7 @@ test("draft preparation reports local checks without requiring remote evidence",
   assert.equal(readFileSync(x.calls, "utf8"), "run check\n");
   assert.throws(() => readFileSync(x.ghCalls), { code: "ENOENT" });
   assert.equal(x.run("report").status, 1);
-  x.commit(x.root, "backend/change", "y");
+  x.commit(x.root, "server/change", "y");
   assert.equal(x.run("report").status, 1);
 });
 test("consumes named source-head evidence on a draft without confusing the merge SHA", (context) => {
@@ -253,7 +253,7 @@ test("refuses pending, absent, and stale evidence, including an unpublished new 
   refused("pending");
   fixture.publish();
   const oldJobs = readFileSync(fixture.jobs, "utf8");
-  fixture.commit(fixture.root, "backend/change", "new head");
+  fixture.commit(fixture.root, "server/change", "new head");
   refused("stale");
   fixture.publish();
   writeFileSync(fixture.jobs, oldJobs);
@@ -313,7 +313,7 @@ test("only explicit ship marks a draft ready after current remote evidence", (co
 });
 test("report refuses an earlier pass after a failed run at the same commit", (t) => {
   const x = setup(t);
-  x.commit(x.root, "backend/change", "x");
+  x.commit(x.root, "server/change", "x");
   assert.equal(x.run("check").status, 0);
   x.publish();
   assert.equal(x.run("evidence").status, 0);
@@ -322,7 +322,7 @@ test("report refuses an earlier pass after a failed run at the same commit", (t)
 });
 test("all stops at a failed check", (t) => {
   const x = setup(t);
-  x.commit(x.root, "frontend/src/features/core/ui/routes.tsx", "change");
+  x.commit(x.root, "client/src/features/core/ui/routes.tsx", "change");
   assert.equal(x.run("all", { FAIL_CHECK: "1" }).status, 1);
   assert.equal(readFileSync(x.calls, "utf8"), "run check\n");
 });

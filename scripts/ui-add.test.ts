@@ -91,7 +91,7 @@ async function fixture(
   context.after(() => server.close());
   const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   const cossLicense = await readFile(
-    path.join(root, "frontend/src/features/core/ui/coss/LICENSE"),
+    path.join(root, "client/src/features/core/ui/coss/LICENSE"),
     "utf8",
   );
   const files: Record<string, string> = {
@@ -99,8 +99,8 @@ async function fixture(
       type: "module",
       devDependencies: { shadcn: "4.23.0" },
     }),
-    "frontend/package.json": '{"dependencies":{"react":"19.0.0"}}',
-    "frontend/components.json": JSON.stringify({
+    "client/package.json": '{"dependencies":{"react":"19.0.0"}}',
+    "client/components.json": JSON.stringify({
       style: "base-mira",
       tailwind: {},
       registries: {
@@ -156,7 +156,7 @@ async function fixture(
     await mkdir(path.dirname(target), { recursive: true });
     await writeFile(target, content);
   }
-  await mkdir(path.join(directory, "frontend/node_modules"), {
+  await mkdir(path.join(directory, "client/node_modules"), {
     recursive: true,
   });
   await mkdir(path.join(directory, "docs/agents"), { recursive: true });
@@ -229,7 +229,7 @@ test("adds coss parts to the template or project list and preserves existing nam
     }
     assert.equal(
       await readFile(
-        path.join(directory, "frontend/src/features/core/ui/coss/part.tsx"),
+        path.join(directory, "client/src/features/core/ui/coss/part.tsx"),
         "utf8",
       ),
       source,
@@ -279,7 +279,7 @@ test("adds several registries together and keeps the template lists in a project
   for (const project of [false, true]) {
     const directory = await fixture(context, project);
     const pkg = await readFile(
-      path.join(directory, "frontend/package.json"),
+      path.join(directory, "client/package.json"),
       "utf8",
     );
     const result = await run(directory, [
@@ -294,14 +294,14 @@ test("adds several registries together and keeps the template lists in a project
       ["@audiocn/use-audio", "@shadcn/part"],
     );
     assert.equal(
-      await readFile(path.join(directory, "frontend/package.json"), "utf8"),
+      await readFile(path.join(directory, "client/package.json"), "utf8"),
       pkg,
     );
     assert.equal(
       await readFile(
         path.join(
           directory,
-          "frontend/src/features/core/ui/vendor/audiocn/hooks/part.ts",
+          "client/src/features/core/ui/vendor/audiocn/hooks/part.ts",
         ),
         "utf8",
       ),
@@ -381,7 +381,7 @@ test("installs Base UI shadcn parts, blocks and charts with their byte check and
     }
     const vendor = path.join(
       directory,
-      "frontend/src/features/core/ui/vendor/shadcn",
+      "client/src/features/core/ui/vendor/shadcn",
     );
     assert.equal(
       await readFile(path.join(vendor, "app/example/page.tsx"), "utf8"),
@@ -477,13 +477,13 @@ test("uses the pinned real CLI to keep shadcn block targets inside the vendor fo
     },
   });
   const config = JSON.parse(
-    await readFile(path.join(root, "frontend/components.json"), "utf8"),
+    await readFile(path.join(root, "client/components.json"), "utf8"),
   );
   const fixtureConfig = JSON.parse(
-    await readFile(path.join(directory, "frontend/components.json"), "utf8"),
+    await readFile(path.join(directory, "client/components.json"), "utf8"),
   );
   await writeFile(
-    path.join(directory, "frontend/components.json"),
+    path.join(directory, "client/components.json"),
     JSON.stringify({ ...config, registries: fixtureConfig.registries }),
   );
   await rm(path.join(directory, "node_modules"), { recursive: true });
@@ -503,7 +503,7 @@ test("uses the pinned real CLI to keep shadcn block targets inside the vendor fo
     await readFile(
       path.join(
         directory,
-        "frontend/src/features/core/ui/vendor/shadcn/app/example/page.tsx",
+        "client/src/features/core/ui/vendor/shadcn/app/example/page.tsx",
       ),
       "utf8",
     ),
@@ -513,7 +513,7 @@ test("uses the pinned real CLI to keep shadcn block targets inside the vendor fo
     await readFile(
       path.join(
         directory,
-        "frontend/src/features/core/ui/vendor/shadcn/app/example/data.json",
+        "client/src/features/core/ui/vendor/shadcn/app/example/data.json",
       ),
       "utf8",
     ),

@@ -101,7 +101,7 @@ export async function checkVendorPackages(
   registry: VendorRegistry,
   names: string[],
 ) {
-  const frontend = path.join(root, "frontend");
+  const frontend = path.join(root, "client");
   const pkg = JSON.parse(
     await readFile(path.join(frontend, "package.json"), "utf8"),
   );
@@ -206,7 +206,7 @@ export async function generateVendor(
 ) {
   const items = await checkVendorPackages(root, registry, names);
   const { cli, pin } = await pinnedRegistryCli(root);
-  const frontend = path.join(root, "frontend");
+  const frontend = path.join(root, "client");
   const pkg = JSON.parse(
     await readFile(path.join(frontend, "package.json"), "utf8"),
   );
@@ -320,7 +320,7 @@ export async function generateVendor(
 
 export async function vendorFiles(root: string, registry: VendorRegistry) {
   const directory = `src/features/core/ui/vendor/${registry.slice(1)}`;
-  const base = path.join(root, "frontend", directory);
+  const base = path.join(root, "client", directory);
   const files = new Map<string, Buffer>();
   const entries = await readdir(base, {
     recursive: true,

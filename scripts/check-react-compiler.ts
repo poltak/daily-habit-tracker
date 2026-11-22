@@ -58,14 +58,14 @@ interface Babel {
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const BASELINE = path.join(root, "scripts/baselines/react-compiler.json");
-const SOURCE_ROOTS = ["frontend/src", "common/src"];
+const SOURCE_ROOTS = ["client/src", "common/src"];
 // The code filter of `reactCompilerPreset` in @vitejs/plugin-react: the
 // build compiles only a file that matches it.
 const CODE_FILTER = /forwardRef|memo|\b(?:[A-Z]|use[A-Z0-9])/;
 
 // The packages that the frontend build loads: Babel from
 // @rolldown/plugin-babel, and the compiler from @vitejs/plugin-react.
-const frontendRequire = createRequire(path.join(root, "frontend/package.json"));
+const frontendRequire = createRequire(path.join(root, "client/package.json"));
 const babel = createRequire(frontendRequire.resolve("@rolldown/plugin-babel"))(
   "@babel/core",
 ) as Babel;

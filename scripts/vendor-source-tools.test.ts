@@ -16,9 +16,8 @@ import type { TestContext } from "node:test";
 import { fileURLToPath } from "node:url";
 
 const repository = fileURLToPath(new URL("..", import.meta.url));
-const vendor =
-  "frontend/src/features/core/ui/vendor/audiocn/hooks/use-audio.ts";
-const own = "frontend/src/features/core/ui/registry/audio.ts";
+const vendor = "client/src/features/core/ui/vendor/audiocn/hooks/use-audio.ts";
+const own = "client/src/features/core/ui/registry/audio.ts";
 
 test("unused-code checks keep all exports of copied vendor source", async () => {
   const config = await readFile(path.join(repository, "knip.jsonc"), "utf8");
@@ -57,7 +56,7 @@ test("the real lint and format configs skip vendor source, not registry parts", 
   const root = await fixture(context);
   const lint = spawnSync(
     path.join(repository, "node_modules/.bin/oxlint"),
-    ["-f", "json", "frontend"],
+    ["-f", "json", "client"],
     { cwd: root, encoding: "utf8" },
   );
   const output = JSON.parse(lint.stdout) as {

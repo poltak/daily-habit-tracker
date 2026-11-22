@@ -193,7 +193,7 @@ Then add this script to the root `package.json`. `pnpm run check` runs each
 `check:*` script:
 
 ```json
-"check:project-lint": "oxlint -c .oxlintrc.project.json --deny-warnings backend frontend common"
+"check:project-lint": "oxlint -c .oxlintrc.project.json --deny-warnings server client common"
 ```
 
 To allow more, add `lint.project.json` at the root. It adds to the lists of
@@ -233,7 +233,7 @@ database files on another engine. Each template change to that path then stops
 a sync. `ownPaths` in `template-version.json` ends those stops:
 
 ```sh
-pnpm run template:sync own backend/src/features/core/database/ "D1 on Workers"
+pnpm run template:sync own server/src/features/core/database/ "D1 on Workers"
 ```
 
 It records the path and reason in one commit. Put several paths before

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { lint } from "./lint-fixture.ts";
 
-const page = (name: string) => `frontend/src/features/notes/ui/${name}.tsx`;
+const page = (name: string) => `client/src/features/notes/ui/${name}.tsx`;
 const only = (problems: string[], rule: string) =>
   problems.filter((problem) => problem.endsWith(`(${rule})`));
 
@@ -32,7 +32,7 @@ test("keeps values that are new on each render out of the deps of useLogic", asy
       "  return useLogic({ LogicClass: NotesLogic, deps: mutable });",
       "}",
     ].join("\n"),
-    "frontend/src/features/notes/ui/page.test.tsx": use(
+    "client/src/features/notes/ui/page.test.tsx": use(
       "{ onSave: () => save() }",
     ),
   });
@@ -97,7 +97,7 @@ test("asks each effect for the reason that it is kept", async (context) => {
       "  const stop = useEffect(() => {});",
       "  return stop;",
     ]),
-    "frontend/src/features/notes/ui/page.test.tsx": effect([
+    "client/src/features/notes/ui/page.test.tsx": effect([
       "  useEffect(() => {});",
     ]),
   });
@@ -152,7 +152,7 @@ test("moves handler logic out of components and hooks", async (context) => {
         "export const all = [helper];",
       ].join("\n"),
     ),
-    "frontend/src/features/notes/ui/page.test.tsx": handler(
+    "client/src/features/notes/ui/page.test.tsx": handler(
       "export function Page({ api }: any) {\n  const save = async () => { await api.save(); };\n  return <button onClick={save} />;\n}",
     ),
   });
@@ -204,7 +204,7 @@ test("keeps the state of a Logic out of a context value", async (context) => {
       "  const other = { state: 1 };",
       "  return <Notes.Provider value={logic}><Notes.Provider value={notes.logic}><Notes.Provider value={other}><Panel value={state}>{children}</Panel></Notes.Provider></Notes.Provider></Notes.Provider>;",
     ]),
-    "frontend/src/features/notes/ui/page.test.tsx": provider([
+    "client/src/features/notes/ui/page.test.tsx": provider([
       owned,
       "  return <Notes.Provider value={{ logic, state }}>{children}</Notes.Provider>;",
     ]),

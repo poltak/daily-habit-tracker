@@ -18,7 +18,7 @@ import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const script = path.join(root, "scripts/check-coss.ts");
-const ui = "frontend/src/features/core/ui/coss/";
+const ui = "client/src/features/core/ui/coss/";
 
 async function fixture(
   context: TestContext,
@@ -47,13 +47,13 @@ async function fixture(
       type: "module",
       devDependencies: { shadcn: "4.23.0" },
     }),
-    "frontend/package.json": "{}",
-    "frontend/components.json": JSON.stringify({
+    "client/package.json": "{}",
+    "client/components.json": JSON.stringify({
       style: "base-mira",
       tailwind: { css: "src/features/core/ui/shadcn.css" },
       registries: { "@coss": registry },
     }),
-    "frontend/src/features/core/ui/shadcn.css": "@import 'tailwindcss';",
+    "client/src/features/core/ui/shadcn.css": "@import 'tailwindcss';",
     "scripts/coss-components.json": '["button"]',
     "node_modules/shadcn/package.json": JSON.stringify({
       version: "4.23.0",
@@ -94,21 +94,21 @@ async function fixture(
     `,
     ...(coss
       ? {
-          "frontend/src/features/core/ui/coss/button.tsx":
+          "client/src/features/core/ui/coss/button.tsx":
             'export const Button = "generated";\n',
-          "frontend/src/features/core/ui/coss/helper.ts":
+          "client/src/features/core/ui/coss/helper.ts":
             "export const helper = true;\n",
-          "frontend/src/features/core/ui/coss/LICENSE": await readFile(
-            path.join(root, "frontend/src/features/core/ui/coss/LICENSE"),
+          "client/src/features/core/ui/coss/LICENSE": await readFile(
+            path.join(root, "client/src/features/core/ui/coss/LICENSE"),
             "utf8",
           ),
-          "frontend/src/features/core/ui/coss.css":
+          "client/src/features/core/ui/coss.css":
             theme?.installed ?? ":root { --background: white; }\n",
         }
       : {}),
     ...changes,
   };
-  await mkdir(path.join(directory, "frontend/node_modules"), {
+  await mkdir(path.join(directory, "client/node_modules"), {
     recursive: true,
   });
   for (const [filename, content] of Object.entries(files)) {
@@ -281,7 +281,7 @@ test("the local and CI checks both run the generation check", async () => {
   );
 });
 
-const cossUi = "frontend/src/features/core/ui/coss/";
+const cossUi = "client/src/features/core/ui/coss/";
 
 test("checks coss with isolated aliases and no package install", async (context) => {
   const result = await fixture(context, {}, true);
@@ -301,7 +301,7 @@ test("accepts an approved coss package that the registry names with a version", 
     const result = await fixture(
       context,
       {
-        "frontend/package.json": JSON.stringify({
+        "client/package.json": JSON.stringify({
           dependencies: { [name]: "1.0.0" },
         }),
       },
@@ -369,7 +369,7 @@ for (const content of [null, "changed palette"]) {
   test(`rejects missing or changed coss CSS: ${content}`, async (context) => {
     const result = await fixture(
       context,
-      { "frontend/src/features/core/ui/coss.css": content },
+      { "client/src/features/core/ui/coss.css": content },
       true,
     );
     assert.equal(result.status, 1);
@@ -411,7 +411,7 @@ test("lists each coss file and CSS as template-owned, but not the project list",
     filenames.toSorted(),
   );
   assert.ok(
-    paths.templateOwned.includes("frontend/src/features/core/ui/coss.css"),
+    paths.templateOwned.includes("client/src/features/core/ui/coss.css"),
   );
   assert.ok(
     paths.projectOwned.includes("scripts/coss-components.project.json"),
@@ -420,13 +420,13 @@ test("lists each coss file and CSS as template-owned, but not the project list",
     !paths.templateOwned.includes("scripts/coss-components.project.json"),
   );
   for (const filename of [
-    "frontend/components.json",
-    "frontend/tsconfig.json",
-    "frontend/src/features/color-scheme/services/browser-color-scheme-service.ts",
-    "frontend/src/features/color-scheme/services/types.ts",
-    "frontend/src/features/core/ui/app.css",
-    "frontend/src/features/core/ui/theme.css",
-    "frontend/src/features/core/ui/worldbrain.css",
+    "client/components.json",
+    "client/tsconfig.json",
+    "client/src/features/color-scheme/services/browser-color-scheme-service.ts",
+    "client/src/features/color-scheme/services/types.ts",
+    "client/src/features/core/ui/app.css",
+    "client/src/features/core/ui/theme.css",
+    "client/src/features/core/ui/worldbrain.css",
     "scripts/coss-components.json",
     "scripts/ui-registry.ts",
     "scripts/coss-source.ts",

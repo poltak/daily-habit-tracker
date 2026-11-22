@@ -28,13 +28,13 @@ const { generated } = await generateRegistry(root, names);
 const license = await registryText(licenseUrl);
 verifyLicense(license);
 for (const [filename, content] of generated) {
-  const target = path.join(root, "frontend", filename);
+  const target = path.join(root, "client", filename);
   await mkdir(path.dirname(target), { recursive: true });
   await writeFile(target, content);
   console.log(filename);
 }
 await writeFile(
-  path.join(root, "frontend/src/features/core/ui/coss/LICENSE"),
+  path.join(root, "client/src/features/core/ui/coss/LICENSE"),
   license,
 );
 await writeStyleGuide(root);

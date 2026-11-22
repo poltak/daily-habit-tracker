@@ -57,8 +57,8 @@ pnpm run ui:add @shadcn/chart
 
 The command accepts several names. Before it writes a list, it reads all
 requested items and their registry dependencies. If an npm package is absent
-from frontend/package.json, it names that package and stops without writing
-files. Get approval, pin the approved package in frontend/package.json, then
+from client/package.json, it names that package and stops without writing
+files. Get approval, pin the approved package in client/package.json, then
 run the command again. The command never installs npm packages.
 
 In a project, coss names go in scripts/coss-components.project.json and vendor
@@ -69,7 +69,7 @@ these lists and vendor source. In the template, where template-version.json
 does not exist, the command writes the lists without .project. It preserves
 existing names and removes duplicate names.
 
-@coss and @audiocn are in frontend/components.json. @shadcn is a built-in CLI
+@coss and @audiocn are in client/components.json. @shadcn is a built-in CLI
 registry, so the CLI rejects an explicit registry entry with that name. The
 vendor installer pins its URL to the Base UI base-mira registry. It supports
 components, blocks, and charts, and puts their CLI output in vendor/shadcn/.
@@ -117,7 +117,7 @@ The gallery shows the stock coss parts first, then the template registry parts, 
 
 ## Generated source
 
-Paths below start at frontend/src/features/core/ui/.
+Paths below start at client/src/features/core/ui/.
 
 - coss/ contains CLI output and the upstream MIT LICENSE.
 - components/ contains project parts. A template sync keeps them.
@@ -258,7 +258,7 @@ runs it too.
 
 ## Chat and drag and drop
 
-The template includes stock coss chat. Motion is pinned in frontend/package.json.
+The template includes stock coss chat. Motion is pinned in client/package.json.
 Import chat parts from coss/chat/. The gallery shows incoming and outgoing
 messages and the typing indicator. Markdown is not installed. react-markdown
 and remark-gfm need approval.
@@ -277,7 +277,7 @@ Space picks up and drops an item. Arrow keys move it. Escape cancels the move.
 For another drag layout, use the same dnd-kit pattern as shadcn dashboard-01:
 DndContext, sensors, SortableContext, useSortable, and a drag handle. Do not
 write pointer drag logic. The four dnd-kit packages have exact pins in
-frontend/package.json. The sortable part supplies the old global JSX type
+client/package.json. The sortable part supplies the old global JSX type
 names that dnd-kit needs, as aliases to React's JSX types. Type checking of
 dependency declarations stays on.
 

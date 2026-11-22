@@ -269,7 +269,7 @@ export const globalPluginImports: Rule<ArchitectureOptions> = {
     if (
       !file?.feature ||
       file.isTest ||
-      !file.workspace.endsWith("/frontend") ||
+      !file.workspace.endsWith("/client") ||
       !(
         file.base.endsWith("-logic") ||
         (file.base.endsWith("-plugin") && !file.base.endsWith("-global-plugin"))

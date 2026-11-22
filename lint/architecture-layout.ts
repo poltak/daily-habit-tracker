@@ -306,7 +306,7 @@ export const transactionScope: Rule<ArchitectureOptions> = {
   create(context) {
     const options = context.options[0] ?? {};
     const file = currentFile(context);
-    if (!file?.workspace.endsWith("/backend")) {
+    if (!file?.workspace.endsWith("/server")) {
       return {};
     }
     let enclosingTransactionCalls = 0;

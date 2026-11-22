@@ -23,7 +23,7 @@ test("template UI entries keep their CSS and packages without the project's app 
     path.join(repository, "node_modules"),
     path.join(root, "node_modules"),
   );
-  for (const workspace of ["frontend", "backend", "common"]) {
+  for (const workspace of ["client", "server", "common"]) {
     await mkdir(path.join(root, workspace));
     for (const filename of ["package.json", "tsconfig.json", "src"]) {
       await cp(
@@ -43,18 +43,18 @@ test("template UI entries keep their CSS and packages without the project's app 
     "playwright.screens.config.ts",
   ]) {
     await cp(
-      path.join(repository, "frontend", filename),
-      path.join(root, "frontend", filename),
+      path.join(repository, "client", filename),
+      path.join(root, "client", filename),
     );
   }
   await writeFile(
-    path.join(root, "frontend/src/main.tsx"),
+    path.join(root, "client/src/main.tsx"),
     'import "./project.css";\n',
   );
-  await writeFile(path.join(root, "frontend/src/project.css"), "");
-  await mkdir(path.join(root, "frontend/src/project"));
+  await writeFile(path.join(root, "client/src/project.css"), "");
+  await mkdir(path.join(root, "client/src/project"));
   await writeFile(
-    path.join(root, "frontend/src/project/unused-witness.ts"),
+    path.join(root, "client/src/project/unused-witness.ts"),
     "export const unusedWitness = true;\n",
   );
   const result = spawnSync(
@@ -62,7 +62,7 @@ test("template UI entries keep their CSS and packages without the project's app 
     [
       path.join(repository, "node_modules/knip/bin/knip.js"),
       "--workspace",
-      "frontend",
+      "client",
       "--include",
       "files,dependencies",
       "--reporter",

@@ -149,7 +149,7 @@ const logicTests: Rule<TestingOptions> = {
     const isForbiddenImport = (source: string) => {
       if (
         (options.forbiddenPackages ?? []).includes(source) &&
-        (source !== "backend/testing" || requiresUiFixture)
+        (source !== "server/testing" || requiresUiFixture)
       ) {
         return true;
       }
@@ -174,7 +174,7 @@ const logicTests: Rule<TestingOptions> = {
         const target = resolveImport(filename, source);
         const described = target ? describeFile(target) : null;
         if (
-          source === "backend/testing" ||
+          source === "server/testing" ||
           (described && isListed(described, ["features/core/tests/api.ts"]))
         ) {
           usesApplication = true;
@@ -245,7 +245,7 @@ const blackBoxTests: Rule<TestingOptions> = {
         BLACK_BOX_DOC +
         ".",
       import:
-        "A black box test or page object must not import '{{source}}'. Use the black box fixture, shared locators, or backend/testing for trusted prerequisite setup. " +
+        "A black box test or page object must not import '{{source}}'. Use the black box fixture, shared locators, or server/testing for trusted prerequisite setup. " +
         BLACK_BOX_DOC +
         ".",
       check:
@@ -320,7 +320,7 @@ const blackBoxTests: Rule<TestingOptions> = {
         if (described && blackBoxKind(described) === "pageObject") {
           return;
         }
-        if (kind === "test" && source === "backend/testing") {
+        if (kind === "test" && source === "server/testing") {
           return;
         }
         if (

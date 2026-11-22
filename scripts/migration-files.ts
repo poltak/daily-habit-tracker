@@ -5,7 +5,7 @@ import path from "node:path";
 import { git, readVersionFile } from "./template-files.ts";
 
 export const MIGRATIONS_DIRECTORY =
-  "backend/src/features/core/database/migrations";
+  "server/src/features/core/database/migrations";
 
 /**
  * `hasDeployedDatabase` is false until a database with data runs the
@@ -13,9 +13,19 @@ export const MIGRATIONS_DIRECTORY =
  * and each developer makes a new development database after it.
  */
 export const DEPLOYMENT_FILE =
-  "backend/src/features/core/database/deployment.json";
+  "server/src/features/core/database/deployment.json";
 
 const MIGRATION_FILE = /^\d{10}-[a-z0-9-]+\.ts$/;
+
+// The template renamed `backend/` to `server/`. A commit from before the
+// rename has the migrations under the old root, and they are the same
+// migrations.
+const OLD_MIGRATIONS_DIRECTORY = MIGRATIONS_DIRECTORY.replace(
+  /^server\//,
+  "backend/",
+);
+const atNewRoot = (file: string): string =>
+  file.replace(/^backend\//, "server/");
 
 // A table name, with or without quotes and a schema: `note`, `"note"`, or
 // `public."note"`.
@@ -78,10 +88,33 @@ function templateMigrations({ root }: { root: string }): Set<string> {
       commit,
       "--",
       `${MIGRATIONS_DIRECTORY}/`,
+      `${OLD_MIGRATIONS_DIRECTORY}/`,
     ],
     allowFailure: true,
   });
-  return new Set(status === 0 ? stdout.split("\n") : []);
+  return new Set(status === 0 ? stdout.split("\n").map(atNewRoot) : []);
+}
+
+/** The blob of each migration at the old root in a commit, by its new path. */
+function oldRootMigrations({
+  root,
+  commit,
+}: {
+  root: string;
+  commit: string;
+}): Map<string, string> {
+  return new Map(
+    git({
+      root,
+      args: ["ls-tree", "-r", commit, "--", `${OLD_MIGRATIONS_DIRECTORY}/`],
+    })
+      .stdout.split("\n")
+      .filter(Boolean)
+      .map((line) => {
+        const [details = "", file = ""] = line.split("\t");
+        return [atNewRoot(file), details.split(" ")[2] ?? ""];
+      }),
+  );
 }
 
 const migrationsOf = (output: string): string[] =>
@@ -139,11 +172,23 @@ export function branchMigrations({ root }: { root: string }): {
     }).stdout,
   );
   const fromTemplate = templateMigrations({ root });
+  // A migration that the base has at the old root moved with the root. It is
+  // new only when the base does not have it, and changed when its text differs.
+  const moved = oldRootMigrations({ root, commit: base });
+  const added = [...byStatus("A"), ...untracked];
   return {
-    added: [...byStatus("A"), ...untracked]
-      .filter((file) => !fromTemplate.has(file))
+    added: added
+      .filter((file) => !fromTemplate.has(file) && !moved.has(file))
       .toSorted(),
-    changed: byStatus("M"),
+    changed: [
+      ...byStatus("M"),
+      ...added.filter(
+        (file) =>
+          moved.has(file) &&
+          moved.get(file) !==
+            git({ root, args: ["hash-object", "--", file] }).stdout,
+      ),
+    ],
     removed: byStatus("D"),
   };
 }

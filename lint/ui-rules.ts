@@ -25,7 +25,7 @@ const ICON_LIBRARIES: Record<string, string[]> = {
 
 function pageFile(context: RuleContext): FileDescription | null {
   const file = describeFile(context.filename ?? context.getFilename());
-  return file?.workspace.endsWith("/frontend") &&
+  return file?.workspace.endsWith("/client") &&
     !file.isTest &&
     !PARTS.test(file.inSrc)
     ? file
@@ -47,7 +47,7 @@ export const pageImports: Rule = {
     const filename = context.filename ?? context.getFilename();
     const description = describeFile(filename);
     const file = pageFile(context);
-    if (!description?.workspace.endsWith("/frontend")) {
+    if (!description?.workspace.endsWith("/client")) {
       return {};
     }
     const vendorDirectory = path.join(
@@ -277,7 +277,7 @@ export const cossTypography: Rule = {
   create(context) {
     const file = describeFile(context.filename ?? context.getFilename());
     if (
-      !file?.workspace.endsWith("/frontend") ||
+      !file?.workspace.endsWith("/client") ||
       file.isTest ||
       /^features\/core\/ui\/(coss|registry|project-registry)\//.test(file.inSrc)
     ) {

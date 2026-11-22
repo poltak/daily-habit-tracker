@@ -55,7 +55,7 @@ const ISSUES_DIRECTORY = ".beads/";
  *   example while it has a file in one of them.
  * - `withExample`: other files that a project needs only while it has the
  *   example. These are the migrations of the example, its browser test, the error tracking browser tests
- *   in `frontend/src/features/core/black-box-tests/errors*`, and the skill that removes the example.
+ *   in `client/src/features/core/black-box-tests/errors*`, and the skill that removes the example.
  * - `projectOwned`: files that a project writes for itself. A new file here
  *   reaches an existing project one time, and the project then owns it.
  * - `personOnly`: files that only a person changes, because they can loosen a

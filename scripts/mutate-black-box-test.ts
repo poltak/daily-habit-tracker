@@ -67,20 +67,20 @@ if (!spec || (args.length && (args.length !== 2 || args[0] !== "--grep"))) {
 const root = process.cwd();
 const original = path.resolve(
   root,
-  spec.startsWith("frontend/") ? spec : `frontend/${spec}`,
+  spec.startsWith("client/") ? spec : `client/${spec}`,
 );
 const relative = path.relative(root, original).split(path.sep).join("/");
 if (
-  !/^frontend\/src\/features\/[^/]+\/black-box-tests\/.+\.spec\.ts$/.test(
+  !/^client\/src\/features\/[^/]+\/black-box-tests\/.+\.spec\.ts$/.test(
     relative,
   ) ||
   !existsSync(original) ||
   !realpathSync(original).startsWith(
-    realpathSync(path.join(root, "frontend/src/features")) + path.sep,
+    realpathSync(path.join(root, "client/src/features")) + path.sep,
   )
 ) {
   fail(
-    "The spec must exist under frontend/src/features/<feature>/black-box-tests/ and end in .spec.ts.",
+    "The spec must exist under client/src/features/<feature>/black-box-tests/ and end in .spec.ts.",
   );
 }
 const copy = original.replace(/\.spec\.ts$/, ".mutated.spec.ts");
@@ -318,7 +318,7 @@ for (const signal of ["SIGINT", "SIGTERM"] as const) {
 try {
   temporary = mkdtempSync(path.join(os.tmpdir(), "black-box-mutate-"));
   writeFileSync(copy, changed);
-  const build = await runPnpm(["--filter", "backend...", "run", "build"], {
+  const build = await runPnpm(["--filter", "server...", "run", "build"], {
     stdio: "inherit",
   });
   if (build.error || build.status !== 0) {
@@ -328,11 +328,11 @@ try {
   const result = await runPnpm(
     [
       "--filter",
-      "frontend",
+      "client",
       "exec",
       "playwright",
       "test",
-      path.relative(path.join(root, "frontend"), copy),
+      path.relative(path.join(root, "client"), copy),
       "--reporter=json",
       ...args,
     ],

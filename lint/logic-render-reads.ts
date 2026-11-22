@@ -32,7 +32,7 @@ export const logicRenderReads: Rule = {
   },
   create(context) {
     const file = describeFile(context.filename ?? context.getFilename());
-    if (!file || file.isTest || !file.workspace.endsWith("/frontend")) {
+    if (!file || file.isTest || !file.workspace.endsWith("/client")) {
       return {};
     }
 

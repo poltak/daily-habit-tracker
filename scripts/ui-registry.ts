@@ -75,10 +75,10 @@ interface Item {
 
 export async function checkCossPackages(root: string, names: string[]) {
   const pkg = JSON.parse(
-    await readFile(path.join(root, "frontend/package.json"), "utf8"),
+    await readFile(path.join(root, "client/package.json"), "utf8"),
   );
   const config = JSON.parse(
-    await readFile(path.join(root, "frontend/components.json"), "utf8"),
+    await readFile(path.join(root, "client/components.json"), "utf8"),
   );
   const url =
     config.registries?.["@coss"] ?? "https://coss.com/ui/r/{name}.json";
@@ -142,7 +142,7 @@ export async function pinnedRegistryCli(root: string) {
 
 export async function generateRegistry(root: string, names: string[]) {
   const { cli, pin } = await pinnedRegistryCli(root);
-  const frontend = path.join(root, "frontend");
+  const frontend = path.join(root, "client");
   const temporary = await mkdtemp(path.join(os.tmpdir(), `coss-generate-`));
   try {
     const pkg = JSON.parse(

@@ -45,7 +45,7 @@ try {
     );
   }
   for (const [filename, content] of pending) {
-    const target = path.join(root, "frontend", filename);
+    const target = path.join(root, "client", filename);
     await mkdir(path.dirname(target), { recursive: true });
     await writeFile(target, content);
     console.log(filename);

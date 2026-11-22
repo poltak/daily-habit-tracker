@@ -3,7 +3,7 @@ export interface OxlintOutput {
   diagnostics: { code: string; filename: string }[];
 }
 
-export const feature = (name: string) => `backend/src/features/${name}`;
+export const feature = (name: string) => `server/src/features/${name}`;
 
 /** Stand-ins for the shared Logic base class and props type, as core provides them. */
 export const coreFiles = (workspace: string) => ({

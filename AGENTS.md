@@ -8,10 +8,10 @@ Read and follow @docs/agents/project/rules.md and @docs/agents/project/reversals
 
 ## Repository
 
-- This is a pnpm workspace with `backend`, `frontend`, and `common` packages.
-- Put code used by both apps in `common`. Code imported by `frontend` must work in a browser. Keep server-only code in `backend`.
-- `backend` code never imports from `frontend`, and vice-versa. Though this has a narrow exception: frontend code may use `import type` from `backend/api`.
-- Only test files may load `backend/testing`. They run on Node, and a project
+- This is a pnpm workspace with `server`, `client`, and `common` packages.
+- Put code used by both apps in `common`. Code imported by `client` must work in a browser. Keep server-only code in `server`.
+- `server` code never imports from `client`, and vice-versa. Though this has a narrow exception: frontend code may use `import type` from `server/api`.
+- Only test files may load `server/testing`. They run on Node, and a project
   can add a second host for the same tests, as
   [testing](docs/agents/testing.md#a-second-test-host) says.
 - Use the Node version in `.nvmrc` and the pnpm version in `package.json`.
@@ -102,7 +102,7 @@ Read and follow @docs/agents/project/rules.md and @docs/agents/project/reversals
 - While you work, run `pnpm run typecheck` and `pnpm run lint` after
   TypeScript changes. Run the focused tests that protect the behavior you
   change, such as `pnpm run test:feature src/features/<feature>/<file>.test.ts`.
-  This builds `backend` and `common` first, because app tests load their build.
+  This builds `server` and `common` first, because app tests load their build.
   `pnpm run check` uses `ci:checks` for the default local checks, not the full
   product suite. Explicit app test commands remain available for focused work
   and CI. Coverage is optional diagnostic output, not a gate.
@@ -210,7 +210,7 @@ issue tracker. [Beads](docs/agents/beads.md) describes it.
 
 - Before changing, adding, moving, or deleting code in any workspace, read [docs/agents/code-architecture.md](docs/agents/code-architecture.md) and follow its rules.
 - Before changing a table, a migration, or a transaction, read [docs/agents/database.md](docs/agents/database.md) and follow its rules.
-- Before you write or change UI in `frontend`, read [docs/agents/ui-components.md](docs/agents/ui-components.md) and use the `ui-design` skill.
+- Before you write or change UI in `client`, read [docs/agents/ui-components.md](docs/agents/ui-components.md) and use the `ui-design` skill.
 - Before writing or changing a test, read [docs/agents/testing.md](docs/agents/testing.md) and follow its rules.
 - Use [docs/agents/README.md](docs/agents/README.md) to find project reference documents.
 - Add stable project facts and decisions under `docs/agents/`, or under `docs/agents/project/` in a project made from the template. Update the relevant document when those facts change.

@@ -5,7 +5,7 @@ import path from "node:path";
 import test, { type TestContext } from "node:test";
 import { lint, lintDirectory } from "./lint-fixture.ts";
 
-const ui = (name: string) => `frontend/src/features/notes/ui/${name}`;
+const ui = (name: string) => `client/src/features/notes/ui/${name}`;
 const only = (problems: string[], rule: string) =>
   problems.filter((problem) => problem.endsWith(`(${rule})`));
 
@@ -32,7 +32,7 @@ test("sends each write from a global plugin, or from a route of the no-cache lis
     [ui("tags-logic.ts")]: call("deps.api.tags.$delete({})"),
     [ui("notes-global-plugin.ts")]: call('deps.api.notes[":noteId"].$put({})'),
     [ui("notes-logic.test.ts")]: call("deps.api.notes.$post({})"),
-    "frontend/src/features/core/tests/seed.ts": call("api.notes.$post({})"),
+    "client/src/features/core/tests/seed.ts": call("api.notes.$post({})"),
     [ui("other-logic.ts")]: call("deps.client.notes.$post({})"),
     [ui("alias-logic.ts")]: [
       "export async function run(deps: any) {",
@@ -109,7 +109,7 @@ test("stops the names that change envelopes replaced, and a reload after a write
       "  deps.apiWriteEvents.listen(() => load.invalidate());",
       "}",
     ].join("\n"),
-    "backend/src/features/notes/handlers/notes-handlers.ts":
+    "server/src/features/notes/handlers/notes-handlers.ts":
       "export const announceNoteChange = 1;\n",
   };
   const plugins = await withProjectFile(context, {
@@ -119,7 +119,7 @@ test("stops the names that change envelopes replaced, and a reload after a write
   assert.deepEqual(
     only(await lint(context, files, { plugins }), "removed-names"),
     [
-      "backend/src/features/notes/handlers/notes-handlers.ts: architecture(removed-names)",
+      "server/src/features/notes/handlers/notes-handlers.ts: architecture(removed-names)",
       `${ui("notes-global-plugin.ts")}: architecture(removed-names)`,
       `${ui("notes-global-plugin.ts")}: architecture(removed-names)`,
     ],

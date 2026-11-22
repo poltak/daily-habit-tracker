@@ -59,7 +59,7 @@ export class MigrationStorage {
             : []),
           "A database does not run a migration again, so it does not get such a change.",
           "- For a development database, run `pnpm run db:reset`, which deletes its data.",
-          "- For a deployed database, restore each file as it was, and write a new migration for the change. Then set `hasDeployedDatabase` to true in `backend/src/features/core/database/deployment.json`, so that `pnpm run check` stops such a change.",
+          "- For a deployed database, restore each file as it was, and write a new migration for the change. Then set `hasDeployedDatabase` to true in `server/src/features/core/database/deployment.json`, so that `pnpm run check` stops such a change.",
         ].join("\n"),
       );
     }

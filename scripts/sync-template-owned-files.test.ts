@@ -19,17 +19,17 @@ import {
 } from "./sync-template-fixtures.ts";
 
 const GUIDE = "docs/agents/guide.md";
-const OWNED = [GUIDE, "docs/agents/tests/", "backend/src/features/notes/"];
+const OWNED = [GUIDE, "docs/agents/tests/", "server/src/features/notes/"];
 
 test("keeps project registries, vendor source and licenses through a template sync", async (context) => {
   const { template, project } = await createProject(context);
   const paths = JSON.parse(
     await readFile(path.join(scriptsDirectory, "template-paths.json"), "utf8"),
   );
-  const vendor = "frontend/src/features/core/ui/vendor/audiocn/";
+  const vendor = "client/src/features/core/ui/vendor/audiocn/";
   const source = `${vendor}use-audio.ts`;
   const license = `${vendor}LICENSE`;
-  const ownSource = "frontend/src/features/core/ui/project-registry/audio.tsx";
+  const ownSource = "client/src/features/core/ui/project-registry/audio.tsx";
   const ownRegistry = "registry.project.json";
   const ownList = "scripts/vendor-components.project.json";
   await templateCommit({
@@ -87,8 +87,8 @@ test("keeps project coss files and their list while protecting template coss fil
   const paths = JSON.parse(
     await readFile(path.join(scriptsDirectory, "template-paths.json"), "utf8"),
   );
-  const button = "frontend/src/features/core/ui/coss/button.tsx";
-  const avatar = "frontend/src/features/core/ui/coss/project-control.tsx";
+  const button = "client/src/features/core/ui/coss/button.tsx";
+  const avatar = "client/src/features/core/ui/coss/project-control.tsx";
   const projectList = "scripts/coss-components.project.json";
   await templateCommit({
     template,
@@ -262,13 +262,13 @@ test("does not report a path in ownPaths", async (context) => {
 
 test("does not report an owned example file after the project removed the example", async (context) => {
   const { template, project } = await createSyncedProject(context);
-  await rm(path.join(project, "backend"), { recursive: true });
+  await rm(path.join(project, "server"), { recursive: true });
   commit(project, "Remove the example");
   const tip = await templateCommit({
     template,
     message: "Add a file to the example, and change the guide",
     files: {
-      "backend/src/features/notes/owned.txt": "the example\n",
+      "server/src/features/notes/owned.txt": "the example\n",
       [GUIDE]: "one\ntwo\nthree\nfour\nfive\n",
     },
   });
@@ -280,6 +280,6 @@ test("does not report an owned example file after the project removed the exampl
   assert.equal(result.status, 0, result.output);
   assert.equal((await readVersion(project)).commit, tip);
   await assert.rejects(
-    readProjectFile(project, "backend/src/features/notes/owned.txt"),
+    readProjectFile(project, "server/src/features/notes/owned.txt"),
   );
 });

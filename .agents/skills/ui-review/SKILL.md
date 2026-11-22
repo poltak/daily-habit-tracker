@@ -12,7 +12,7 @@ Start with only these three inputs from the author:
 1. The person's request, in their own words, verbatim.
 2. A Git base ref. Run `git diff <base>...HEAD` yourself.
 3. The changed route patterns from
-   `frontend/src/features/core/ui/routes.tsx`, not seeded record addresses.
+   `client/src/features/core/ui/routes.tsx`, not seeded record addresses.
 
 Do not take the author's summary, reasons, suggested findings, or test results.
 Read the repository rules and the `unslop` skill. Do not change application
@@ -43,7 +43,7 @@ code, documents, or skills. This review reports what the author must fix.
    user data. Do not use a live app as a substitute.
 
 4. Read the PNGs with an image tool, not just their filenames. Read the JSON
-   beside them in `frontend/.browser-test/screens/{current,base}/`.
+   beside them in `client/.browser-test/screens/{current,base}/`.
    Inspect every captured state at 1280 and 390 px, in light and dark themes.
    Match route, state, width, and theme across refs. Check that every requested
    route has output. For a new route, say that it has no base screen and use

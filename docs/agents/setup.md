@@ -185,7 +185,7 @@ because that value stays in the history. It leaves out a commit with a
 ## Database migrations
 
 - `pnpm run db:migration:create <name>` creates a migration file in
-  `backend/src/features/core/database/migrations/` and adds it to the list.
+  `server/src/features/core/database/migrations/` and adds it to the list.
   The rules for its content are in
   [database](database.md#database-schema).
 - `pnpm run db:migrate` applies every migration that the database in
@@ -196,7 +196,7 @@ because that value stays in the history. It leaves out a commit with a
 - `pnpm run check` fails when a migration that the branch adds changes a table
   that another migration of the branch creates. `pnpm run db:migration:create`
   names the migrations that the branch adds already.
-- `hasDeployedDatabase` in `backend/src/features/core/database/deployment.json`
+- `hasDeployedDatabase` in `server/src/features/core/database/deployment.json`
   is `false` until a database with data runs the migrations. While it is
   `false`, a branch can change a migration that is on `main`, and each
   developer runs `pnpm run db:reset` after the merge.
@@ -251,7 +251,7 @@ a long-lived Node process. [Hosting](hosting.md) has the rules for each
 other host.
 
 - Build with `pnpm run build`. Start the backend with
-  `pnpm --filter backend start`.
+  `pnpm --filter server start`.
 - Leave `LOG_FORMAT` unset. The backend then writes one JSON object for each
   log line to standard output.
 - Point the host's liveness check at `GET /health` and its readiness check at
@@ -264,10 +264,10 @@ other host.
 - Run `pnpm run db:migrate` before the first start and before the start of
   each new version. The server does not migrate by itself.
 - Before the first deploy of a database with data, set `hasDeployedDatabase`
-  to `true` in `backend/src/features/core/database/deployment.json`.
+  to `true` in `server/src/features/core/database/deployment.json`.
   `pnpm run check` then fails on a change to a migration that is on `main`.
 - When a user lost the password, run
-  `pnpm --filter backend run auth:reset-password` on the host, in an
+  `pnpm --filter server run auth:reset-password` on the host, in an
   interactive terminal and with the server's environment.
 - The backend does not serve the frontend build, and the page has no content
   security policy. Decide both with the hosting.
@@ -291,8 +291,8 @@ and retention rules. The logger keeps diagnostic output separate.
 | `pnpm run test`                       | Hook tests, then every workspace's tests.           |
 | `pnpm run lint`                       | Lint the workspaces.                                |
 | `pnpm run format`                     | Format every file with Prettier.                    |
-| `pnpm --filter backend dev`           | Start only the backend in watch mode.               |
-| `pnpm --filter backend start`         | Start the built backend server, without watch mode. |
+| `pnpm --filter server dev`            | Start only the backend in watch mode.               |
+| `pnpm --filter server start`          | Start the built backend server, without watch mode. |
 | `pnpm run db:migrate`                 | Apply the schema migrations to the database.        |
 | `pnpm run db:migration:create <name>` | Create a schema migration file.                     |
 | `pnpm run db:reset`                   | Delete the embedded development database.           |
@@ -300,8 +300,8 @@ and retention rules. The logger keeps diagnostic output separate.
 | `pnpm run issues:init`                | Turn on the beads issue tracker in a new project.   |
 | `pnpm run auth:setup-owner`           | Create the owner account.                           |
 | `pnpm run auth:reset-password`        | Set a new password for an account.                  |
-| `pnpm --filter frontend dev`          | Start only the frontend dev server.                 |
-| `pnpm --filter frontend test`         | Run the frontend unit and application projects.     |
+| `pnpm --filter client dev`            | Start only the frontend dev server.                 |
+| `pnpm --filter client test`           | Run the frontend unit and application projects.     |
 | `pnpm run test:feature <path>`        | Build, then run the app tests in one path.          |
 | `pnpm run test:browser`               | Run the build checks and the black box tests.       |
 | `pnpm run test:browser:install`       | Download the browser for the browser tests, once.   |

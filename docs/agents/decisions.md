@@ -143,7 +143,7 @@ Reduced motion limits paint frequency.
   server implementation; another server could implement the same contract.
 - **The API types stay in the backend, not in `common`.** TypeScript infers them
   from the route code, so only the backend can produce them; this is why the
-  frontend has a type-only import from `backend/api`. Writing the contract by
+  frontend has a type-only import from `server/api`. Writing the contract by
   hand in `common` would remove that exception. Reconsider it when a second
   client or server needs the API, or when responses need runtime validation.
 - **All business routes sit under `/api` behind one authentication gate.** Add

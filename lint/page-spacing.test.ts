@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { lint } from "./lint-fixture.ts";
 
-const page = "frontend/src/features/notes/ui/page.tsx";
-const theme = "frontend/src/features/core/ui/";
+const page = "client/src/features/notes/ui/page.tsx";
+const theme = "client/src/features/core/ui/";
 const pageClasses = (problems: string[]) =>
   problems.filter((problem) => problem.endsWith("stack(page-classes)"));
 

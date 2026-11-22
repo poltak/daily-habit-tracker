@@ -246,7 +246,7 @@ const createMigration = (directory: string) =>
 
 test("writes the list of migrations again when a template commit adds a migration", async (context) => {
   const { template, project } = await createProject(context);
-  const database = "backend/src/features/core/database";
+  const database = "server/src/features/core/database";
   const listOf = async (directory: string) =>
     (await readProjectFile(directory, `${database}/migrations.ts`))
       .split("\n")

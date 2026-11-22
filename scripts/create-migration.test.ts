@@ -3,7 +3,7 @@ import { readdir, readFile } from "node:fs/promises";
 import test from "node:test";
 
 const database = new URL(
-  "../backend/src/features/core/database/",
+  "../server/src/features/core/database/",
   import.meta.url,
 );
 

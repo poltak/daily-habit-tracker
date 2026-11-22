@@ -72,10 +72,10 @@ Writes return their changes. Do not refetch after a write.
 - A write route that changes data that a client caches returns a change
   envelope: `{ result, changes }`. It has the `returnsChanges` middleware, and
   builds the body with `respondWithChanges(context, result, changes)` from
-  `backend/src/features/core/handlers/change-envelope.ts`. A marked route that
+  `server/src/features/core/handlers/change-envelope.ts`. A marked route that
   answers a success with no `changes` fails with a 500.
 - `changes` has one entry for each kind of entity in `ApiChanges`, in
-  `backend/src/features/core/server/api-changes.ts`. A feature with a cache
+  `server/src/features/core/server/api-changes.ts`. A feature with a cache
   adds its kind there, usually as `EntityChanges<Entity>`: whole entities to
   `upsert`, and IDs to `remove`. Give each entity whole, from the same code as
   the read route that gives it. The server computes the derived values, and

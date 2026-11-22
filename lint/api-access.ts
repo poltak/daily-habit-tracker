@@ -123,7 +123,7 @@ function frontendSource(file: ReturnType<typeof currentFile>) {
   return file &&
     !file.isTest &&
     !file.inSrc.split("/").includes("tests") &&
-    file.workspace.endsWith("frontend")
+    file.workspace.endsWith("client")
     ? file
     : null;
 }
