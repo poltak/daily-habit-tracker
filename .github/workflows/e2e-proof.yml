@@ -44,7 +44,6 @@ jobs:
       PROOF_LINE: ${{ inputs.assertion_line }}
       MUTATION_FIND: ${{ inputs.find }}
       MUTATION_REPLACE: ${{ inputs.replace }}
-      E2E_TMPDIR: ${{ runner.temp }}/e2e-proof-${{ github.run_id }}-${{ github.run_attempt }}
     steps:
       - name: Check out the selected source revision
         uses: actions/checkout@v7
@@ -55,6 +54,8 @@ jobs:
 
       - name: Record the source revision
         run: |
+          E2E_TMPDIR="$RUNNER_TEMP/e2e-proof-$RUN_ID"
+          printf 'E2E_TMPDIR=%s\n' "$E2E_TMPDIR" >> "$GITHUB_ENV"
           test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
           mkdir -p "$E2E_TMPDIR" testing/e2e/.artifacts
           printf '{"sourceHead":"%s","runId":"%s"}\n' "$SOURCE_SHA" "$RUN_ID" > testing/e2e/.artifacts/ci-revision.json

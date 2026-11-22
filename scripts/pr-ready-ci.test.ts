@@ -115,3 +115,18 @@ test("focused historical and mutation proof has a secret-free remote invocation 
   assert.match(proof, /if-no-files-found: error/);
   assert.match(proof, /rm -rf -- "\$E2E_TMPDIR"/);
 });
+
+test("E2E temporary paths use runner variables only after a runner starts", () => {
+  const proof = readFileSync(
+    new URL("../.github/workflows/e2e-proof.yml", import.meta.url),
+    "utf8",
+  );
+  for (const source of [workflow, proof]) {
+    assert.doesNotMatch(source, /E2E_TMPDIR:.*\$\{\{\s*runner\./);
+    assert.match(source, /E2E_TMPDIR="\$RUNNER_TEMP\/e2e-/);
+    assert.match(
+      source,
+      /printf 'E2E_TMPDIR=%s\\n' "\$E2E_TMPDIR" >> "\$GITHUB_ENV"/,
+    );
+  }
+});
