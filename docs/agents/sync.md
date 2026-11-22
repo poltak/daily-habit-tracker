@@ -266,6 +266,29 @@ back, delete its entry. Later template changes then reach the path, and the
 changes that the project left out do not, so copy the file from the template
 first.
 
+### Rename of the workspace roots
+
+The template renamed `frontend/` to `client/`, and `backend/` to `server/`.
+The packages are now `client` and `server`. Three template commits make the
+change. The first brings the new sync rules, so `apply` starts again with
+them after it takes that commit. The second commit only moves the files.
+`apply` does not cherry-pick it. It moves each old root of the project with
+`git mv`, with each file that only the project has, and commits the move as
+the pick of that commit. It also changes the old roots in `ownPaths` of
+`template-version.json`, and `finish` commits that file. The third commit
+changes the references, and `apply` takes it as edits. The first `plan` runs
+the old rules of the project, so it does not show the move.
+
+To compare the paths of a commit before the rename with the template's
+lists, the sync gives each path the new root first.
+
+The sync does not change a file that the project wrote or owns, such as a
+file in `projectOwned`. At its end, `apply` lists each such file that still
+names `frontend/`, `backend/`, or one of them in `pnpm --filter`. Change
+those references, for example in the project's own scripts, documents, and
+CI, and commit them before `verify check`. A project that renamed its roots
+before the sync gets no move and no list.
+
 ### Old sync checks
 
 The current template has no `template:check-scripts` command or

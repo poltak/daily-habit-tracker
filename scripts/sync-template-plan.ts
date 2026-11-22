@@ -27,6 +27,7 @@ import type {
   PlanCommit,
   TemplatePaths,
 } from "./sync-template-common.ts";
+import { currentPath, isRootMove } from "./sync-template-roots.ts";
 
 const entryFor = ({ entries, file }: { entries: string[]; file: string }) =>
   entries.find((entry) => matchesPath({ entry, file }));
@@ -179,16 +180,31 @@ export function loadPlan({
   if (pathsFile.status !== 0) {
     fail(`The template has no ${PATHS_FILE} at commit ${short(tip)}.`);
   }
-  const paths = JSON.parse(pathsFile.stdout) as TemplatePaths;
+  // Each path is compared in the layout after the rename of the roots, so a
+  // template commit from before the rename and a project that has not moved
+  // its roots yet get the same rules.
+  const parsed = JSON.parse(pathsFile.stdout) as TemplatePaths;
+  const paths = {
+    templateOnly: parsed.templateOnly.map(currentPath),
+    example: parsed.example.map(currentPath),
+    withExample: parsed.withExample.map(currentPath),
+    projectOwned: parsed.projectOwned.map(currentPath),
+  };
+  const ownPaths = version.ownPaths?.map((entry) => ({
+    ...entry,
+    path: currentPath(entry.path),
+  }));
   // The files at the start of the sync. After a stop, HEAD also has the files
   // that this sync gave the project, and a later commit must still reach them.
-  const projectFiles = list("ls-tree", "-r", "--name-only", before);
+  const projectFiles = list("ls-tree", "-r", "--name-only", before).map(
+    currentPath,
+  );
   const lastTemplateFiles = list(
     "ls-tree",
     "-r",
     "--name-only",
     version.commit,
-  );
+  ).map(currentPath);
   const projectHas = (entry: string) =>
     projectFiles.some((file) => matchesPath({ entry, file }));
 
@@ -197,8 +213,9 @@ export function loadPlan({
   // example, such as a new migration, is in no project before the sync.
   const hasExample = paths.example.some(projectHas);
 
-  const leftOut = (file: string): boolean => {
-    if (isProjectPath({ ownPaths: version.ownPaths, file })) {
+  const leftOut = (commitFile: string): boolean => {
+    const file = currentPath(commitFile);
+    if (isProjectPath({ ownPaths, file })) {
       return true;
     }
     if (entryFor({ entries: paths.projectOwned, file })) {
@@ -288,6 +305,14 @@ export function loadPlan({
       const skipped = version.skipped.find((entry) => entry.commit === commit);
       if (skipped) {
         return { ...base, action: "skipped", detail: skipped.reason };
+      }
+      if (isRootMove(commit)) {
+        return {
+          ...base,
+          action: "take",
+          detail:
+            "it moves the template's roots, so the sync moves the project's roots, with each file in them",
+        };
       }
       if (files.every(leftOut)) {
         return {

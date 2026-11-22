@@ -32,6 +32,13 @@ import {
 import type { LeftOut, PlanCommit, Stopped } from "./sync-template-common.ts";
 import { loadPlan } from "./sync-template-plan.ts";
 import { mergePackageJson } from "./sync-template-package.ts";
+import {
+  currentPath,
+  isRootMove,
+  moveRoots,
+  projectPath,
+  reportOldRoots,
+} from "./sync-template-roots.ts";
 
 /**
  * Give a file the content that it has in the project's last commit. When that
@@ -70,7 +77,7 @@ async function settle({
 
   const keyConflicts = [];
   for (const file of unmergedFiles()) {
-    if (file === LOCKFILE || file === MIGRATION_LIST) {
+    if (file === LOCKFILE || currentPath(file) === MIGRATION_LIST) {
       // A tool writes each of these files from other files. `verify install`
       // brings the lockfile up to date, and the migration script writes the
       // list below.
@@ -91,7 +98,8 @@ async function settle({
     !leftOut(MIGRATION_LIST) &&
     commit.files.some(
       (file) =>
-        file.startsWith(MIGRATIONS_DIRECTORY) || file === MIGRATION_LIST,
+        currentPath(file).startsWith(MIGRATIONS_DIRECTORY) ||
+        currentPath(file) === MIGRATION_LIST,
     )
   ) {
     const made = spawnSync(process.execPath, [MIGRATION_SCRIPT, "--sync"], {
@@ -99,9 +107,11 @@ async function settle({
       encoding: "utf8",
     });
     if (made.status !== 0) {
-      fail(`Could not write ${MIGRATION_LIST} again:\n${made.stderr}`);
+      fail(
+        `Could not write ${projectPath(MIGRATION_LIST)} again:\n${made.stderr}`,
+      );
     }
-    read("add", "--", MIGRATION_LIST);
+    read("add", "--", projectPath(MIGRATION_LIST));
   }
 
   const unmerged = unmergedFiles();
@@ -191,6 +201,25 @@ async function settle({
   return read("rev-parse", "HEAD");
 }
 
+/**
+ * Take a template commit that only moved the roots: move the project's own
+ * roots, and commit the move as the pick of that commit.
+ */
+async function settleRootMove({
+  commit,
+  stopped,
+}: {
+  commit: PlanCommit;
+  stopped: Stopped;
+}): Promise<string | undefined> {
+  await moveRoots();
+  return settle({
+    commit: { ...commit, files: [] },
+    leftOut: () => false,
+    stopped,
+  });
+}
+
 const report = ({
   commit,
   made,
@@ -227,7 +256,9 @@ export async function apply() {
     }
     report({
       commit,
-      made: await settle({ commit, leftOut: plan.leftOut, stopped }),
+      made: isRootMove(commit.commit)
+        ? await settleRootMove({ commit, stopped })
+        : await settle({ commit, leftOut: plan.leftOut, stopped }),
     });
     plan = loadPlan({ fetch: false, before });
   }
@@ -238,6 +269,13 @@ export async function apply() {
     // at this point, the next run reads there which commit is in the working
     // tree.
     writeFileSync(stoppedFile(), JSON.stringify(progress));
+    if (isRootMove(commit.commit)) {
+      report({
+        commit,
+        made: await settleRootMove({ commit, stopped: progress }),
+      });
+      continue;
+    }
     const picked = git({
       root,
       args: ["cherry-pick", "--no-commit", commit.commit],
@@ -276,4 +314,5 @@ export async function apply() {
       ? "No template commit to take."
       : `To undo each commit of this sync: git reset --hard ${short(before)}`,
   );
+  reportOldRoots(before);
 }

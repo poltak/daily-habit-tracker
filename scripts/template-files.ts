@@ -94,6 +94,7 @@ const GATE_PATHS = [
   "scripts/sync-template-finish.ts",
   "scripts/sync-template-package.ts",
   "scripts/sync-template-plan.ts",
+  "scripts/sync-template-roots.ts",
   // The old sync of a project starts itself again at this path.
   "scripts/sync-template.mjs",
   "scripts/template-files.ts",

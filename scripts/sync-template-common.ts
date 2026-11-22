@@ -19,10 +19,11 @@ export const DEPENDENCY_LISTS = [
   "peerDependencies",
   "optionalDependencies",
 ];
+// The paths have the roots after their rename. `sync-template-roots.ts` gives
+// the path in a project that has the old roots.
 export const MIGRATIONS_DIRECTORY =
-  "backend/src/features/core/database/migrations/";
-export const MIGRATION_LIST =
-  "backend/src/features/core/database/migrations.ts";
+  "server/src/features/core/database/migrations/";
+export const MIGRATION_LIST = "server/src/features/core/database/migrations.ts";
 export const MIGRATION_SCRIPT = "scripts/create-migration.ts";
 export const CONFLICT_MARKER = /^(?:<{7}|>{7}) /m;
 // The rules of a sync are in these files, and a running script does not read
@@ -35,6 +36,7 @@ export const RULE_FILES = [
   "scripts/sync-template-package.ts",
   "scripts/sync-template-apply.ts",
   "scripts/sync-template-finish.ts",
+  "scripts/sync-template-roots.ts",
   "scripts/sync-template.mjs",
   "scripts/template-files.ts",
 ];
