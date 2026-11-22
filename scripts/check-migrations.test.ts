@@ -304,6 +304,40 @@ test("rejects a change, a move, or a deletion of a migration of main after a dep
   }
 });
 
+test("rejects a deployed migration of main under backend/ that did not move to server/", async (context) => {
+  const { directory, git } = await createRepository(context, {
+    deployment: true,
+  });
+  const commit = (message: string) =>
+    git(
+      "-c",
+      "user.name=Test",
+      "-c",
+      "user.email=test@example.test",
+      "commit",
+      "--quiet",
+      "-m",
+      message,
+    );
+  git("switch", "--quiet", "main");
+  git("mv", "server", "backend");
+  commit("Use the old root");
+  git("switch", "--quiet", "feature");
+  git("reset", "--quiet", "--hard", "main");
+  git("mv", "backend", "server");
+
+  const moved = check(directory);
+
+  assert.equal(moved.status, 0, moved.output);
+
+  git("rm", "--quiet", "--force", `${MIGRATIONS}/1791000000-create-note.ts`);
+
+  const missing = check(directory);
+
+  assert.equal(missing.status, 1);
+  assert.match(missing.output, /1791000000-create-note is deleted or moved/);
+});
+
 test("passes in a repository with no main branch", async (context) => {
   const { directory, git } = await createRepository(context);
   git("branch", "--quiet", "-D", "main");
