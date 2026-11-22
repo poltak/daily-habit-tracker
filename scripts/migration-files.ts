@@ -1,6 +1,7 @@
 // What `check-migrations.ts` and `create-migration.ts` share: the
 // migrations that a branch adds or changes, and the tables that a migration
 // creates or changes.
+import { existsSync } from "node:fs";
 import path from "node:path";
 import { git, readVersionFile } from "./template-files.ts";
 
@@ -189,6 +190,13 @@ export function branchMigrations({ root }: { root: string }): {
             git({ root, args: ["hash-object", "--", file] }).stdout,
       ),
     ],
-    removed: byStatus("D"),
+    // A migration that the base has at the old root, and that the working
+    // tree does not have at the new root, did not move with the root.
+    removed: [
+      ...byStatus("D"),
+      ...migrationsOf([...moved.keys()].join("\n")).filter(
+        (file) => !existsSync(path.join(root, file)),
+      ),
+    ],
   };
 }
