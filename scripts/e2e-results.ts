@@ -16,6 +16,7 @@ interface OutcomeReport {
         kind: string;
         status: string;
         phase?: string | undefined;
+        source?: { file: string; line: number } | undefined;
       }[];
     }[];
   }[];
@@ -82,6 +83,30 @@ export function assertionFailedAt(
             attempt.error?.code === "ASSERTION_FAILED" &&
             attempt.error.source?.file === file &&
             attempt.error.source.line === line,
+        ),
+    )
+  );
+}
+
+export function assertionPassedAt(
+  report: OutcomeReport,
+  file: string,
+  line: number,
+) {
+  return (
+    classifyReport(report) === "passed" &&
+    report.results.some(
+      (result) =>
+        result.selected &&
+        result.attempts.some((attempt) =>
+          attempt.steps.some(
+            (step) =>
+              step.kind === "assertion" &&
+              step.status === "passed" &&
+              !step.phase &&
+              step.source?.file === file &&
+              step.source.line === line,
+          ),
         ),
     )
   );

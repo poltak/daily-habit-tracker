@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { Report } from "e2e";
-import { assertionFailedAt, classifyReport } from "./e2e-results.ts";
+import { assertionFailedAt, assertionPassedAt } from "./e2e-results.ts";
 import { execute } from "./e2e-process.ts";
 
 const args = process.argv.slice(2).filter((argument) => argument !== "--");
@@ -101,8 +101,10 @@ try {
       "Base did not fail at the specified assertion. Proof is blocked.",
     );
   }
-  if (exits[1] !== 0 || classifyReport(reports[1]!.run) !== "passed") {
-    throw new Error("Head did not pass the same scenario.");
+  if (exits[1] !== 0 || !assertionPassedAt(reports[1]!.run, scenario, line)) {
+    throw new Error(
+      "Head did not pass the specified assertion. Proof is blocked.",
+    );
   }
   verdict = "proved";
 } finally {
