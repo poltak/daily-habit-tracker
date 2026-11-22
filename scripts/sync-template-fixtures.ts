@@ -131,6 +131,7 @@ export const SYNC_SCRIPTS = [
   "sync-template-common.ts",
   "sync-template-plan.ts",
   "sync-template-package.ts",
+  "sync-template-roots.ts",
   "sync-template-apply.ts",
   "sync-template-finish.ts",
   "sync-template.mjs",
