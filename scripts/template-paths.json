@@ -103,6 +103,7 @@
     ".codex/hooks.json",
     ".github/workflows/agent-review.yml",
     ".github/workflows/ci.yml",
+    ".github/workflows/e2e-proof.yml",
     ".github/workflows/template-owned-files.yml",
     "scripts/agent-review*",
     "scripts/check-migrations.ts",

@@ -105,6 +105,26 @@ Each job installs only its own engine. Suitable regression work can also use
 cannot start is blocked proof, never a successful regression proof. A generic
 baseline run does not claim a historical regression was reproduced.
 
+### Focused regression proof
+
+After this workflow is merged to the default branch, dispatch `e2e-proof.yml`
+on the published fix branch. It runs only the selected historical proof and
+assertion mutation, not the full product suite:
+
+```sh
+gh workflow run e2e-proof.yml --ref FIX_BRANCH \
+  -f base=FULL_BUGGY_SHA -f scenario=testing/e2e/scenarios/CASE.e2e.ts \
+  -f assertion_line=LINE -f find='.toContainText(value)' \
+  -f replace='.toContainText("wrong")'
+```
+
+The source is the selected branch revision. Both proofs must pass; an empty
+selection or a startup/setup error fails the job. Artifacts retain the base,
+head, selected assertion, and mutation result for seven days. Inputs pass as
+quoted environment values, not shell code. The job has no private credentials.
+It cannot replace the required PR-head baseline evidence. PR events, not this
+manual workflow, bootstrap the first infrastructure draft.
+
 ## Project adapters
 
 A project can use an isolated Supabase environment on separate Railway

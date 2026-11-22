@@ -17,6 +17,11 @@ if (
   );
 }
 const [baseInput, scenarioInput, lineInput] = [args[1]!, args[3]!, args[5]!];
+if (!/^[0-9a-f]{40}$/.test(baseInput)) {
+  throw new Error(
+    "The historical base must be a full 40-character commit SHA.",
+  );
+}
 const root = process.cwd();
 const scenario = path
   .relative(root, path.resolve(root, scenarioInput))

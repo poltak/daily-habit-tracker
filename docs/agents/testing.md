@@ -237,8 +237,10 @@ a prerequisite for development, PR publication, readiness, or template sync.
 Local unit/integration checks do not replace remote client proof.
 
 `pnpm run test:e2e` selects official `e2e` scenarios in `testing/e2e/` through
-`@e2e-dev/web` and optional `@e2e-dev/mobile`. `pnpm run test:e2e:proof` runs
-the historical and assertion-sensitivity proof. Use deterministic actions and
+`@e2e-dev/web` and optional `@e2e-dev/mobile`. `pnpm run test:e2e:proof` checks
+historical base/head behavior; `test:e2e:mutate` checks assertion sensitivity.
+Use the [focused CI workflow](ci.md#focused-regression-proof) for both on Railway.
+Use deterministic actions and
 assertions, not recurring LLM decisions. A required empty selection fails.
 The root `e2e.config.ts` forwards to `testing/e2e/e2e.config.ts`.
 

@@ -47,6 +47,9 @@ pnpm run test:e2e:mutate FILE --find '.toContainText(value)' --replace '.toConta
 ```
 
 Use the current runner's selection options for the affected scenario. Publish
+the fix branch, then dispatch `e2e-proof.yml` as the focused regression proof
+section in `docs/agents/ci.md` describes. This runs both proof commands remotely.
+For the recurring baseline, publish
 the finalized draft head before collecting remote evidence. Do not run a local
 browser suite as a development, PR, or sync prerequisite. Explicit local
 debugging remains available. Follow task-specific validation timing when the

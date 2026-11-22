@@ -76,3 +76,42 @@ test("required aggregation never accepts missing evidence or a draft skip", () =
   assert.doesNotMatch(workflow, /test:merge|coverage:\n|test-results-/);
   assert.match(job("browser"), /pnpm run test:browser --forbid-only/);
 });
+
+test("focused historical and mutation proof has a secret-free remote invocation path", () => {
+  const proof = readFileSync(
+    new URL("../.github/workflows/e2e-proof.yml", import.meta.url),
+    "utf8",
+  );
+  assert.match(proof, /workflow_dispatch:/);
+  for (const input of [
+    "base",
+    "scenario",
+    "assertion_line",
+    "find",
+    "replace",
+  ]) {
+    assert.match(
+      proof,
+      new RegExp(`      ${input}:\\n[\\s\\S]*?required: true`),
+    );
+  }
+  assert.match(proof, /vars\.CI_RUNNER \|\| 'ubuntu-latest'/);
+  assert.match(proof, /ref: \$\{\{ github.sha \}\}/);
+  assert.match(proof, /persist-credentials: false/);
+  assert.match(
+    proof,
+    /pnpm run test:e2e:proof --base "\$PROOF_BASE" --scenario "\$PROOF_SCENARIO" --assertion-line "\$PROOF_LINE"/,
+  );
+  assert.match(
+    proof,
+    /pnpm run test:e2e:mutate "\$PROOF_SCENARIO" --find "\$MUTATION_FIND" --replace "\$MUTATION_REPLACE"/,
+  );
+  assert.doesNotMatch(
+    proof,
+    /pull_request_target|secrets\.|\w+: write|run:.*\$\{\{ inputs\./,
+  );
+  assert.match(proof, /trap .*kill -TERM/);
+  assert.match(proof, /retention-days: 7/);
+  assert.match(proof, /if-no-files-found: error/);
+  assert.match(proof, /rm -rf -- "\$E2E_TMPDIR"/);
+});
