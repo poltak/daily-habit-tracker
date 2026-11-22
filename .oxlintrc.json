@@ -429,7 +429,7 @@
       }
     },
     {
-      "files": ["scripts/**", ".agents/hooks/**", "lint/**"],
+      "files": ["scripts/**", ".agents/hooks/**", "lint/**", "testing/e2e/**"],
       "rules": {
         "no-console": "off",
         "node/no-process-env": "off"

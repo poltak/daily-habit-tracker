@@ -48,51 +48,75 @@ and the "Template-owned files" check stay there for that reason. Do not give
   and the template-owned files check install nothing, so they set up the
   pinned Node with `actions/setup-node`. Their scripts are TypeScript, and the
   Node of the runner image can be too old to run them.
-- **CI runs its jobs at the same time: the checks, four jobs of tests, and
-  the browser tests with the live start.** With one job, a run took the sum of
-  the three. The tests have four jobs, because the runner of a private
-  repository has one core with two threads, and a second Vitest worker made 538
-  tests only 4% faster there. Vitest splits the files into shards by a hash of
-  each path, which can put the two largest files in one shard. Each test takes
-  about the same time, so `vite.config.ts` splits the files by size instead. A
-  shard has only part of the coverage, so it does not check the thresholds. The
-  "Test coverage" job waits for the four test jobs, merges their results, and
-  checks them. The cost is more billed minutes, because each job repeats the
-  setup and GitHub rounds each job up to a full minute.
-- **CI skips a draft pull request.** Its author still changes a draft, and a
-  run for each push used billed minutes for results that nobody needed yet.
-  The jobs run when the author marks the pull request as ready, and for each
-  push after that. In a project, the "Template-owned files" check still runs
-  for a draft. It takes seconds, and when a push to a draft changes an
-  approved file from the template, the check must remove the approval at that
-  push. The template skips the check, because the template can change each of
-  its files, and each run billed a full minute.
-- **A pull request skips the tests when the same files passed before.** The
-  key is a hash of each file of the checkout, without the Markdown files
-  outside `frontend`, `backend`, and `common`. A
-  run that passes saves an empty marker with that key in the GitHub cache,
-  and the next run of the pull request looks for it. When the marker is
-  there, the four test jobs, the coverage job, and the browser job skip. The
-  checks job still runs, because it checks the format of Markdown files. A
-  change of one character in a code file, also in a comment, makes a new
-  key, so that change gets the full run. A comment can change what a check
-  does, for example `@ts-expect-error` or a `v8 ignore` comment for coverage.
-  A list of paths that the tests read would skip a run after a change to a
-  file that someone forgot to put in the list. The full key has no such list,
-  only the one exclusion, and no test, build, or live start reads a Markdown
-  file outside the app folders. A Markdown file in an app folder still counts,
-  because a page can import one. In the first project, no Markdown file is in
-  an app folder, so this costs no skip there. A key with no exclusion would skip 5
-  of the 130 runs in place of 20, and the plan job would then cost more
-  minutes than it saves. A pull request also finds the markers of `main`, so a pull request
-  that changes only Markdown files skips the tests from its first run. A push
-  to `main` skips the same jobs when a pull request passed the same files. A
-  second attempt of a run does not look for a marker, so that "Re-run all jobs" runs every job. From 16 October to 4
-  November 2026, up to 20 of 130 CI runs of the first project's pull requests had
-  files that had passed before. In the first project, the skipped jobs are 19 of the 22 billed
-  minutes of a run, and in the template 6 of 10. The cost is the new plan
-  job: one billed minute for each run, and about 12 seconds more before the
-  tests start.
+- CI runs local checks and four fast app-test shards on ready pull requests.
+  The shards do not collect coverage. There is no coverage artifact merge or
+  coverage quota in CI.
+- Draft pull requests run the secret-free E2E and browser jobs on `opened`,
+  `synchronize`, and `reopened`, as well as readiness events. A workflow
+  dispatch is not needed to bootstrap a new workflow on a feature branch.
+  The "Template-owned files" check keeps its independent draft policy.
+- A passed file-tree cache can skip app shards, never E2E or browser evidence.
+  The key excludes Markdown outside `frontend`, `backend`, and `common`.
+  The checks job still runs on ready pull requests. A second run attempt
+  ignores the marker. "CI passed" fails on unintended skips, cancellation,
+  or failure, and stays blocked on a draft while full checks are deferred.
+
+## Draft publication and readiness
+
+Use `pnpm run pr:ready draft` for local preparation, or `report-local` after
+the merge and check steps. These commands permit draft publication without
+remote evidence. They do not make a pull request ready. `pnpm run check`
+runs non-product checks, not the complete app suite.
+
+After publishing the final draft head, `pnpm run pr:ready evidence` uses the
+person's authenticated `gh` CLI with read-only `GET` requests. It compares
+local `HEAD` with the open pull request's `head.sha`, selects its latest
+`ci.yml` pull-request run, and requires both completed successful jobs:
+
+- `E2E evidence (<full source HEAD SHA>)`
+- `Browser tests and live start (<full source HEAD SHA>)`
+
+The workflow checks out that source SHA explicitly. Its run or check can
+refer to GitHub's merge commit, which is not the source head. The consumer
+does not substitute a merge SHA for the source SHA. Missing, pending, failed,
+cancelled, skipped, stale, and unreadable evidence exit nonzero. A later run
+cannot borrow a pass from an earlier run.
+
+The consumer records `head`, `checks.evidence.sourceHead`, `runId`, and
+`runUrl` in the Git directory's `pr-ready.json`. `report` and `ship` read
+remote evidence again rather than trusting a saved pass. `browser` is a
+compatibility name for `evidence`, not a local browser run. Only an explicit
+`pnpm run pr:ship` or `ship` step can mark a draft ready. If a merge or fix
+adds a commit, publish that new draft head before asking for readiness again.
+
+`pnpm run test:e2e` runs the small baseline scenario set with the official
+runner. The E2E job uses one worker, a run-specific temporary directory, and
+a process-group cleanup trap for cancellation. It uploads
+`testing/e2e/.artifacts/`, including the report, execution metadata, and
+`ci-revision.json`, even after failure. Artifact names contain the source SHA,
+run ID, and attempt. Retention is seven days. Cleanup removes run-specific
+temporary files and the local evidence after upload.
+
+The browser job retains `pnpm run test:browser --forbid-only` for specialized
+Playwright build checks and `test:live-start`. `test:browser:install` installs
+the legacy browser; `test:e2e:install` installs the official runner's browser.
+Each job installs only its own engine. Suitable regression work can also use
+`test:e2e:proof` and assertion mutation. A missing assertion or a base that
+cannot start is blocked proof, never a successful regression proof. A generic
+baseline run does not claim a historical regression was reproduced.
+
+## Project adapters
+
+A project can use an isolated Supabase environment on separate Railway
+services, as [Railway's Supabase guide](https://railway.com/guides/supabase)
+describes. Its community templates differ; a project must verify its required
+services, including Edge Functions, before activation. Docker-in-Docker
+inside a shared runner is unavailable. That does
+not rule out a separately hosted environment. Provisioning and cleanup that
+need private credentials belong outside the shared runner on a trusted path.
+Do not deploy or provision one as part of adopting this template. Native
+targets likewise need a real trusted device or host before activation. These
+are project adapter choices, not blockers for the template's secret-free jobs.
 
 ## Checks with a baseline
 

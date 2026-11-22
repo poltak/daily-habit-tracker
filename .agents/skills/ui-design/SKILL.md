@@ -83,9 +83,9 @@ Check each of these against the diff:
   `registry.project.json` for a project. Both registries use the gallery rule.
 - A fact in the document that the change made wrong is correct again.
 
-Then run the checks that `AGENTS.md` names for the change. Run
-`pnpm run test:browser` also when a change touches a shared component, because
-the component library has black box tests.
+Then run the local checks that `AGENTS.md` names. A shared-component change
+needs the relevant remote browser checks, including the component library.
+Collect those checks in CI, not as a mandatory local browser run.
 
 ## Last step: independent UI review
 

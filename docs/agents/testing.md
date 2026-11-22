@@ -1,451 +1,323 @@
 # Testing
 
-Read this before writing or changing a test. For the step-by-step workflow, use
-the `write-integration-test` skill for a UI Logic test, and the
-`write-black-box-test` skill for a black box test.
+Read this before writing or changing a test. Use `write-integration-test` for
+cross-layer behavior and `write-black-box-test` for client workflows. A test
+protects an outcome that can break. It does not satisfy a file or coverage quota.
 
-## What a test is here
+## Choose the test by risk
 
-Almost every test must be an integration test of one UI Logic operation, which a user starts, against the full application. The test calls a method on a UI Logic class. The request then
-passes through the real API client, backend routes, validation, backend Logic,
-Services, and an isolated in-memory database of the project's engine, all in
-one process.
+Name the plausible defect, the outcome it would break, and the coverage gap.
+Choose the cheapest layer that would expose it:
 
-Copy the shape of the test files of the
-[model feature](README.md#the-model-feature). They have the model for a success
-case and for a failure case, and they show how to seed rows through the API.
-The [auth session tests](../../frontend/src/features/auth/ui/auth-global-plugin-session.test.ts)
-show a Logic that reacts to an event. A
-LogicPlugin has its own test file.
+- Use a pure unit test for parsing, normalization, validation, ordering, or
+  another invariant that needs no application or database. New database-free
+  cases use `*.unit.test.ts` or `*.unit.test.tsx` in the Vitest `unit` project.
+- Use a backend entry test for authorization, handlers, workers, operator
+  commands, and persistence that need no UI Logic. Enter through the real
+  handler or backend Logic appropriate to the contract. Keep its dependencies
+  real and use the isolated test database when persistence matters. The
+  existing frontend Vitest host can run these cases in its core test area
+  through `backend/testing`; a backend entry needs no separate runner.
+- Use real-app integration for UI Logic and other cross-layer outcomes. Keep
+  the API client, routes, validation, Logic, adapters, Storage, and events real.
+- Use E2E when the failure depends on client interaction, navigation, browser
+  behavior, or a native runtime. Do not duplicate cheaper checks in E2E.
 
-Backend code has no test runner. Handlers, backend Logic, and Storage
-are covered through these tests. A project with code that runs only on another
-runtime can run the same tests on [a second host](#a-second-test-host).
+Do not add tests that restate a type, a constant, an implementation, or a
+mock-call sequence. Trivial forwarding needs no dedicated test when a caller
+already protects its outcome. Explain exclusions by risk and existing
+protection, not line count. A small access decision or persistence operation
+can need a regression. Cosmetic-only work uses visual checks.
 
-Each workflow that has stopped changing must also have
-[black box tests](#black-box-tests). They check the workflow in a real browser,
-and they know only what a user can see.
+Keep useful tests. No rule requires a sibling test for every source file,
+success/failure twins for every method, or the same behavior at every layer.
+Put focused tests beside the code or in the existing cross-feature fixture
+area. Keep the architecture rules in `code-architecture.md`.
 
-## A second test host
+## Functional bug fixes
 
-One test type can run on two hosts. Node is the default. A project adds a second
-host when Node cannot run a part of its backend, such as a Cloudflare Durable
-Object or a binding that only `workerd` has. A test on the second host has the
-same form: `setupLogicTest`, one Logic method, and checks of state and of
-`backend.db`. So it is the same test type, and the [rules](#rules) apply.
+A request to fix a functional bug includes a focused regression. Do not ask
+for a second testing opt-in. A question alone permits read-only explanation or
+diagnosis, not edits or mutating commands.
 
-- `frontend/vite.config.ts` has a Vitest project for each host. In the project
-  of the second host, a `resolve.alias` points `backend/testing` at a fixture
-  for that host, so `full-application.ts` does not change.
-- `global-setup.ts` runs on Node only. A fixture on another host builds its
-  database in another way.
-- Keep most tests on Node, because they start faster and they can use a DOM.
-  Run a test on the second host when it needs that host, or when its Storage
-  statements use a feature that the database of the Node host can hide.
-- A host that cannot give each test a new copy of a database can keep one
-  database for each test file. Each test there uses new IDs, and does not read
-  a whole table. This is the one exception to the rule that a test has its own
-  database.
-- V8 coverage does not work on `workerd`, and one run has one provider. A
-  coverage run that includes that host uses Istanbul.
+1. Reproduce the reported failure at the cheapest sufficient layer. Reuse an
+   existing case when it already exposes the defect.
+2. Add or correct an outcome assertion before the fix. Show that the relevant
+   assertion fails for the reported reason, then fix the cause and run that
+   case against the change.
+3. Check assertion sensitivity. A deliberately wrong expected value or other
+   bounded mutation must fail the assertion. This proves the assertion can
+   detect a wrong result; it does not prove historical reproduction.
+4. Report the command, selection, revisions, observed failure, and final result.
+   If the base cannot start, setup fails, a capture is missing, or a device is
+   unavailable, report blocked reproduction. None counts as a regression pass.
+
+For E2E, use the same scenario and assertion against separately built base and
+head applications with isolated data through `test:e2e:proof`. A base that
+cannot boot is blocked, not a historical failure. Keep startup, setup,
+assertion, and device failures separate. Run recurring browser proof in CI.
+Do not run a full suite or live provider sweep merely to fix one bug.
+
+## Outcomes and setup
+
+Assert the relevant result, such as persisted records and relationships,
+durable events, user-visible projections, authorization, or recovery after a
+failure. Read database rows with direct queries on `backend.db`, independently
+of the Storage code that wrote them. Do not add production Storage methods
+only for assertions.
+
+Use partial assertions for the contract. Assert a full state object or an
+intermediate task state only when it is part of the failure being protected.
+Use held requests when timing, cancellation, optimistic state, or duplicate
+submissions matter. Do not require before/during/after checks for every method.
+Failure cases check the relevant refusal, error, and side effects. Do not
+assume every failed operation leaves all state unchanged; recovery and an
+intentional partial result can be the contract.
+
+Create unrelated prerequisites programmatically through APIs or trusted
+fixtures. Use trusted backend operations when no route exists. Write rows
+directly only for a condition no application operation can produce. Setup
+must not perform the tested action or manufacture its expected result. For a
+test of signing in, sign in through the client; for a test of editing a note,
+the fixture can authenticate and seed that note first.
 
 ## Rules
 
-These rules are for the UI Logic tests. Black box tests have
-[rules of their own](#rules-of-black-box-tests).
+These rules apply to real-app integration, whether it starts at UI Logic, an
+API route, or a backend entry. Pure tests do not need the app fixture.
 
-- **Test through a UI Logic method.** Do not render React components, and do not
-  call backend Logic in place of the API path.
-- **One test file per UI Logic or LogicPlugin, beside it.** At the size limit,
-  split it as the pre-commit check says. Each file has a local `setupTest` that
-  calls `setupLogicTest` and constructs the Logic under test. `setupTest` takes
-  the same params in every file, including `skipInitialization` for tests of
-  initialization.
-- **Assert before, during, and after the operation,** on every level it
-  touches: the Logic's state, the database rows, and any other state it changes.
-  "During", for an async method, means after the call and before its `await`. Assert only state
-  that is relevant to the operation.
-- **Write one test for the success case and one sibling test for each
-  anticipated failure.** Consider invalid input, a lost session, refused access,
-  a connection failure, and a second call while the first is running. A failure
-  test asserts the error state and message, and that the Logic's state and the
-  database did not change.
-- **Use no test doubles.** No `vi.mock`, `vi.spyOn`, or `vi.fn`, and no
-  hand-written `fetch`. Third-party systems are the only exception: they run as
-  the fake Service class implementations that the test composition roots construct (not test cases themselves).
-- **Produce a failure by real means:** invalid input, rows changed in the
-  database (such as an expired session), or the transport controls below. If a
-  condition cannot be produced this way, extend the fixture; do not add a test
-  double.
-- **Read the database with direct queries on `backend.db`.** Do not add a
-  Storage method for a test. Storage has methods only for production paths, and
-  a direct query also checks what Storage wrote, independently of Storage.
-  `backend.db` knows every table in `DatabaseSchema`, so a test declares no
-  table types of its own.
-- **Seed data through the application when a path exists.** Use a trusted
-  backend operation when no route exists, such as creating an account. Write
-  rows directly only for a condition that no operation can produce.
-- **An operator command has no route.** Its test calls the backend Logic of
-  the command, and asserts the effect through a UI Logic method. The password
-  reset tests in `auth-global-plugin.test.ts` show this.
-- **Write no teardown.** The fixture cleans up the Logic and then closes the
-  backend when the test finishes. A test body has no `try`/`finally` and the
-  file has no `afterEach`.
-- **Every test builds its own application.** Tests share no state, so each can
-  run alone and test files run in parallel. Do not use `it.concurrent`; the
-  automatic cleanup needs one test at a time within a file.
+- Use `setupLogicTest` for UI Logic operations. Use `createFullApplication`
+  when a cross-layer case needs the app without a separate UI Logic, or
+  `createTestBackend` from `backend/testing` for backend-only behavior.
+- Keep application internals real. Do not replace business Logic, parsing,
+  adapters, validation, persistence, or events with mocks or fake returns.
+  No `vi.mock`, `vi.spyOn`, or `vi.fn` in real-app integration.
+- Substitute only external HTTP/process transport and nondeterministic
+  runtime inputs. Keep existing deterministic clock, browser-capability,
+  cookie, and transport controls. External parsing and normalization still
+  run for real. [External transport replay](#external-transport-replay) gives
+  the capture rules.
+- Produce failures through real input, access decisions, database conditions,
+  or fixture transport controls. Extend the fixture if necessary. Do not hide
+  an unavailable dependency behind success, an empty result, or live fallback.
+- Each app test owns its application and database. Tests must run alone and
+  must not erase another test's data. Never use production resources or weaken
+  schema, RLS, or application interfaces for a test.
+- The fixture owns cleanup. Use its `onTestFinished` lifecycle for extra
+  resources. Do not use `it.concurrent` with app fixtures, because their
+  automatic cleanup requires one test at a time within a file.
+- Keep component rendering checks for behavior that exists only in React,
+  such as `useLogic` lifecycle and `KeepAliveOutlet`. Product behavior belongs
+  in Logic or E2E, not a new rendered component test.
 
 ## The fixture
 
 `setupLogicTest` in
 [`full-application.ts`](../../frontend/src/features/core/tests/full-application.ts)
-returns:
+constructs the frontend and backend in one process. Requests use the real typed
+API client and HTTP application with `Request` and `Response`, without a
+listening server. The embedded auth framework runs against a real isolated
+PGlite database. A project supplies its own database implementation.
 
-| Field                                                    | Meaning                                                                                                     |
-| -------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `logic`                                                  | The UI Logic being tested, with `initialize()` method automatically called unless `skipInitialization` set. |
-| `frontend`                                               | The frontend app. Its fake Services can be driven, such as `focus()`.                                       |
-| `frontend.browserStorage`                                | What frontend Storage classes stored, for direct reads and writes, like `backend.db`.                       |
-| `backend`                                                | The backend app. `backend.db` is the test's own database.                                                   |
-| `backend.services.logger` and `frontend.services.logger` | Loggers that keep what each app logged in `entries`.                                                        |
-| `owner`                                                  | The owner account as stored when the test starts.                                                           |
-| `global`                                                 | The `GlobalLogic`, not initialized. A Logic takes `global.plugins.<name>.reader`.                           |
-| `transport`                                              | Controls for the requests the frontend sends. See below.                                                    |
-| `restartBackend()`                                       | A second backend on the same database, with new Services, as after a restart of the server.                 |
+| Field                                                 | Meaning                                                            |
+| ----------------------------------------------------- | ------------------------------------------------------------------ |
+| `logic`                                               | The UI Logic, initialized unless `skipInitialization` is true.     |
+| `frontend`                                            | The frontend app and deterministic runtime Services.               |
+| `frontend.browserStorage`                             | The backing browser storage for direct inspection.                 |
+| `backend`                                             | The backend app, including `backend.db`.                           |
+| `backend.services.logger`, `frontend.services.logger` | Loggers with captured `entries`.                                   |
+| `owner`                                               | The owner account stored before the case starts.                   |
+| `global`                                              | The uninitialized `GlobalLogic`; pass plugin readers through deps. |
+| `httpApp`                                             | The real HTTP app for route contracts and backend entry cases.     |
+| `transport`                                           | The cookie-aware request controls listed below.                    |
+| `restartBackend()`                                    | A new backend on the same database for restart behavior.           |
 
-The owner is signed in unless the test passes `authenticated: false`. The
-owner signed in once, before the test run, so a signed-in test database
-has that session and the rate-limit row of that sign-in.
+The owner starts signed in unless `authenticated: false`. The snapshot includes
+that session and its sign-in rate-limit row. To test a global plugin action,
+initialize `global` and invoke the action. A consuming Logic takes
+`global.plugins.<name>.reader`, not another Logic instance.
 
-`global` is the provider's Logic. To test what a
-Logic does when the user signs out, call `global.initialize()` and then
-`global.plugins.auth.signOut()`.
+The backend defaults to `accountMode: "singleOwner"`. Use `"openSignUp"` for
+behavior that depends on visitors creating accounts. `backendOptions` passes
+project-specific inputs accepted by the backend's test composition root.
+Do not use it to inject fake internal application behavior.
 
-The backend runs in single-owner mode unless the test passes
-`accountMode: "openSignUp"`. In that mode a visitor can sign up, and the owner
-is one user among others. The tests in `auth-global-plugin-sign-up.test.ts` use it.
-
-`backendOptions` gives a test other inputs of the test backend: the inputs
-that `createApp` in `backend/src/features/core/tests/index.ts` takes, past the
-ones that the fixture sets. A project adds an input there, such as a setting
-that only some tests turn on, and does not change the fixture. The fixture
-files come from the template, and `templateOwned` lists them.
+App fixtures register cleanup with `onTestFinished`, so Logic stops before the
+backend closes. Backend-only callers of `createTestBackend` register
+`onTestFinished(() => backend.close())` themselves. A restarted backend shares
+its original database and is closed by that fixture.
 
 ### The project's side of the fixture
 
-`api.ts` comes from the template, and it names no database engine and no
-sign-in method. It takes both from
-[`core/tests/index.ts`](../../backend/src/features/core/tests/index.ts), which a
-project can change. A project with another engine or another sign-in method
-changes these exports:
+`backend/src/features/core/tests/api.ts` owns the shared backend lifecycle. It
+gets the database, account setup, and test app from the project's
+[`core/tests/index.ts`](../../backend/src/features/core/tests/index.ts).
 
-| Export                                         | What it does                                                                                                               |
-| ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `createDatabase({ snapshot })`                 | Gives one test its own database. It is async, because an engine on a server must copy a database first.                    |
-| `createDatabaseSnapshot({ from, prepare })`    | Runs `prepare` on a database, and returns a snapshot of the result.                                                        |
-| `DatabaseSnapshot`                             | Plain data that the test runner can hand to each test file, such as bytes, or the name of a template database on a server. |
-| `migrateTestDatabase({ app })`                 | Gives a new database the schema.                                                                                           |
-| `createTestOwner({ app, credentials })`        | Makes the owner account.                                                                                                   |
-| `signInTestOwner({ app, owner, credentials })` | Starts the owner's session, and returns its `Set-Cookie` values.                                                           |
+| Export                                         | Responsibility                           |
+| ---------------------------------------------- | ---------------------------------------- |
+| `createDatabase({ snapshot })`                 | Give each test an isolated database.     |
+| `createDatabaseSnapshot({ from, prepare })`    | Prepare and snapshot a database.         |
+| `DatabaseSnapshot`                             | Serializable snapshot passed to workers. |
+| `migrateTestDatabase({ app })`                 | Apply the schema.                        |
+| `createTestOwner({ app, credentials })`        | Create the owner through trusted Logic.  |
+| `signInTestOwner({ app, owner, credentials })` | Obtain the owner's session cookies.      |
 
-`TestOwnerCredentials` is the type of the value in
-[`test-owner.ts`](../../frontend/src/features/core/tests/test-owner.ts). A
-project with no password removes that field in both files.
-[`black-box-test.ts`](../../frontend/src/features/core/black-box-tests/black-box-test.ts)
-signs in through the API, and a project can change that file too.
-
-`createApp` must still take the inputs that `api.ts` gives it: `db`,
-`authBaseUrl`, `trustedOrigins`, `accountMode`, and `secret`. It can ignore an
-input that has no use in the project.
-
-A test reaches a project's own test helpers through `backend`. Add them to
-`TestApp` in `core/tests/index.ts`, as `schemaTools` shows.
-
-The fixture runs on Node.
+`createApp` accepts `db`, `authBaseUrl`, `trustedOrigins`, `accountMode`, and
+`secret`. Projects can add options and typed test helpers to `TestApp`, as
+`schemaTools` does. App composition and provider captures stay project-owned.
+Never pass production credentials to a shared CI runner.
 
 ### Transport controls
 
-The transport is the function the frontend uses to send a request to the
-backend. In a test it hands the request to the backend's route code directly.
-The fixture's transport can also reproduce timing and connection problems:
+The existing first-party transport calls real handlers. It is not external
+provider replay. Its controls reproduce timing and connection conditions:
 
-- `holdNextRequest()` makes the next request wait before the backend receives
-  it. Use it to assert that nothing is stored yet while the operation runs.
-- `holdNextResponse()` lets the backend handle the next request and makes the
-  response wait. Use it to test an answer that arrives late.
-- Both return `reached`, a promise that resolves when a request is waiting, and
-  `release()`. A held request fails at once if its caller cancels it, as a real
-  request does.
-- `goOffline()` makes every request fail as a browser does without a
-  connection. `goOnline()` restores it.
-- `failNextRequestAtGateway(status)` answers the next request with a
-  plain-text failure before the backend receives it, as a proxy or gateway in
-  front of the backend does.
+- `holdNextRequest()` waits before the backend receives the next request.
+- `holdNextResponse()` waits after the backend handles the next request.
+- Both return `reached` and `release()`. Await `reached` before checking a
+  condition that needs the request held, then release it. Cancellation rejects
+  a held request as a real transport would.
+- `goOffline()` and `goOnline()` control connectivity.
+- `failNextRequestAtGateway(status)` returns a plain-text gateway failure
+  before the request reaches the backend.
 
-## Other tests
+### External transport replay
 
-A few files that are not Logic classes have tests of their own:
+[`external-http-replay.ts`](../../frontend/src/features/core/tests/external-http-replay.ts)
+provides an ordered, injected `fetch` for external HTTP text captures. It never
+contacts a provider. It matches the method, URL, specified headers, and exact
+body before returning the raw captured response or captured network failure.
+The real Service adapter must consume that response. Do not replace its
+already-parsed answer with a fixture object.
 
-- `api-client.test.ts` checks the client's types, which no running test can
-  check, and its base URL, which each fixture sets to one value. The UI Logic
-  tests cover its other behavior.
-- `latest-request.test.ts` tests a small helper that has no I/O.
-- The `use-logic*.test.tsx` and `keep-alive-outlet.test.tsx` files are the
-  only Vitest tests that render components, because what they test is only in
-  React. Add no other rendered Vitest tests.
-- `backend-http.test.ts` covers backend behavior that no UI Logic reaches: the
-  list of public routes, the health routes, the security headers, the request
-  ID and request log, the request size limit, and the answer to an unexpected
-  error. It sends requests through the fixture's transport, so the whole
-  backend still runs. Add a test
-  there only for behavior of the HTTP app itself. A route that a UI Logic calls
-  gets its tests through that Logic.
-- `database-schema.test.ts` reads the schema that the migrations made, and
-  checks that every application table has the standard columns and the
-  `updated_at` trigger. Its failure message names the table and what it needs.
+Each capture names its source, provider, capture time, and redactions. Review
+and sanitize the raw request and response before committing them. Header
+redactions use `[REDACTED]`; the helper rejects stored credential headers and
+credential-bearing URLs. Body redactions are project-specific and must leave
+the behavior under test intact. Provenance metadata does not authenticate an
+invented response. Provider expectations require a real capture; small
+synthetic exchanges can check the replay helper or adapter contract, but do
+not prove recorded provider behavior or durable application outcomes. The
+template has no sanitized provider capture or provider-driven persistence
+workflow. Projects must supply both before claiming that integration proof.
+
+Call `assertExhausted()` at fixture cleanup. Missing captures, invalid metadata,
+unexpected requests, a different order, and unused exchanges fail closed.
+An unexpected request remains a failure even if application code catches it.
+There is no live fallback. For process replay, apply the same rules to the
+command, input, output, exit status, and order; do not invent a process driver
+until an application needs one.
+
+The existing `ReplayAIService` is an eval convenience that can call a live
+Service and bypasses its parser. It is not this integration replay boundary.
+Replay proves recorded behavior, not current live-provider availability.
+
+## A second test host
+
+Node is the default. Add another Vitest project only when part of the backend
+needs another runtime, such as a Cloudflare binding available only in
+`workerd`. The same risk and outcome rules apply.
+
+- Alias `backend/testing` to the host's fixture in that project. Preserve the
+  real application path and database semantics needed by the case.
+- The Node app project's `global-setup.ts` builds its migrated owner snapshots.
+  Another host supplies its own database setup. The `unit` project does not
+  run either setup or create a database.
+- Prefer Node unless the behavior needs the other host or its database engine.
+- A host that cannot clone a database per test can use one per file only with
+  distinct IDs and reads scoped to the case. It must not wipe shared data.
+- A coverage run with `workerd` uses Istanbul rather than V8. Coverage remains
+  diagnostic on either host.
 
 ## Browser tests
 
-`pnpm run test:browser` opens the built frontend in a real browser, with
-Playwright. It runs two kinds of tests, the `*.spec.ts` files:
+Recurring browser execution is CI-first on Railway. Local exploration and
+explicit debugging remain available, but no local browser or native suite is
+a prerequisite for development, PR publication, readiness, or template sync.
+Local unit/integration checks do not replace remote client proof.
 
-- The build checks, in
-  [`built-app.spec.ts`](../../frontend/src/features/core/tests/browser/built-app.spec.ts).
-  That file uses no page of a feature. The model feature has a file of its own
-  beside it, which leaves with the feature.
-- The [black box tests](#black-box-tests), in the `black-box-tests/` directory
-  of each feature.
+`pnpm run test:e2e` selects official `e2e` scenarios in `testing/e2e/` through
+`@e2e-dev/web` and optional `@e2e-dev/mobile`. `pnpm run test:e2e:proof` runs
+the historical and assertion-sensitivity proof. Use deterministic actions and
+assertions, not recurring LLM decisions. A required empty selection fails.
+The root `e2e.config.ts` forwards to `testing/e2e/e2e.config.ts`.
 
-Before the first run, `pnpm run test:browser:install` downloads the browser.
-
-How they run:
-
-- The frontend is built with `VITE_API_BASE_URL` set and served as static
-  files on one origin. The test backend listens on another origin. It is the
-  same backend as in the UI Logic tests, with an in-memory database and fake
-  Services for third-party systems, so a run needs no database and no secrets.
-- The build has one backend address in it. Each test file of build checks, and
-  each black box test, starts its own backend at that address, so only one
-  test runs at a time.
-
-`pnpm run check` does not run them. CI runs them in a job of their own, on
-each pull request and on each push to `main`. A run skips them when the same
-files passed before. Only a change to a Markdown file outside
-`frontend`, `backend`, and `common` can skip them. Run them yourself
-after a change to `routes.tsx`, `main.tsx`, `vite.config.ts`, the API
-client's request options, an error boundary, or a page that has a page object.
+Keep `pnpm run test:browser` for the existing specialized Playwright build
+checks and useful legacy cases. CI owns their recurring execution too. A
+routing, `main.tsx`, Vite, API transport, or error-boundary change selects the
+checks that exercise the built client. New product workflows use official E2E,
+not a second executor of the same scenario.
 
 ### Build checks
 
-The build checks cover what only a real browser can show:
-
-- The build output loads and starts, and React Router changes pages.
-- The browser stores the session cookie from an API on another origin and
-  sends it again, and the client joins the configured base URL correctly.
-- The two error boundaries show their fallbacks and recover.
-
-They do not cover the behavior of a feature. The UI Logic tests and the black
-box tests do that. Add a build check only for something that neither can
-reach.
-
-- One backend with one database serves the whole file. Its tests run in order,
-  share one page, and each starts where the test before it ended.
-- A build check may answer a request itself with `page.route`, but only to
-  produce an answer that the real backend never sends, such as the malformed
-  data that makes a component throw.
+The existing `frontend/src/features/core/tests/browser/` cases protect built
+assets, route loading, cross-origin cookies, API base URLs, error boundaries,
+and other browser-only infrastructure. Keep checks that reach distinct risks.
+The frontend and backend use different origins to expose cross-origin
+configuration failures. Legacy files run serially because their built app has
+one backend address. A build check may intercept a response only to produce
+an otherwise unreachable build failure, not to fake product success.
 
 ## Black box tests
 
-A black box test knows only what a user can see. It opens the built app in a
-real browser, does the steps that a user does, and checks what the page shows.
-It knows nothing about the Logic classes, their state, the tables, or the API
-routes. So a refactor of the code inside does not change the test, and a
-failure means that the behavior changed.
+A black box case performs the action being tested through the real client and
+checks the outcome a user can observe. It may seed unrelated prerequisites
+through an API or trusted fixture, but may not create the tested outcome in
+setup. Reload or reopen when persistence is the contract.
 
-The models are
-[`session.spec.ts`](../../frontend/src/features/auth/black-box-tests/session.spec.ts)
-and
-[`sign-up.spec.ts`](../../frontend/src/features/auth/black-box-tests/sign-up.spec.ts),
-with their page objects beside them, and
-[`app-shell-page-object.ts`](../../frontend/src/features/core/black-box-tests/app-shell-page-object.ts)
-for the header.
-
-### When to write one
-
-Black box tests add to the UI Logic tests. They do not replace them. A UI Logic
-test is faster, it shows which layer broke, and it can hold a request or read
-the database while the request runs. A black box test shows that a workflow
-works for the user through the whole app, and it stays valid when the code
-inside changes.
-
-- Each workflow must have black box tests when it is stable. The person
-  decides when it is stable. While the person still tries layouts and steps,
-  the UI Logic tests are enough. `AGENTS.md` says when an agent asks.
-- Cover each rule that a user can see, because a refactor must keep each of
-  them. This includes the limit of 3 sign-in attempts in 10 seconds, because a
-  test makes 4 attempts in less than a second. Leave to the UI Logic tests
-  what a browser cannot do the same way on each run, such as a second click
-  while a request runs.
-- Write the cases from the specification of the workflow, not from the code.
-  Take one input from each group of inputs that the specification treats the
-  same, and the inputs at the edges of each group. For example, a password has
-  at least 8 characters, so `sign-up.spec.ts` tries a password of 7 characters
-  and one of 8.
-- Use inputs that pass the browser's own checks. The browser refuses an empty
-  required field, or an email with no "@", before the app sees it, and its
-  message is not on the page. So test an edge that the browser accepts and the
-  app refuses, such as `owner@example`.
-
-### Put the UI knowledge for each page in one place
-
-A page object is a class that holds what the tests know about one page: its
-path, how to find its elements, and the steps that a user does on it. The
-Playwright documentation calls this pattern the page object model. A test calls
-the steps of the page objects, and it checks the locators that they give. A
-test finds no element itself.
-
-The reason is the cost of a change to the UI. A black box test breaks when the
-text or the steps change for the user. Without page objects, each test that
-signs in has the labels "Email" and "Password" and the button "Sign in" in it.
-If the sign-in page then asks for the email first, and for the password on a
-second screen, each of those tests must change. With page objects, only
-`SignInPageObject.signIn()` changes, and each test that calls it stays the
-same. The tests describe the workflow, and the page objects describe the pages.
-
-Changes to style and layout break no test, because a page object finds
-elements by their role and accessible name, as a screen reader does. It does
-not find them by markup or position.
-
-How to write a page object:
-
-- Name it after the page as the user knows it: `SignInPageObject` in
-  `sign-in-page-object.ts` for the sign-in page. Put it in the
-  `black-box-tests/` directory of the feature that owns the page. A part of
-  the UI that many pages show, such as the header, gets a page object of its
-  own in `core/black-box-tests/`. The header's page object is
-  `AppShellPageObject`.
-- Each page has one page object. A test of another feature uses it too, and
-  lint permits that import, because a workflow can cross features.
-- A step is a method for one thing that a user wants to do. Name it after that
-  goal, such as `signIn()`, not after the elements that it uses.
-- A locator is a field or a method that returns a Playwright `Locator`, for the
-  checks of a test, such as `heading` or `userName(name)`.
-- Find elements with `getByRole`, which skips hidden routes. Do not use CSS,
-  XPath, or test IDs. When an element has no accessible name, give it one in
-  the component, such as a label. A screen reader needs it too.
-- A page object imports no application code, also not the product name. Find
-  a text that has the product name with a pattern, such as `/^Sign in to /`.
-- A page object does not check. The test checks with `expect`.
-- A step that always leaves its page ends with
-  `waitFor({ state: "hidden" })` on the heading of its page. Without the wait,
-  the next step can act on the old page. For example, a list page and the page
-  that edits one of its records can both have a "Title" field. The step waits
-  for its own page to go, so two pages that link to each other need not import
-  each other's page objects.
+Choose a workflow because client interaction exposes a meaningful risk, not
+because every stable page needs browser coverage. Shared accessible locators
+and page objects can reduce repeated UI knowledge. Reuse them when useful;
+new official E2E scenarios need no mandatory page-object hierarchy.
 
 ### Rules of black box tests
 
-- **Take `test` from the black box fixture,**
-  [`black-box-test.ts`](../../frontend/src/features/core/black-box-tests/black-box-test.ts).
-  It gives each test its own backend.
-- **Check only what a user can see:** text, fields, headings, and the URL. To
-  check that the backend kept a change, reload the page or open it again. To
-  check that a refused attempt changed nothing, do the step again with valid
-  values, such as a sign-up with the same email.
-- **Check the new page before a hidden element.** A check that an element is
-  hidden passes at once, while the page has not changed yet. Put it after a
-  check of an element that the new page shows.
-- **Open a page with the `goto()` of its page object.** Use `page.goto()` only
-  when the address itself is part of the case, such as a link that a user
-  opens.
-- **Use no page of the example in a test of another feature.** A project
-  removes the example with the `remove-example` skill.
-- **Make the data through the UI.** Each test starts with a database that holds
-  only the owner account. The test makes the records that it needs with the
-  steps of the page objects.
-- **Produce a failure by real means:** invalid input, or
-  `context.setOffline(true)` for a lost connection. Go offline only after the
-  page shows its content, because the page's first requests fail too. Do not
-  answer a request in
-  the test with `page.route`, run code in the page with `page.evaluate`, or
-  read the browser's storage. If you cannot produce a condition this way,
-  extend the fixture, and record the new control here.
-- **Wait for what a user waits for.** Playwright's actions and checks wait
-  until the element is ready. Do not wait for a fixed time.
-- **Write no teardown.** The fixture closes the backend after each test.
+- Keep client actions and assertions deterministic. Find controls by role,
+  label, or accessible text. Do not add a selector tied to layout or CSS.
+- Assert the relevant visible result. Check the destination page before
+  checking that an old element disappeared, since hidden checks can pass
+  before navigation finishes.
+- Use APIs or trusted fixtures for unrelated data and authentication. The
+  tested action stays in the UI, and assertions do not use internal state as
+  a substitute for a visible or durable result.
+- Keep business logic and persistence real. External replay may replace raw
+  provider transport, not the first-party endpoint under test.
+- Wait for an observable condition, not a fixed delay. Use run-scoped cleanup.
 
-### The black box fixture
-
-| Field             | Meaning                                                                                         |
-| ----------------- | ----------------------------------------------------------------------------------------------- |
-| `page`            | A page with its own backend and database. The owner is signed in unless `authenticated: false`. |
-| `owner`           | The owner's email, name, and password.                                                          |
-| `failDismissal()` | Holds the next dismissal. Its returned release function answers with status 500.                |
-
-A test file sets the options with `test.use()`:
-
-- `authenticated`: sign the owner in before the test. Defaults to `true`. The
-  fixture signs in through the session route, so only the tests of the
-  sign-in page depend on that page.
-- `accountMode`: `singleOwner` or `openSignUp`. Defaults to the mode that the
-  project runs in, which is `singleOwner` in the template. In `openSignUp`
-  mode a visitor can sign up. A test that depends on one mode sets it.
-
-An error in the page that no code caught fails the test, because normal use
-must not cause one.
-
-Each worker builds the database template once, and each test starts its
-backend from a copy. A test takes about half a second on a laptop. To run one
-file after a first run has built the backend:
-`pnpm --filter frontend exec playwright test src/features/auth/black-box-tests/session.spec.ts`.
-When a test fails, Playwright writes a trace and `error-context.md` to
-`frontend/.browser-test/results/`. That file has the error and the page's
-accessibility tree, with the role and name of each element.
+Legacy Playwright cases continue to take `test` from
+`frontend/src/features/core/black-box-tests/black-box-test.ts`. Its `page`
+gets an isolated backend. `authenticated` defaults to true; `accountMode`
+selects `singleOwner` or `openSignUp`. Uncaught page errors fail the case.
+The fixture handles cleanup. Use existing page objects where they already
+encapsulate shared UI knowledge.
 
 ## The live start check
 
-`pnpm run test:live-start` starts the built backend as a deployment does: the
-live composition root, the `pg` driver, and a real PostgreSQL. No other test
-runs these, because every other test uses the test root with an in-memory
-database. [`check-live-start.ts`](../../scripts/check-live-start.ts) checks
-that the server:
-
-- starts with the configuration in `.env.example`, so the check also fails
-  when that file lacks a variable that the server requires
-- answers the readiness route, and a route that needs the migrated tables
-- stays up and connects again after the database closes its connections
-- ends by itself with exit code 0 on `SIGTERM`
-
-It does not read `.env`. The database is a PostgreSQL that already answers at
-the URL in `.env.example`, or the embedded one. `pnpm run check` does not run
-it, and CI does. Run it yourself after a change to `server/start.ts`,
-`live/index.ts`, `live/config.ts`, the files in `core/database/`, or
-`.env.example`.
+`pnpm run test:live-start` keeps its distinct startup contract. It starts the
+built live backend and `pg` driver against nonproduction PostgreSQL, checks
+readiness, forces a lost connection, and checks recovery and `SIGTERM`.
+It reads no `.env` and is not part of `pnpm run check`. CI runs it. Run it
+explicitly when changes to startup, live configuration, or the database driver
+need that proof. It is not a live-provider sweep.
 
 ## Coverage
 
-`pnpm --filter frontend test` measures which code ran during the tests and
-prints a report. Because UI Logic tests run the whole path, the report covers
-the backend as well as the frontend. CI runs the tests in four jobs, and a
-fifth job, "Test coverage", merges their coverage and checks it.
-
-- Every UI Logic or LogicPlugin function must run in a test, or the
-  check fails and names the file. This counts callbacks, such as an event
-  listener, as well as methods.
-- Lines and branches have no threshold, and neither does the backend. Read the
-  report's uncovered lines as a list of cases to consider, not as a number to
-  raise. Do not write a test only to cover a line; write it when the line is
-  behavior that a user or another part of the application relies on.
-- Coverage shows that code ran, not that a test asserted anything about it. The
-  rules above still decide what a test contains.
+The existing Vitest scripts can still report and merge frontend and backend
+coverage. No function, line, branch, percentage, or per-file quota gates a
+change. Read uncovered code as possible risk to consider, not a number to
+raise. Coverage shows execution, not that an assertion protected an outcome.
 
 ## Enforced by lint
 
-| Rule                      | What it checks                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `testing/ui-logic-tested` | Every `*-logic.ts` and `*-plugin.ts` file in a feature's `ui/` directory has a test file beside it.                                                                                                                                                                                                                                                                                                                                              |
-| `testing/logic-tests`     | A UI Logic test builds its Logic with `setupLogicTest`, uses no `vi` test doubles and no `.concurrent`, and does not import React, a renderer, or a bare test app.                                                                                                                                                                                                                                                                               |
-| `testing/black-box-tests` | A black box test takes `test` from the black box fixture, and finds no element itself. A page object finds elements only by role, label, or text, and does not check. Neither imports application code, calls the backend API, answers requests, runs code in the page, reads the browser's storage, or waits for a fixed time. Both live in a `black-box-tests/` directory, and that directory holds nothing else. The build checks are exempt. |
+- `testing/logic-tests` keeps UI Logic app cases and fixture-based integration
+  on real internals, without test doubles or concurrent app tests. Pure units
+  and direct backend entries need no UI Logic wrapper.
+- `testing/black-box-tests` keeps legacy workflow files on their isolated
+  fixture, accessible locators, and observable client behavior. Programmatic
+  prerequisites are allowed. Specialized build checks remain exempt.
+- `testing/no-fixed-date-in-expect` requires clock-derived expected dates or a
+  fixed test clock in browser cases.
 
-Type checking enforces the task fields: `executeTask("create", …)` compiles
-only when the state declares `createState` and `createError`.
+Lint cannot establish whether a regression exposes the right risk or whether
+setup manufactured its result. Review those outcomes. Type checking still
+enforces the state fields required by `executeTask`.

@@ -86,10 +86,9 @@ function writeAppName(): Plugin {
 
 export default defineConfig(({ mode }) => {
   // The `dev` script of the repository root sets DEV_WORKER_PORT, and starts
-  // `wrangler dev` on it. The `test:shard` script sets VITEST_SHARD.
+  // `wrangler dev` on it.
   const env = loadEnv(mode, fileURLToPath(new URL("..", import.meta.url)), [
     "DEV_WORKER_PORT",
-    "VITEST_SHARD",
   ]);
   const backendOrigin = `http://127.0.0.1:${env.DEV_WORKER_PORT || "8787"}`;
 
@@ -114,15 +113,30 @@ export default defineConfig(({ mode }) => {
     test: {
       // Logic tests need no browser. The rendered tests of `useLogic` opt into jsdom.
       environment: "node",
-      include: ["src/**/*.test.ts", "src/**/*.test.tsx"],
+      projects: [
+        {
+          extends: true,
+          test: {
+            name: "unit",
+            include: ["src/**/*.unit.test.ts", "src/**/*.unit.test.tsx"],
+          },
+        },
+        {
+          extends: true,
+          test: {
+            name: "application",
+            include: ["src/**/*.test.ts", "src/**/*.test.tsx"],
+            exclude: ["**/*.unit.test.ts", "**/*.unit.test.tsx"],
+            globalSetup: ["src/features/core/tests/global-setup.ts"],
+          },
+        },
+      ],
       // The first test of each file also starts the in-memory database engine,
       // which takes several seconds on a slow CI machine.
       testTimeout: 20_000,
-      // Builds the database that every test database starts from, once.
-      globalSetup: ["src/features/core/tests/global-setup.ts"],
       // CI runs the tests in shards. See `.github/workflows/ci.yml`.
       sequence: { sequencer: SizeBalancedSequencer },
-      // Enabled by the `test` script. See docs/agents/testing.md (Coverage).
+      // Optional diagnostic reports. See docs/agents/testing.md (Coverage).
       coverage: {
         provider: "v8",
         reporter: ["text"],
@@ -141,16 +155,6 @@ export default defineConfig(({ mode }) => {
           "**/features/core/tests/**",
           "**/features/core/live/**",
         ],
-        // A shard runs only some test files, so the job that merges the
-        // shards checks the thresholds, on the coverage of all of them.
-        thresholds: env.VITEST_SHARD
-          ? { "src/features/*/ui/*-{logic,plugin}.ts": {} }
-          : {
-              "src/features/*/ui/*-{logic,plugin}.ts": {
-                functions: 100,
-                perFile: true,
-              },
-            },
       },
     },
   };

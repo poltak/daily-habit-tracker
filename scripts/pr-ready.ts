@@ -1,93 +1,28 @@
-// The checks before a pull request, as AGENTS.md ("Checks") requires them:
-//
-//   pnpm run pr:ready [merge|check|browser|report|all|review|ship|ship-all]
-//   pnpm run pr:ship
-//
-// With no step, `pr:ready` runs merge, check, browser, and report in order.
-// `swamp workflow run pr-ready` runs the same steps. `merge` merges
-// origin/main, `check` runs `pnpm run check`, `browser` runs
-// `pnpm run test:browser` when a changed file matches `browserRules`, and
-// `report` prints the results for the PR description.
-//
-// `review` runs `pnpm run review:local`. `ship` pushes the branch and marks
-// its draft pull request ready, only when `check`, `browser`, and `review`
-// passed at the current commit. `pr:ship` (the step `ship-all`) runs merge,
-// review, check, browser, report, and ship, and stops at the first failure.
-// `swamp workflow run pr-ship` runs the same steps.
-//
-// The results are kept for one commit only, in the Git directory, so a new
-// commit makes `report` and `ship` fail until the checks run again.
+// `draft` runs merge, check, and report-local without requiring publication.
+// `all` and `ship-all` require remote evidence for the already published HEAD.
+// Only `ship` marks a draft ready, after explicit authority from the person.
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import path from "node:path";
 import { fail, git } from "./template-files.ts";
 
 const root = process.cwd();
 const command = (...args: string[]) => git({ root, args });
-interface BrowserResult {
-  status: "passed" | "not-needed";
-  files: string[];
+interface EvidenceResult {
+  status: "passed";
+  sourceHead: string;
+  runId: number;
+  runUrl: string;
 }
 
 interface CheckRecord {
   head: string;
   checks: {
     check?: { status: "passed" } | null;
-    browser?: BrowserResult | null;
+    evidence?: EvidenceResult | null;
     review?: { status: "passed" } | null;
   };
 }
 
-export const browserRules: {
-  reason: string;
-  test: (file: string) => boolean;
-}[] = [
-  {
-    reason: "the entry point",
-    test: (file: string) => file === "frontend/src/main.tsx",
-  },
-  {
-    reason: "the build and the test setup",
-    test: (file: string) =>
-      [
-        "frontend/vite.config.ts",
-        "frontend/playwright.config.ts",
-        "frontend/package.json",
-      ].includes(file),
-  },
-  {
-    reason: "routing",
-    test: (file: string) => file === "frontend/src/features/core/ui/routes.tsx",
-  },
-  {
-    reason: "an error boundary",
-    test: (file: string) =>
-      path.posix.basename(file).includes("error-boundary"),
-  },
-  {
-    reason: "a feature with black box tests",
-    test: (file: string) => {
-      const feature = file.match(/^frontend\/src\/features\/([^/]+)\//)?.[1];
-      return Boolean(
-        feature &&
-        !/\.test\.tsx?$/.test(file) &&
-        existsSync(
-          path.join(root, "frontend/src/features", feature, "black-box-tests"),
-        ),
-      );
-    },
-  },
-  {
-    reason: "browser tests",
-    test: (file: string) =>
-      file.startsWith("frontend/src/features/core/tests/browser/"),
-  },
-  {
-    reason: "styles",
-    test: (file: string) =>
-      file.startsWith("frontend/src/") && file.endsWith(".css"),
-  },
-];
 const clean = () => {
   if (command("status", "--porcelain").stdout) {
     fail("Commit the changes first. The working tree is not clean.");
@@ -162,52 +97,103 @@ function check() {
   run(["run", "check"]);
   record("check", { status: "passed" });
 }
-function browser() {
+function evidence() {
   clean();
-  record("browser", null);
-  const files = command("diff", "--name-only", "origin/main...HEAD")
-    .stdout.split("\n")
-    .filter(Boolean);
-  const matched = new Set<string>();
-  for (const rule of browserRules) {
-    const matches = files.filter(rule.test);
-    if (matches.length) {
-      console.log(`${rule.reason}: ${matches.slice(0, 5).join(", ")}`);
-      matches.forEach((file) => matched.add(file));
+  record("evidence", null);
+  const sourceHead = head();
+  const { owner, name } = repository();
+  const repo = `repos/${owner}/${name}`;
+  const branch = encodeURIComponent(command("branch", "--show-current").stdout);
+  const pull = publishedPull();
+  if (pull.head.sha !== sourceHead) {
+    fail(`E2E evidence stale: publish HEAD ${sourceHead} to the draft first.`);
+  }
+  const { workflow_runs: runs } = github<{
+    workflow_runs: {
+      id: number;
+      run_number: number;
+      html_url: string;
+      pull_requests: { number: number }[];
+    }[];
+  }>(
+    `${repo}/actions/workflows/ci.yml/runs?event=pull_request&branch=${branch}&per_page=100`,
+  );
+  const latest = runs
+    .filter((entry) =>
+      entry.pull_requests.some((pr) => pr.number === pull.number),
+    )
+    .toSorted((left, right) => right.run_number - left.run_number)[0];
+  if (!latest) {
+    fail(`E2E evidence pending for ${sourceHead}: no PR CI run exists yet.`);
+  }
+  const { jobs } = github<{
+    jobs: { name: string; status: string; conclusion: string | null }[];
+  }>(`${repo}/actions/runs/${latest.id}/jobs?filter=latest&per_page=100`);
+  for (const label of ["E2E evidence", "Browser tests and live start"]) {
+    const expected = `${label} (${sourceHead})`;
+    const job = jobs.find((entry) => entry.name === expected);
+    if (!job) {
+      const stale = jobs.some((entry) => entry.name.startsWith(`${label} (`));
+      fail(
+        `E2E evidence ${stale ? "stale" : "pending"}: ${expected} is missing. ${latest.html_url}`,
+      );
+    }
+    if (job.status !== "completed") {
+      fail(
+        `E2E evidence pending: ${expected} is ${job.status}. ${latest.html_url}`,
+      );
+    }
+    if (job.conclusion !== "success") {
+      fail(
+        `E2E evidence failed or blocked: ${expected} is ${job.conclusion}. ${latest.html_url}`,
+      );
     }
   }
-  if (!matched.size) {
-    console.log("No change matches the browser test rules.");
-  } else {
-    run(["run", "test:browser"]);
+  clean();
+  if (head() !== sourceHead || publishedPull().head.sha !== sourceHead) {
+    fail(
+      "E2E evidence stale: the local or published head changed during verification.",
+    );
   }
-  record("browser", {
-    status: matched.size ? "passed" : "not-needed",
-    files: [...matched],
+  record("evidence", {
+    status: "passed",
+    sourceHead,
+    runId: latest.id,
+    runUrl: latest.html_url,
   });
+  console.log(
+    `E2E evidence passed for source HEAD ${sourceHead}: ${latest.html_url}`,
+  );
 }
-function report() {
+function localRecord() {
   clean();
   if (!containsMain()) {
     fail("Run the merge step first. The branch does not contain origin/main.");
   }
   const file = command("rev-parse", "--git-path", "pr-ready.json").stdout;
   if (!existsSync(file)) {
-    fail("Run check and browser first. No check record exists.");
+    fail("Run check first. No check record exists.");
   }
   const value = JSON.parse(readFileSync(file, "utf8")) as CheckRecord;
   if (value.head !== head()) {
-    fail("HEAD changed. Run check and browser again.");
+    fail("HEAD changed. Run check again.");
   }
-  if (!value.checks.check || !value.checks.browser) {
-    fail("Run check and browser first.");
+  if (!value.checks.check) {
+    fail("Run check first.");
   }
-  const result = value.checks.browser;
-  const files =
-    result.files.slice(0, 5).join(", ") +
-    (result.files.length > 5 ? ` and ${result.files.length - 5} more` : "");
+  return value;
+}
+function reportLocal() {
+  localRecord();
   console.log(
-    `Checks at ${head().slice(0, 12)}, after a merge of origin/main (${command("rev-parse", "origin/main").stdout.slice(0, 12)}):\n- \`pnpm run check\`: passed\n- \`pnpm run test:browser\`: ${result.status === "passed" ? `passed (${files})` : "not needed (no change matches the rules in scripts/pr-ready.ts)"}`,
+    `Checks at ${head().slice(0, 12)}, after a merge of origin/main (${command("rev-parse", "origin/main").stdout.slice(0, 12)}):\n- \`pnpm run check\`: passed\n- Remote E2E verification: pending. Publish this head as a draft, then run \`pnpm run pr:ready evidence\`. This report does not authorize readiness.`,
+  );
+}
+function report() {
+  localRecord();
+  evidence();
+  console.log(
+    `Checks and remote E2E evidence passed at source HEAD ${head()}.`,
   );
 }
 function review() {
@@ -239,6 +225,42 @@ function repository() {
   }
   return { owner: match[1]!, name: match[2]! };
 }
+function github<Result>(endpoint: string): Result {
+  const result = spawnSync("gh", ["api", "--method", "GET", endpoint], {
+    encoding: "utf8",
+  });
+  if (result.error || result.status !== 0) {
+    fail(
+      `E2E evidence blocked: authenticated gh read failed. ${result.error?.message ?? result.stderr}`,
+    );
+  }
+  try {
+    return JSON.parse(result.stdout) as Result;
+  } catch {
+    fail("E2E evidence blocked: gh returned invalid JSON.");
+  }
+}
+function publishedPull() {
+  const { owner, name } = repository();
+  const branch = command("branch", "--show-current").stdout;
+  if (!branch || branch === "main") {
+    fail("Use a feature branch. HEAD must not be detached or on main.");
+  }
+  const [pull] = github<
+    {
+      number: number;
+      draft: boolean;
+      html_url: string;
+      head: { sha: string };
+    }[]
+  >(
+    `repos/${owner}/${name}/pulls?head=${owner}:${encodeURIComponent(branch)}&state=open`,
+  );
+  if (!pull) {
+    fail("E2E evidence pending: publish an open draft pull request first.");
+  }
+  return pull;
+}
 function ship() {
   clean();
   const branch = command("branch", "--show-current").stdout;
@@ -250,37 +272,20 @@ function ship() {
   }
   const file = command("rev-parse", "--git-path", "pr-ready.json").stdout;
   if (!existsSync(file)) {
-    fail("Run the review, check, and browser steps first. No record exists.");
+    fail("Run the review, check, and evidence steps first. No record exists.");
   }
   const value = JSON.parse(readFileSync(file, "utf8")) as CheckRecord;
   if (value.head !== head()) {
-    fail("HEAD changed. Run the review, check, and browser steps again.");
+    fail("HEAD changed. Run the review, check, and evidence steps again.");
   }
-  for (const name of ["review", "check", "browser"] as const) {
+  for (const name of ["review", "check", "evidence"] as const) {
     if (!value.checks[name]) {
       fail(`Run the ${name} step first. It has no pass for this commit.`);
     }
   }
   const { owner, name } = repository();
-  const found = spawnSync(
-    "gh",
-    [
-      "api",
-      `repos/${owner}/${name}/pulls?head=${owner}:${encodeURIComponent(branch)}&state=open`,
-    ],
-    { encoding: "utf8" },
-  );
-  if (found.error || found.status !== 0) {
-    fail(`gh could not list the pull requests. ${found.stderr ?? ""}`);
-  }
-  const [pull] = JSON.parse(found.stdout) as {
-    number: number;
-    draft: boolean;
-    html_url: string;
-  }[];
-  if (!pull) {
-    fail("Open a draft pull request first.");
-  }
+  evidence();
+  const pull = publishedPull();
   // A full ref, with no -u, so that push.default cannot send the commits to
   // another branch.
   const pushed = spawnSync(
@@ -291,6 +296,7 @@ function ship() {
   if (pushed.error || pushed.status !== 0) {
     fail("The push failed. Read its output, then run the step again.");
   }
+  evidence();
   if (pull.draft) {
     const ready = spawnSync(
       "gh",
@@ -303,12 +309,17 @@ function ship() {
   }
   console.log(pull.html_url);
 }
-const steps: Record<string, () => void> = { merge, check, browser, report };
+const steps: Record<string, () => void> = { merge, check, evidence, report };
 const others: Record<string, () => void> = {
+  browser: evidence,
+  "report-local": reportLocal,
+  draft: () => [merge, check, reportLocal].forEach((runStep) => runStep()),
   review,
   ship,
   "ship-all": () =>
-    [merge, review, check, browser, report, ship].forEach((s) => s()),
+    [merge, review, check, evidence, report, ship].forEach((runStep) =>
+      runStep(),
+    ),
 };
 const step = process.argv[2] ?? "all";
 if (step === "all") {
@@ -316,5 +327,7 @@ if (step === "all") {
 } else if (steps[step] ?? others[step]) {
   (steps[step] ?? others[step])?.();
 } else {
-  fail("Use merge, check, browser, report, all, review, ship, or ship-all.");
+  fail(
+    "Use draft, report-local, merge, check, evidence, browser, report, all, review, ship, or ship-all.",
+  );
 }

@@ -3,13 +3,13 @@ name: CI
 # A branch gets CI through its pull request. With a push trigger for each
 # branch, a pull request runs every check two times.
 #
-# A draft gets no jobs. They run when its author marks the pull request as
-# ready, so `ready_for_review` must stay in the types.
+# Drafts run E2E evidence before readiness. The other checks also run when
+# the person marks the pull request ready.
 on:
   push:
     branches: [main]
   pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
 
 permissions:
   contents: read
@@ -24,13 +24,10 @@ concurrency:
 # disk, so no job of this file may get a secret or a token that can write.
 # docs/agents/ci.md (Runners) has the details.
 #
-# The jobs run at the same time, except the coverage job, which waits for the
-# test jobs. So a run takes as long as the slowest test job and the coverage
-# job together, or as long as a slower other job. Each job must do the setup
-# steps itself.
+# Each job runs independently and does its own setup.
 # A push to `main` has no pull request, so the draft condition is true there.
 #
-# A pull request skips the tests, the coverage job, and the browser job when
+# A pull request skips the fast app tests when
 # the same files passed them before. The plan job ignores the Markdown files
 # outside `frontend`, `backend`, and `common`, because no test, build, or live
 # start reads them. A Markdown file in those folders can be a part of the app,
@@ -128,8 +125,7 @@ jobs:
   # The tests run in four jobs, each with a quarter of the test files. GitHub's
   # runner has one core with two threads, and one Vitest worker already uses
   # most of both, so a second worker in one job adds little. A Railway runner
-  # has 4 vCPU, and it sets VITEST_MAX_WORKERS to 3. The coverage job merges
-  # the results of the four jobs and checks the coverage thresholds.
+  # has 4 vCPU, and it sets VITEST_MAX_WORKERS to 3.
   tests:
     name: Tests ${{ matrix.shard }} of 4
     needs: plan
@@ -156,53 +152,16 @@ jobs:
       - name: Run tests
         run: pnpm --filter frontend run test:shard --shard=${{ matrix.shard }}/4
 
-      - name: Keep the results for the coverage job
-        uses: actions/upload-artifact@v7
-        with:
-          name: test-results-${{ matrix.shard }}
-          path: frontend/.vitest/blob/
-          include-hidden-files: true
-          retention-days: 1
-
-  # Without `always()`, the job skips when a test job did not pass, so it never
-  # merges an incomplete set of results.
-  coverage:
-    name: Test coverage
-    needs: [plan, tests]
-    if: ${{ !github.event.pull_request.draft && needs.plan.outputs.passed != 'true' }}
-    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
-    timeout-minutes: 10
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@v7
-
-      - name: Set up pnpm
-        uses: pnpm/action-setup@v6
-        with:
-          version: 12.20.0
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: Take the results of the test jobs
-        uses: actions/download-artifact@v8
-        with:
-          pattern: test-results-*
-          path: frontend/.vitest/blob
-          merge-multiple: true
-
-      - name: Check the coverage
-        run: pnpm --filter frontend run test:merge
-
   browser:
-    name: Browser tests and live start
-    needs: plan
-    if: ${{ !github.event.pull_request.draft && needs.plan.outputs.passed != 'true' }}
+    name: Browser tests and live start (${{ github.event.pull_request.head.sha || github.sha }})
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 15
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
 
       - name: Set up pnpm
         uses: pnpm/action-setup@v6
@@ -225,14 +184,74 @@ jobs:
       - name: Start the live server
         run: pnpm run test:live-start
 
-  # GitHub counts a skipped job as passed for a required check, and the coverage
-  # job skips when a test job fails. So only this job can be a required check.
-  # The plan skips the tests, the coverage job, and the browser job on purpose,
-  # and each other skip is a failure.
+  e2e:
+    name: E2E evidence (${{ github.event.pull_request.head.sha || github.sha }})
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 20
+    env:
+      E2E_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+      E2E_BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+      E2E_RUN_ID: ${{ github.run_id }}-${{ github.run_attempt }}
+      E2E_WORKERS: "1"
+      E2E_TMPDIR: ${{ runner.temp }}/e2e-${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - name: Check out the source head, not the PR merge ref
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Record the source and built revisions
+        run: |
+          mkdir -p "$E2E_TMPDIR" testing/e2e/.artifacts
+          built_sha=$(git rev-parse HEAD)
+          printf '{"sourceHead":"%s","builtSha":"%s","baseSha":"%s","runId":"%s"}\n' \
+            "$E2E_SOURCE_SHA" "$built_sha" "$E2E_BASE_SHA" "$E2E_RUN_ID" \
+            > testing/e2e/.artifacts/ci-revision.json
+          test "$built_sha" = "$E2E_SOURCE_SHA"
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          version: 12.20.0
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install the pinned browsers
+        run: pnpm run test:e2e:install
+
+      - name: Run the selected E2E evidence with cancellation cleanup
+        run: |
+          export TMPDIR="$E2E_TMPDIR"
+          setsid pnpm run test:e2e &
+          runner_pid=$!
+          trap 'kill -TERM -- "-$runner_pid" 2>/dev/null || true' EXIT
+          trap 'exit 130' INT
+          trap 'exit 143' TERM
+          wait "$runner_pid"
+
+      - name: Keep the exact-revision evidence, including failures
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-${{ github.event.pull_request.head.sha || github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: testing/e2e/.artifacts/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Remove run-specific resources
+        if: ${{ always() }}
+        run: rm -rf -- "$E2E_TMPDIR" testing/e2e/.artifacts
+
+  # GitHub counts a skipped job as passed for a required check. Only this job
+  # aggregates readiness. A cache hit can skip app shards, never E2E evidence.
   passed:
     name: CI passed
-    needs: [plan, checks, tests, coverage, browser]
-    if: ${{ always() && !github.event.pull_request.draft }}
+    needs: [plan, checks, tests, browser, e2e]
+    if: ${{ always() }}
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 5
     steps:
@@ -243,9 +262,13 @@ jobs:
             contains(needs.*.result, 'cancelled') ||
             needs.plan.result != 'success' ||
             needs.checks.result != 'success' ||
+            needs.browser.result != 'success' ||
+            needs.e2e.result != 'success' ||
             (needs.plan.outputs.passed != 'true' && contains(needs.*.result, 'skipped'))
           }}
-        run: exit 1
+        run: |
+          echo 'CI is blocked until all required jobs pass. Draft E2E evidence alone does not authorize readiness.'
+          exit 1
 
       # The marker is empty, and its key names the files that passed. A failed
       # save costs only a full run the next time, so it does not fail the job.

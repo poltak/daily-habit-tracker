@@ -273,7 +273,7 @@ test("the local and CI checks both run the generation check", async () => {
     scripts: { "check:coss": string; check: string; "ci:checks": string };
   };
   assert.equal(pkg.scripts["check:coss"], "node scripts/check-coss.ts");
-  assert.match(pkg.scripts.check, /check:/);
+  assert.equal(pkg.scripts.check, "pnpm run ci:checks");
   assert.match(pkg.scripts["ci:checks"], /check:/);
   assert.match(
     await readFile(path.join(root, ".github/workflows/ci.yml"), "utf8"),

@@ -8,17 +8,18 @@ description: Monitor a pull request through review and CI. Use when the user ask
 Many repos have AI review bots. They're helpful, even if they are not always
 right.
 
-## Local loop first
+## Local checks, then remote evidence
 
-Each push to a ready PR starts CI and the agent review on GitHub, and GitHub
-bills the runner minutes. So loop on this computer first, and push once. Skip
-this section only when the user asks for the remote loop.
+Run `pnpm run pr:ready draft` for local checks. Publish the finalized head as
+a draft when authorized, then collect its Railway browser and E2E evidence.
+Use `pnpm run pr:ready evidence` to check that evidence. Pending evidence is
+not a failure to repair with a local browser run.
 
 Run `pnpm run pr:ship` (or `swamp workflow run pr-ship`) in the PR's checkout.
 It stops at the first failure, and its last message says what to do. It runs
-these steps: a merge of `origin/main`, the local review (the CI agent review,
-run locally), `pnpm run check`, the browser tests when a changed file needs
-them, and a report. When each step passes on the head, it pushes the branch,
+these steps: a merge of `origin/main`, the local review, `pnpm run check`,
+current-head remote evidence, and a report. If the merge changes the head,
+publish that new draft revision before continuing. When each step passes, it pushes the branch,
 marks the PR ready, and prints the PR URL.
 
 - Failure of the `review` step: verify each open finding against the source.
@@ -27,7 +28,10 @@ marks the PR ready, and prints the PR URL.
   after its first review. When a finding is wrong, or its resolution
   permits approval and you think the text is right, stop and ask the user. CI
   would fail on the same finding.
-- Failure of `merge`, `check`, or `browser`: fix, commit, and run it again.
+- Failure of `merge` or `check`: fix, commit, and run it again.
+- Pending `evidence`: wait for the published head's CI. Failed evidence needs
+  a fix and a new published draft revision. Stale evidence needs the current
+  finalized head, not reuse of an earlier pass.
 - Failure because the local review did not finish: run it again one time. If
   it fails again, stop and report the output.
 - "Open a draft pull request first.": open a draft PR, then run it again.
@@ -35,7 +39,8 @@ marks the PR ready, and prints the PR URL.
   the sections below, on GitHub. When CI finds something, fix it, and run
   `pnpm run pr:ship` again before you push.
 
-Do not push while you loop. A push to a draft PR still starts some checks.
+Keep the PR a draft until the person authorizes readiness. A draft push starts
+secret-free evidence jobs, not an agent review or an implicit ready transition.
 
 ## Waiting
 

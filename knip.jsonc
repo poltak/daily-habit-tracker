@@ -9,6 +9,9 @@
   "workspaces": {
     ".": {
       "entry": [
+        "e2e*.config.ts",
+        "testing/e2e/*.config.ts",
+        "testing/e2e/scenarios/**/*.e2e.ts",
         ".agents/hooks/check-branch-is-current.ts",
         ".agents/hooks/format-edited-files.ts",
         ".agents/hooks/guard-template-owned-files.ts",

@@ -244,3 +244,7 @@ backups/
 
 # The template keeps its example settings in Git.
 !.env.example
+testing/e2e/.artifacts/
+testing/e2e/.proof/
+frontend/.e2e-build/
+*.mutated.e2e.ts

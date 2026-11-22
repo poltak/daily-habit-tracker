@@ -3,8 +3,6 @@
  * described in docs/agents/testing.md. They use the standard ESLint rule API,
  * like the architecture and stack plugins.
  */
-import { existsSync } from "node:fs";
-import path from "node:path";
 import {
   describeFile,
   importVisitors,
@@ -17,7 +15,6 @@ import type {
   CallExpression,
   MemberExpression,
   Plugin,
-  Property,
   Rule,
   TestingOptions,
 } from "./plugin-types.ts";
@@ -38,22 +35,6 @@ const TEST_FUNCTIONS = ["it", "test", "describe"];
 
 const BLACK_BOX_DOC = "See docs/agents/testing.md (Black box tests)";
 const BLACK_BOX_ROLE = "black-box-tests";
-/** The methods of Playwright that find elements. */
-const LOCATOR_METHODS = [
-  "getByRole",
-  "getByLabel",
-  "getByText",
-  "getByPlaceholder",
-  "getByAltText",
-  "getByTitle",
-  "getByTestId",
-  "locator",
-  "frameLocator",
-  "$",
-  "$$",
-  "$eval",
-  "$$eval",
-];
 /** The methods that find elements by markup, CSS, XPath, or test IDs. */
 const MARKUP_LOCATOR_METHODS = [
   "getByTestId",
@@ -112,35 +93,14 @@ const uiLogicTested: Rule = {
   meta: {
     type: "problem",
     docs: {
-      description: "Every UI Logic and LogicPlugin file has a test beside it.",
+      description:
+        "Retired file-pairing rule retained for existing configurations.",
     },
     schema: [],
-    messages: {
-      missing:
-        "'{{file}}' has no test. Add '{{test}}' beside it, with a test for each operation's success and each anticipated failure. " +
-        DOC +
-        ".",
-    },
+    messages: {},
   },
-  create(context) {
-    const filename = context.filename ?? context.getFilename();
-    const file = describeFile(filename);
-    if (!isUiLogic(file) || file.isTest) {
-      return {};
-    }
-
-    return {
-      Program(node) {
-        const test = `${file.base}.test.ts`;
-        if (!existsSync(path.join(path.dirname(filename), test))) {
-          context.report({
-            node,
-            messageId: "missing",
-            data: { file: file.file, test },
-          });
-        }
-      },
-    };
+  create() {
+    return {};
   },
 };
 
@@ -149,20 +109,20 @@ const logicTests: Rule<TestingOptions> = {
     type: "problem",
     docs: {
       description:
-        "UI Logic tests run against the full application, without test doubles, rendering, or concurrent tests.",
+        "Application integration tests keep real internals; pure and backend entries need no UI Logic wrapper.",
     },
     schema: [{ type: "object" }],
     messages: {
       double:
-        "Do not use vi.{{name}} in a UI Logic test. Run the real backend through the fixture, and use its transport controls for timing and connection failures. " +
+        "Do not use vi.{{name}} in an application integration test. Keep real internals and use fixture transport controls for timing and connection failures. " +
         DOC +
         ".",
       concurrent:
-        "Do not run UI Logic tests concurrently. The fixture's automatic cleanup needs one test at a time in a file. " +
+        "Do not run application integration tests concurrently. The fixture's automatic cleanup needs one test at a time in a file. " +
         DOC +
         ".",
       import:
-        "A UI Logic test must not import '{{source}}'. Build the application and the Logic with {{fixture}}. " +
+        "An application integration test must not import '{{source}}'. Keep real internals and use the application fixture. " +
         DOC +
         ".",
       fixture:
@@ -173,10 +133,11 @@ const logicTests: Rule<TestingOptions> = {
     const options = context.options[0] ?? {};
     const filename = context.filename ?? context.getFilename();
     const file = describeFile(filename);
-    if (!isUiLogic(file) || !file.isTest) {
+    if (!file?.isTest) {
       return {};
     }
 
+    const requiresUiFixture = isUiLogic(file);
     const fixture = options.fixtureName ?? "setupLogicTest";
     const isFixtureFile = (source: string) => {
       const target = resolveImport(filename, source);
@@ -186,7 +147,10 @@ const logicTests: Rule<TestingOptions> = {
       );
     };
     const isForbiddenImport = (source: string) => {
-      if ((options.forbiddenPackages ?? []).includes(source)) {
+      if (
+        (options.forbiddenPackages ?? []).includes(source) &&
+        (source !== "backend/testing" || requiresUiFixture)
+      ) {
         return true;
       }
       const target = resolveImport(filename, source);
@@ -197,13 +161,31 @@ const logicTests: Rule<TestingOptions> = {
     };
 
     let usesFixture = false;
+    let usesApplication = false;
+    const problems: Parameters<typeof context.report>[0][] = [];
     return {
       ...importVisitors((node, source, names) => {
-        if (isFixtureFile(source) && (names ?? []).includes(fixture)) {
-          usesFixture = true;
+        if (isFixtureFile(source)) {
+          usesApplication = true;
+          if ((names ?? []).includes(fixture)) {
+            usesFixture = true;
+          }
         }
-        if (isForbiddenImport(source)) {
-          context.report({
+        const target = resolveImport(filename, source);
+        const described = target ? describeFile(target) : null;
+        if (
+          source === "backend/testing" ||
+          (described && isListed(described, ["features/core/tests/api.ts"]))
+        ) {
+          usesApplication = true;
+        }
+        if (
+          isForbiddenImport(source) ||
+          /(?:^|\/)fake-[^/]*-(?:service|logic|storage)(?:\.[cm]?[jt]s)?$/.test(
+            source,
+          )
+        ) {
+          problems.push({
             node,
             messageId: "import",
             data: { source, fixture },
@@ -217,18 +199,23 @@ const logicTests: Rule<TestingOptions> = {
         const object = node.object.name ?? "";
         const property = node.property.name ?? "";
         if (object === "vi" && TEST_DOUBLES.includes(property)) {
-          context.report({
+          problems.push({
             node,
             messageId: "double",
             data: { name: property },
           });
         }
         if (TEST_FUNCTIONS.includes(object) && property === "concurrent") {
-          context.report({ node, messageId: "concurrent" });
+          problems.push({ node, messageId: "concurrent" });
         }
       },
       "Program:exit"(node) {
-        if (!usesFixture) {
+        if (requiresUiFixture || usesApplication) {
+          for (const problem of problems) {
+            context.report(problem);
+          }
+        }
+        if (requiresUiFixture && !usesFixture) {
           context.report({ node, messageId: "fixture", data: { fixture } });
         }
       },
@@ -241,7 +228,7 @@ const blackBoxTests: Rule<TestingOptions> = {
     type: "problem",
     docs: {
       description:
-        "Black box tests know only what a user sees, and only their page objects find elements.",
+        "Black box actions and outcomes use the client; unrelated prerequisites may use trusted APIs.",
     },
     schema: [{ type: "object" }],
     messages: {
@@ -258,15 +245,11 @@ const blackBoxTests: Rule<TestingOptions> = {
         BLACK_BOX_DOC +
         ".",
       import:
-        "A black box test or page object must not import '{{source}}'. It knows only what a user sees, so it imports only @playwright/test, the black box fixture, and page objects. " +
+        "A black box test or page object must not import '{{source}}'. Use the black box fixture, shared locators, or backend/testing for trusted prerequisite setup. " +
         BLACK_BOX_DOC +
         ".",
       check:
         "A page object does not check. The test checks with `expect`, and a step that must wait uses `waitFor()`. " +
-        BLACK_BOX_DOC +
-        ".",
-      pageObject:
-        "A black box test does not find elements. Call '{{name}}' in the page object of the page, and use its steps and locators here. " +
         BLACK_BOX_DOC +
         ".",
       markup:
@@ -279,10 +262,6 @@ const blackBoxTests: Rule<TestingOptions> = {
         ".",
       wait:
         "Do not wait for a fixed time. Wait for what a user waits for, such as the heading of the next page. " +
-        BLACK_BOX_DOC +
-        ".",
-      api:
-        "A black box test does not call the backend API. Make the data and check the result through the UI. " +
         BLACK_BOX_DOC +
         ".",
     },
@@ -341,6 +320,9 @@ const blackBoxTests: Rule<TestingOptions> = {
         if (described && blackBoxKind(described) === "pageObject") {
           return;
         }
+        if (kind === "test" && source === "backend/testing") {
+          return;
+        }
         if (
           kind === "screens" &&
           described &&
@@ -360,25 +342,8 @@ const blackBoxTests: Rule<TestingOptions> = {
           context.report({ node, messageId: "wait" });
         } else if (INSIDE_METHODS.includes(name)) {
           context.report({ node, messageId: "inside", data: { name } });
-        } else if (kind !== "pageObject" && LOCATOR_METHODS.includes(name)) {
-          context.report({ node, messageId: "pageObject", data: { name } });
         } else if (MARKUP_LOCATOR_METHODS.includes(name)) {
           context.report({ node, messageId: "markup", data: { name } });
-        }
-      },
-      // `page.request`, `context.request`, and the `request` fixture.
-      MemberExpression(node: MemberExpression) {
-        if (!node.computed && node.property.name === "request") {
-          context.report({ node, messageId: "api" });
-        }
-      },
-      Property(node: Property) {
-        if (
-          node.parent?.type === "ObjectPattern" &&
-          !node.computed &&
-          node.key.name === "request"
-        ) {
-          context.report({ node, messageId: "api" });
         }
       },
       "Program:exit"(node) {

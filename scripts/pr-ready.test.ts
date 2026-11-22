@@ -62,7 +62,66 @@ function setup(t: TestContext) {
     '#!/bin/sh\nprintf "%s\\n" "$*" >> "$CALLS"\n[ "$*" = "run check" ] && [ -n "$FAIL_CHECK" ] && exit 1\nexit 0\n',
   );
   chmodSync(path.join(bin, "pnpm"), 0o755);
+  writeFileSync(
+    path.join(bin, "gh"),
+    '#!/bin/sh\nprintf "%s\\n" "$*" >> "$GH_CALLS"\n[ -n "$FAIL_GH" ] && exit 1\ncase "$*" in\n*"/pulls?"*) cat "$PULL";;\n*"/ci.yml/runs?"*) cat "$RUNS";;\n*"/jobs?"*) cat "$JOBS";;\n"pr ready "*) exit 0;;\n*) exit 2;;\nesac\n',
+  );
+  chmodSync(path.join(bin, "gh"), 0o755);
+  git(
+    root,
+    "config",
+    "remote.origin.url",
+    "https://github.com/example/project.git",
+  );
+  git(
+    root,
+    "config",
+    `url.${origin}.insteadOf`,
+    "https://github.com/example/project.git",
+  );
   const calls = path.join(dir, "calls");
+  const ghCalls = path.join(dir, "gh-calls");
+  const pull = path.join(dir, "pull.json");
+  const runs = path.join(dir, "runs.json");
+  const jobs = path.join(dir, "jobs.json");
+  writeFileSync(pull, "[]");
+  const publish = (sourceHead = git(root, "rev-parse", "HEAD")) => {
+    writeFileSync(
+      pull,
+      JSON.stringify([
+        {
+          number: 1,
+          draft: true,
+          html_url: "https://github.com/example/project/pull/1",
+          head: { sha: sourceHead },
+        },
+      ]),
+    );
+    writeFileSync(
+      runs,
+      JSON.stringify({
+        workflow_runs: [
+          {
+            id: 11,
+            run_number: 12,
+            head_sha: "e".repeat(40),
+            html_url: "https://github.com/example/project/actions/runs/11",
+            pull_requests: [{ number: 1 }],
+          },
+        ],
+      }),
+    );
+    writeFileSync(
+      jobs,
+      JSON.stringify({
+        jobs: ["E2E evidence", "Browser tests and live start"].map((label) => ({
+          name: `${label} (${sourceHead})`,
+          status: "completed",
+          conclusion: "success",
+        })),
+      }),
+    );
+  };
   const run = (step: string, extra: Record<string, string> = {}) => {
     const result = spawnSync(process.execPath, ["scripts/pr-ready.ts", step], {
       cwd: root,
@@ -71,6 +130,10 @@ function setup(t: TestContext) {
         ...env,
         PATH: `${bin}${path.delimiter}${env.PATH}`,
         CALLS: calls,
+        GH_CALLS: ghCalls,
+        PULL: pull,
+        RUNS: runs,
+        JOBS: jobs,
         ...extra,
       },
     });
@@ -83,6 +146,10 @@ function setup(t: TestContext) {
     commit,
     run,
     calls,
+    ghCalls,
+    publish,
+    jobs,
+    runs,
     record: () =>
       JSON.parse(readFileSync(path.join(root, ".git/pr-ready.json"), "utf8")),
   };
@@ -111,43 +178,145 @@ test("merges origin/main and keeps conflicts for the person to resolve", (t) => 
   assert.ok(x.git(x.root, "rev-parse", "MERGE_HEAD"));
   assert.match(x.run("merge").output, /git commit --no-edit/);
 });
-test("records checks and reports them, then refuses results for an old commit", (t) => {
+test("draft preparation reports local checks without requiring remote evidence", (t) => {
   const x = setup(t);
   x.commit(x.root, "backend/change", "x");
-  assert.equal(x.run("check").status, 0);
+  assert.equal(x.run("draft").status, 0);
   assert.equal(x.record().checks.check.status, "passed");
-  assert.equal(x.run("browser").status, 0);
-  assert.equal(x.record().checks.browser.status, "not-needed");
-  const result = x.run("report");
+  const result = x.run("report-local");
   assert.equal(result.status, 0, result.output);
   assert.match(result.output, /Checks at [a-f0-9]{12}/);
+  assert.match(result.output, /verification: pending/);
+  assert.equal(readFileSync(x.calls, "utf8"), "run check\n");
+  assert.throws(() => readFileSync(x.ghCalls), { code: "ENOENT" });
+  assert.equal(x.run("report").status, 1);
   x.commit(x.root, "backend/change", "y");
   assert.equal(x.run("report").status, 1);
 });
-for (const file of [
-  "frontend/src/features/core/ui/routes.tsx",
-  "frontend/src/features/x/ui/page.tsx",
+test("consumes named source-head evidence on a draft without confusing the merge SHA", (context) => {
+  const fixture = setup(context);
+  assert.equal(fixture.run("check").status, 0);
+  fixture.publish();
+  const result = fixture.run("browser");
+  assert.equal(result.status, 0, result.output);
+  assert.equal(
+    fixture.record().checks.evidence.sourceHead,
+    fixture.git(fixture.root, "rev-parse", "HEAD"),
+  );
+  assert.equal(fixture.record().checks.evidence.runId, 11);
+  assert.equal(fixture.run("report").status, 0);
+  assert.equal(readFileSync(fixture.calls, "utf8"), "run check\n");
+  assert.ok(
+    readFileSync(fixture.ghCalls, "utf8")
+      .split("\n")
+      .filter(Boolean)
+      .every((call) => call.startsWith("api --method GET ")),
+  );
+});
+
+for (const conclusion of [
+  "failure",
+  "cancelled",
+  "skipped",
+  "neutral",
+  "timed_out",
+  "action_required",
 ]) {
-  test(`runs browser tests for ${file}`, (t) => {
-    const x = setup(t);
-    if (file.includes("/x/")) {
-      x.commit(
-        x.root,
-        "frontend/src/features/x/black-box-tests/test.spec.ts",
-        "test",
-      );
-    }
-    x.commit(x.root, file, "change");
-    assert.equal(x.run("browser").status, 0);
-    assert.match(readFileSync(x.calls, "utf8"), /run test:browser/);
-    assert.equal(x.record().checks.browser.status, "passed");
+  test(`refuses ${conclusion} evidence and clears a previous pass`, (context) => {
+    const fixture = setup(context);
+    fixture.publish();
+    assert.equal(fixture.run("evidence").status, 0);
+    const result = JSON.parse(readFileSync(fixture.jobs, "utf8"));
+    result.jobs[1].conclusion = conclusion;
+    writeFileSync(fixture.jobs, JSON.stringify(result));
+    const refused = fixture.run("evidence");
+    assert.equal(refused.status, 1);
+    assert.match(refused.output, /failed or blocked/);
+    assert.equal(fixture.record().checks.evidence, null);
   });
 }
+
+test("refuses pending, absent, and stale evidence, including an unpublished new head", (context) => {
+  const fixture = setup(context);
+  const refused = (state: string) => {
+    const result = fixture.run("evidence");
+    assert.equal(result.status, 1, result.output);
+    assert.match(result.output, new RegExp(state));
+    assert.equal(fixture.record().checks.evidence, null);
+  };
+  fixture.publish();
+  const result = JSON.parse(readFileSync(fixture.jobs, "utf8"));
+  result.jobs[0].status = "in_progress";
+  writeFileSync(fixture.jobs, JSON.stringify(result));
+  refused("pending");
+  writeFileSync(fixture.jobs, JSON.stringify({ jobs: [] }));
+  refused("pending");
+  fixture.publish();
+  const oldJobs = readFileSync(fixture.jobs, "utf8");
+  fixture.commit(fixture.root, "backend/change", "new head");
+  refused("stale");
+  fixture.publish();
+  writeFileSync(fixture.jobs, oldJobs);
+  refused("stale");
+  writeFileSync(fixture.runs, JSON.stringify({ workflow_runs: [] }));
+  refused("pending");
+});
+
+test("authentication failure cannot use a saved pass or authorize readiness", (context) => {
+  const fixture = setup(context);
+  fixture.publish();
+  assert.equal(fixture.run("check").status, 0);
+  assert.equal(fixture.run("review").status, 0);
+  assert.equal(fixture.run("evidence").status, 0);
+  const result = fixture.run("ship", { FAIL_GH: "1" });
+  assert.equal(result.status, 1);
+  assert.match(result.output, /blocked/);
+  assert.doesNotMatch(readFileSync(fixture.ghCalls, "utf8"), /pr ready/);
+});
+
+test("a failed latest PR run cannot borrow an earlier successful run", (context) => {
+  const fixture = setup(context);
+  fixture.publish();
+  const { workflow_runs: runs } = JSON.parse(
+    readFileSync(fixture.runs, "utf8"),
+  );
+  writeFileSync(
+    fixture.runs,
+    JSON.stringify({
+      workflow_runs: [runs[0], { ...runs[0], id: 12, run_number: 13 }],
+    }),
+  );
+  const result = JSON.parse(readFileSync(fixture.jobs, "utf8"));
+  result.jobs[0].conclusion = "failure";
+  writeFileSync(fixture.jobs, JSON.stringify(result));
+  assert.equal(fixture.run("evidence").status, 1);
+  assert.match(
+    readFileSync(fixture.ghCalls, "utf8"),
+    /actions\/runs\/12\/jobs/,
+  );
+  assert.doesNotMatch(
+    readFileSync(fixture.ghCalls, "utf8"),
+    /actions\/runs\/11\/jobs/,
+  );
+});
+
+test("only explicit ship marks a draft ready after current remote evidence", (context) => {
+  const fixture = setup(context);
+  fixture.publish();
+  assert.equal(fixture.run("check").status, 0);
+  assert.equal(fixture.run("review").status, 0);
+  assert.equal(fixture.run("evidence").status, 0);
+  assert.doesNotMatch(readFileSync(fixture.ghCalls, "utf8"), /pr ready/);
+  const result = fixture.run("ship");
+  assert.equal(result.status, 0, result.output);
+  assert.match(readFileSync(fixture.ghCalls, "utf8"), /pr ready 1/);
+});
 test("report refuses an earlier pass after a failed run at the same commit", (t) => {
   const x = setup(t);
   x.commit(x.root, "backend/change", "x");
   assert.equal(x.run("check").status, 0);
-  assert.equal(x.run("browser").status, 0);
+  x.publish();
+  assert.equal(x.run("evidence").status, 0);
   assert.equal(x.run("check", { FAIL_CHECK: "1" }).status, 1);
   assert.equal(x.run("report").status, 1);
 });

@@ -6,7 +6,7 @@ import { coreFiles, importLogic, logicTest } from "./lint-test-helpers.ts";
 const logic = (name: string) =>
   importLogic + `export class ${name}Logic extends Logic {}\n`;
 
-test("requires a test beside every UI Logic and LogicPlugin file", async (context) => {
+test("allows UI Logic and LogicPlugin files without paired tests", async (context) => {
   const problems = await lint(context, {
     ...coreFiles("frontend"),
     "frontend/src/features/notes/ui/notes-logic.ts":
@@ -20,9 +20,44 @@ test("requires a test beside every UI Logic and LogicPlugin file", async (contex
       "export const NotesPage = () => null;\n",
   });
 
+  assert.deepEqual(problems, []);
+});
+
+test("allows pure units and backend entries without a UI Logic fixture", async (context) => {
+  const problems = await lint(context, {
+    ...coreFiles("frontend"),
+    "frontend/src/features/notes/utils/normalize.unit.test.ts":
+      'import { expect, it } from "vitest";\nit("normalizes a title", () => expect(" note ".trim()).toBe("note"));\n',
+    "frontend/src/features/core/tests/backend-entry.test.ts":
+      'import { createTestBackend } from "backend/testing";\nexport const setupTest = createTestBackend;\n',
+    "frontend/src/features/notes/ui/notes-logic.unit.test.ts":
+      'import { expect, it } from "vitest";\nit("checks a pure invariant", () => expect(Number.isFinite(Infinity)).toBe(false));\n',
+  });
+
+  assert.deepEqual(problems, []);
+});
+
+test("rejects internal doubles in API and backend integration entries", async (context) => {
+  const problems = await lint(context, {
+    ...coreFiles("frontend"),
+    "frontend/src/features/core/tests/api-entry.test.ts":
+      'import { vi } from "vitest";\n' +
+      'import { createFullApplication } from "./full-application.js";\n' +
+      'vi.spyOn(globalThis, "fetch");\nexport const setupTest = createFullApplication;\n',
+    "frontend/src/features/core/tests/backend-entry.test.ts":
+      'import { vi } from "vitest";\n' +
+      'import { createTestBackend } from "backend/testing";\n' +
+      "vi.fn();\nexport const setupTest = createTestBackend;\n",
+    "frontend/src/features/core/tests/fake-entry.test.ts":
+      'import { createFullApplication } from "./full-application.js";\n' +
+      'import { FakeNotesStorage } from "../../notes/storage/fake-notes-storage.js";\n' +
+      "export const internals = [createFullApplication, FakeNotesStorage];\n",
+  });
+
   assert.deepEqual(problems, [
-    "frontend/src/features/notes/ui/archive-logic.ts: testing(ui-logic-tested)",
-    "frontend/src/features/notes/ui/draft-plugin.ts: testing(ui-logic-tested)",
+    "frontend/src/features/core/tests/api-entry.test.ts: testing(logic-tests)",
+    "frontend/src/features/core/tests/backend-entry.test.ts: testing(logic-tests)",
+    "frontend/src/features/core/tests/fake-entry.test.ts: testing(logic-tests)",
   ]);
 });
 
@@ -63,7 +98,7 @@ test("keeps UI Logic tests on the full application fixture", async (context) => 
   ]);
 });
 
-test("keeps black box tests on page objects and the black box fixture", async (context) => {
+test("allows accessible client locators and API setup while keeping the black box fixture", async (context) => {
   const fixture =
     'import { test } from "../../core/black-box-tests/black-box-test.js";\n';
   const problems = await lint(context, {
@@ -86,6 +121,8 @@ test("keeps black box tests on page objects and the black box fixture", async (c
       'export const steps = (page: never) => [test, page.getByRole("button"), page.route("**", () => undefined), page.waitForTimeout(100)];\n',
     "frontend/src/features/calls/black-box-tests/calls.spec.ts":
       fixture +
+      'import { createTestBackend } from "backend/testing";\n' +
+      "export const setupBackend = createTestBackend;\n" +
       'export const seed = (page: never) => [test, page.request.post("/api/notes")];\nexport const run = async ({ request }: never) => request;\n',
     "frontend/src/features/plain/black-box-tests/plain.spec.ts":
       'import { test } from "@playwright/test";\nimport { PlainLogic } from "../ui/plain-logic.js";\nexport const uses = [test, PlainLogic];\n',
@@ -103,9 +140,6 @@ test("keeps black box tests on page objects and the black box fixture", async (c
   });
 
   assert.deepEqual(problems, [
-    "frontend/src/features/calls/black-box-tests/calls.spec.ts: testing(black-box-tests)",
-    "frontend/src/features/calls/black-box-tests/calls.spec.ts: testing(black-box-tests)",
-    "frontend/src/features/finds/black-box-tests/finds.spec.ts: testing(black-box-tests)",
     "frontend/src/features/finds/black-box-tests/finds.spec.ts: testing(black-box-tests)",
     "frontend/src/features/finds/black-box-tests/finds.spec.ts: testing(black-box-tests)",
     "frontend/src/features/markup/black-box-tests/markup-page-object.ts: testing(black-box-tests)",

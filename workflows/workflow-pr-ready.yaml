@@ -1,4 +1,5 @@
-# Run it on a branch, from the root of the repository, before a pull request:
+# Run it after publishing the final draft head. For local draft preparation,
+# use `pnpm run pr:ready draft`, which does not require remote evidence.
 #
 #   swamp workflow run pr-ready
 #
@@ -14,8 +15,8 @@
 id: ae26cafe-c781-4e93-b5a4-9c53fff5b679
 name: pr-ready
 description: >-
-  Merge origin/main, run the checks that AGENTS.md requires before a pull
-  request, and print the results for its description.
+  Merge origin/main, run local checks, and consume exact-head remote E2E
+  evidence. This workflow does not mark a draft ready.
 version: 1
 jobs:
   - name: run
@@ -40,7 +41,7 @@ jobs:
           methodName: execute
           inputs:
             run: pnpm run pr:ready check
-      - name: browser
+      - name: evidence
         dependsOn:
           - step: check
             condition:
@@ -48,13 +49,13 @@ jobs:
         task:
           type: model_method
           modelType: command/shell
-          modelName: pr-ready-browser
+          modelName: pr-ready-evidence
           methodName: execute
           inputs:
-            run: pnpm run pr:ready browser
+            run: pnpm run pr:ready evidence
       - name: report
         dependsOn:
-          - step: browser
+          - step: evidence
             condition:
               type: succeeded
         task:

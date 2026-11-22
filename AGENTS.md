@@ -57,13 +57,17 @@ Read and follow @docs/agents/project/rules.md and @docs/agents/project/reversals
   `pnpm run check:file-size` in CI stop a change that adds a larger file or
   makes one grow, and the message says how to split the file. Plan the split
   before a change makes a file too large.
-- Do not write unit tests for modules. Full app integration tests should be written which fit our standards.
-  Read [docs/agents/testing.md](docs/agents/testing.md) for more context.
-- When you finish a change to a page or a workflow that has no black box
-  tests, ask the person if the workflow is stable. If it is, write the tests
-  with the `write-black-box-test` skill. If it is not, file a beads issue to
-  write them, so that a later session sees it. Do not ask again while that
-  issue is open.
+- Choose the cheapest test layer that exposes a meaningful failure, as
+  [testing](docs/agents/testing.md#choose-the-test-by-risk) says. Pure unit
+  tests and backend entry tests are allowed. Integration tests keep the real
+  application internals. No file pairing or coverage quota requires a test.
+- A request to fix a functional bug includes a focused regression without a
+  second testing opt-in. Reproduce the failure, add or update the check, fix
+  the cause, and verify the affected case. Report blocked reproduction.
+  [Testing](docs/agents/testing.md#functional-bug-fixes) has the proof rules.
+- A question alone is read-only. Explain or diagnose without editing files or
+  running mutating commands unless the person also asks for a change.
+  Cosmetic-only changes use visual checks, not incidental behavior tests.
 - Do not add any new dependencies without explicit user authorization.
 - Do not change the data model without the person's approval. A change to the
   data model is a new or changed migration, which implies a new or changed
@@ -96,36 +100,38 @@ Read and follow @docs/agents/project/rules.md and @docs/agents/project/reversals
 ## Checks
 
 - While you work, run `pnpm run typecheck` and `pnpm run lint` after
-  TypeScript changes. Also run the app tests of each feature that you change,
-  such as `pnpm run test:feature src/features/<feature>`. This builds
-  `backend` and `common` first, because the tests load their build. It takes
-  seconds.
-  `pnpm run check` takes minutes, because it runs each app test.
+  TypeScript changes. Run the focused tests that protect the behavior you
+  change, such as `pnpm run test:feature src/features/<feature>/<file>.test.ts`.
+  This builds `backend` and `common` first, because app tests load their build.
+  `pnpm run check` uses `ci:checks` for the default local checks, not the full
+  product suite. Explicit app test commands remain available for focused work
+  and CI. Coverage is optional diagnostic output, not a gate.
 - Run `pnpm run check` before you push, and before you tell the person that
   the work is done. Each push to a pull request that is ready for review
   starts CI and the agent review, so a failure that CI finds costs a second
   review.
 - Run `pnpm run build` after changes to compiled code or package exports.
-- Run `pnpm run test:browser` after changes to routing, `main.tsx`, the Vite
-  config, an error boundary, or a page that has a page object. `pnpm run check`
-  does not run it.
+- Recurring browser and E2E execution is CI-first on Railway. Routing,
+  `main.tsx`, Vite, API transport, error boundaries, and client interactions
+  need the relevant remote browser selection. Keep the specialized build
+  checks. Do not require local browser or native runs for development, PR
+  preparation, or template sync. Local browser debugging is explicit.
 - Check `git status` before and after edits. Preserve changes unrelated to the task.
 - Open a pull request only when the person asks for one. Open it as a draft
   unless the person says not to. Push to `main` only when the person asks for
   that push. Otherwise push work to separate `feature/*` branches.
-- Make the user aware that the PR is in draft mode and won't be made ready and run CI
-  checks until the user explicitly demands it.
-- Before you open a pull request, run `pnpm run pr:ready`, or
-  `swamp workflow run pr-ready`. It merges `origin/main` into the branch, runs
-  `pnpm run check`, and runs `pnpm run test:browser` when a changed file
-  matches a rule in `scripts/pr-ready.ts`. Its last step prints the checks
-  that passed, for the description of the pull request.
-- Do not open a pull request when `pnpm run pr:ready report` fails. Make each
-  check pass, or tell the person why a check cannot run.
-- When the person asks you to make a pull request ready, or to babysit it, run
-  `pnpm run pr:ship`. It runs the checks and the local agent review, and it
-  pushes the branch and marks the pull request ready only when each passes.
-  The pull request stays a draft until the person asks.
+- Publish a draft only when asked. Complete the local checks and mechanical
+  finalization first, then record their commands, revision, results, and any
+  blockers in the draft. Draft publication lets CI collect secret-free remote
+  proof. It does not require proof that only the published head can produce.
+- Before readiness, `pnpm run pr:ready` consumes the remote proof for the
+  current head as well as the local-check record. Pending proof stays pending;
+  a failure or missing required selection blocks readiness. A later source
+  commit invalidates earlier proof. Do not treat finalization as verification.
+- When the person asks you to make a pull request ready, or to babysit it, use
+  `pnpm run pr:ship`. Readiness needs the applicable local checks, review, and
+  current-head remote proof. Never replace that proof with a local browser
+  run. The pull request stays a draft until the person asks.
 - When the "Agent review" check of a pull request fails, tell the person about
   each finding. Change the text only where a finding is correct. Do not run
   the review again to get a different result.

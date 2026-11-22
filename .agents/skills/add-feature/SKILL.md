@@ -42,8 +42,10 @@ feature must be added to.
      [route classes](../../../docs/agents/recipes/route-classes.md) first.
 7. Run `pnpm --filter backend... run build`. The frontend takes the API types
    from the build.
-8. Write the UI Logic class in `frontend/src/features/<feature>/ui/`, and its
-   test file beside it. Use the `write-integration-test` skill for the tests.
+8. Write the UI Logic class in `frontend/src/features/<feature>/ui/`. Select
+   tests by the risk rubric in `docs/agents/testing.md`. Use a pure unit for
+   an isolated invariant or `write-integration-test` for a cross-layer outcome.
+   No file-pairing or coverage quota requires a test beside the class.
 9. Write the page component, and add its route and its navigation link in
    `frontend/src/features/core/ui/routes.tsx`.
 10. Give the feature a global plugin. Lint stops each API call outside a
@@ -69,18 +71,21 @@ feature must be added to.
 11. If the feature has a frontend Storage or Service class, add it to
     `frontend/src/features/core/types.ts`, and construct it in
     `core/live/index.ts` and in `core/tests/index.ts`.
-12. Run the checks:
+12. Run the local checks and focused regressions for the changed behavior:
     ```sh
     pnpm run check
-    pnpm run test:browser
     ```
+    Recurring browser checks and official E2E run in Railway CI. Use
+    `test:e2e` and `test:e2e:proof` for the selected client risk, as
+    `docs/agents/testing.md` says. Do not require a local browser suite.
 
 ## Gotchas
 
 - A new external system needs a Service, not a call from Logic. Add its
   interface to the Service collection in `core/types.ts`, and construct the
-  live implementation in `core/live/index.ts` and a fake in
-  `core/tests/index.ts`.
+  live implementation in `core/live/index.ts`. The test composition keeps
+  the real adapter and replaces only external raw transport when needed.
+  Follow the capture and provenance rules in `docs/agents/testing.md`.
 - `database-schema.test.ts` fails when a new table lacks a standard column or
   the trigger. Its message names what is missing.
 - A table that only gets new records has no `updatedAt`. Extend
@@ -90,5 +95,6 @@ feature must be added to.
   message: it cites the rule in `code-architecture.md`.
 - Do not edit `backend/src/features/core/database/migrations.ts`. The
   migration command writes it.
-- A new feature has no black box tests, because its pages still change. At
-  the end, ask the person if its workflow is stable, as `AGENTS.md` says.
+- Select black box coverage when client interaction exposes a meaningful
+  failure that a cheaper layer cannot. Do not require browser cases for
+  every stable page or repeat unrelated setup through the UI.

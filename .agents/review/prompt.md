@@ -88,6 +88,21 @@ exist, and each `pnpm run <name>` must name a script of the root
 a reference link (`[setup][1]` with `[1]: setup.md`), a script that a code
 comment names, or `pnpm <name>` without `run`.
 
+### testing-policy
+
+Resolution: fix-required
+
+Use `docs/agents/testing.md` for risk selection, functional regressions,
+outcome assertions, real integration internals, programmatic prerequisites,
+and CI-first client proof. Report a concrete violation introduced by the
+change, such as replacing internal persistence with a fake, seeding the
+tested result, or treating startup failure as historical reproduction.
+
+Do not demand a test file beside each source file, a coverage percentage,
+before/during/after assertions for every method, or duplicate protection at
+every layer. Missing local browser execution is not a violation. Required
+current-head remote proof still blocks readiness when it is pending or stale.
+
 ### decision-change
 
 Resolution: maintainer-approval

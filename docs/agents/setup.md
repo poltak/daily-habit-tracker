@@ -281,31 +281,34 @@ and retention rules. The logger keeps diagnostic output separate.
 
 ## Commands
 
-| Command                               | Purpose                                               |
-| ------------------------------------- | ----------------------------------------------------- |
-| `pnpm run dev`                        | Start the backend and the frontend in watch mode.     |
-| `pnpm run check`                      | The CI checks without browser tests and live start.   |
-| `pnpm run ci:checks`                  | The same without the tests. CI runs the two apart.    |
-| `pnpm run typecheck`                  | Type-check all workspaces.                            |
-| `pnpm run build`                      | Build all workspaces.                                 |
-| `pnpm run test`                       | Hook tests, then every workspace's tests.             |
-| `pnpm run lint`                       | Lint the workspaces.                                  |
-| `pnpm run format`                     | Format every file with Prettier.                      |
-| `pnpm --filter backend dev`           | Start only the backend in watch mode.                 |
-| `pnpm --filter backend start`         | Start the built backend server, without watch mode.   |
-| `pnpm run db:migrate`                 | Apply the schema migrations to the database.          |
-| `pnpm run db:migration:create <name>` | Create a schema migration file.                       |
-| `pnpm run db:reset`                   | Delete the embedded development database.             |
-| `pnpm run template:sync plan`         | List the new commits of the template.                 |
-| `pnpm run issues:init`                | Turn on the beads issue tracker in a new project.     |
-| `pnpm run auth:setup-owner`           | Create the owner account.                             |
-| `pnpm run auth:reset-password`        | Set a new password for an account.                    |
-| `pnpm --filter frontend dev`          | Start only the frontend dev server.                   |
-| `pnpm --filter frontend test`         | Run the frontend tests and print the coverage report. |
-| `pnpm run test:feature <path>`        | Build, then run the app tests in one path.            |
-| `pnpm run test:browser`               | Run the build checks and the black box tests.         |
-| `pnpm run test:browser:install`       | Download the browser for the browser tests, once.     |
-| `pnpm run test:live-start`            | Start the built backend on a real PostgreSQL.         |
+| Command                               | Purpose                                             |
+| ------------------------------------- | --------------------------------------------------- |
+| `pnpm run dev`                        | Start the backend and the frontend in watch mode.   |
+| `pnpm run check`                      | Local static, build, and infrastructure checks.     |
+| `pnpm run ci:checks`                  | The same checks. Product suites run separately.     |
+| `pnpm run typecheck`                  | Type-check all workspaces.                          |
+| `pnpm run build`                      | Build all workspaces.                               |
+| `pnpm run test`                       | Hook tests, then every workspace's tests.           |
+| `pnpm run lint`                       | Lint the workspaces.                                |
+| `pnpm run format`                     | Format every file with Prettier.                    |
+| `pnpm --filter backend dev`           | Start only the backend in watch mode.               |
+| `pnpm --filter backend start`         | Start the built backend server, without watch mode. |
+| `pnpm run db:migrate`                 | Apply the schema migrations to the database.        |
+| `pnpm run db:migration:create <name>` | Create a schema migration file.                     |
+| `pnpm run db:reset`                   | Delete the embedded development database.           |
+| `pnpm run template:sync plan`         | List the new commits of the template.               |
+| `pnpm run issues:init`                | Turn on the beads issue tracker in a new project.   |
+| `pnpm run auth:setup-owner`           | Create the owner account.                           |
+| `pnpm run auth:reset-password`        | Set a new password for an account.                  |
+| `pnpm --filter frontend dev`          | Start only the frontend dev server.                 |
+| `pnpm --filter frontend test`         | Run the frontend unit and application projects.     |
+| `pnpm run test:feature <path>`        | Build, then run the app tests in one path.          |
+| `pnpm run test:browser`               | Run the build checks and the black box tests.       |
+| `pnpm run test:browser:install`       | Download the browser for the browser tests, once.   |
+| `pnpm run test:live-start`            | Start the built backend on a real PostgreSQL.       |
+
+Recurring browser, E2E, and live-start commands run in CI. Local execution is
+for explicit debugging, not development, setup, PR, or sync readiness.
 
 Frontend development, type checks, and tests build the backend and `common`
 first, because the commands take the backend's API types and the shared code

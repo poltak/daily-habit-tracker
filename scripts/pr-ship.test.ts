@@ -34,9 +34,14 @@ const git = (cwd: string, ...args: string[]) =>
     encoding: "utf8",
     stdio: ["ignore", "pipe", "pipe"],
   }).trim();
-const pullRequest = (draft: boolean) =>
+const pullRequest = (draft: boolean, head: string) =>
   JSON.stringify([
-    { number: 7, draft, html_url: "https://github.com/acme/app/pull/7" },
+    {
+      number: 7,
+      draft,
+      html_url: "https://github.com/acme/app/pull/7",
+      head: { sha: head },
+    },
   ]);
 
 function setup(t: TestContext) {
@@ -74,9 +79,10 @@ function setup(t: TestContext) {
   );
   fake(
     "gh",
-    'printf "gh %s\\n" "$*" >> "$CALLS"\n[ "$1" = "api" ] && printf "%s" "$PULLS"\nexit 0\n',
+    'printf "gh %s\\n" "$*" >> "$CALLS"\ncase "$*" in\n*"/pulls?"*) printf "%s" "$PULLS";;\n*"/ci.yml/runs?"*) printf "%s" "$RUNS";;\n*"/jobs?"*) printf "%s" "$JOBS";;\nesac\nexit 0\n',
   );
   const run = (step: string, extra: Record<string, string> = {}) => {
+    const sourceHead = git(root, "rev-parse", "HEAD");
     const result = spawnSync(process.execPath, ["scripts/pr-ready.ts", step], {
       cwd: root,
       encoding: "utf8",
@@ -84,7 +90,26 @@ function setup(t: TestContext) {
         ...env,
         PATH: `${bin}${path.delimiter}${env.PATH}`,
         CALLS: calls,
-        PULLS: "[]",
+        PULLS: pullRequest(true, sourceHead),
+        RUNS: JSON.stringify({
+          workflow_runs: [
+            {
+              id: 11,
+              run_number: 12,
+              html_url: "https://github.com/acme/app/actions/runs/11",
+              pull_requests: [{ number: 7 }],
+            },
+          ],
+        }),
+        JOBS: JSON.stringify({
+          jobs: ["E2E evidence", "Browser tests and live start"].map(
+            (label) => ({
+              name: `${label} (${sourceHead})`,
+              status: "completed",
+              conclusion: "success",
+            }),
+          ),
+        }),
         ...extra,
       },
     });
@@ -134,15 +159,16 @@ test("ship refuses when the review or the check has no pass", (t) => {
   const x = setup(t);
   assert.equal(x.run("check").status, 0);
   assert.equal(x.run("browser").status, 0);
-  const noReview = x.run("ship", { PULLS: pullRequest(true) });
+  const noReview = x.run("ship");
   assert.equal(noReview.status, 1);
   assert.match(noReview.output, /review step/);
   assert.equal(x.run("review").status, 0);
   assert.equal(x.run("check", { FAIL_CHECK: "1" }).status, 1);
-  const noCheck = x.run("ship", { PULLS: pullRequest(true) });
+  const noCheck = x.run("ship");
   assert.equal(noCheck.status, 1);
   assert.match(noCheck.output, /check step/);
-  assert.doesNotMatch(x.calls(), /gh /);
+  assert.doesNotMatch(x.calls(), /gh pr ready/);
+  assert.equal(git(x.origin, "branch", "--list", "feature/trial"), "");
 });
 test("ship refuses a record of an older commit", (t) => {
   const x = setup(t);
@@ -155,15 +181,15 @@ test("ship refuses a record of an older commit", (t) => {
 test("ship refuses when there is no pull request", (t) => {
   const x = setup(t);
   x.passAll();
-  const result = x.run("ship");
+  const result = x.run("ship", { PULLS: "[]" });
   assert.equal(result.status, 1);
-  assert.match(result.output, /Open a draft pull request first/);
+  assert.match(result.output, /publish an open draft pull request first/);
   assert.equal(git(x.origin, "branch", "--list", "feature/trial"), "");
 });
 test("ship pushes by full ref and marks a draft ready", (t) => {
   const x = setup(t);
   x.passAll();
-  const result = x.run("ship", { PULLS: pullRequest(true) });
+  const result = x.run("ship");
   assert.equal(result.status, 0, result.output);
   assert.equal(
     git(x.origin, "rev-parse", "feature/trial"),
@@ -172,14 +198,19 @@ test("ship pushes by full ref and marks a draft ready", (t) => {
   assert.match(x.calls(), /gh pr ready 7 --repo acme\/app/);
   assert.match(
     x.calls(),
-    /gh api repos\/acme\/app\/pulls\?head=acme:feature%2Ftrial/,
+    /gh api --method GET repos\/acme\/app\/pulls\?head=acme:feature%2Ftrial/,
   );
   assert.match(result.output, /github\.com\/acme\/app\/pull\/7/);
 });
 test("ship does not mark a pull request that is not a draft", (t) => {
   const x = setup(t);
   x.passAll();
-  assert.equal(x.run("ship", { PULLS: pullRequest(false) }).status, 0);
+  assert.equal(
+    x.run("ship", {
+      PULLS: pullRequest(false, git(x.root, "rev-parse", "HEAD")),
+    }).status,
+    0,
+  );
   assert.doesNotMatch(x.calls(), /gh pr ready/);
   assert.equal(
     git(x.origin, "rev-parse", "feature/trial"),
@@ -194,7 +225,7 @@ test("ship-all stops at the first failing step", (t) => {
 });
 test("ship-all runs each step and ships", (t) => {
   const x = setup(t);
-  const result = x.run("ship-all", { PULLS: pullRequest(true) });
+  const result = x.run("ship-all");
   assert.equal(result.status, 0, result.output);
   assert.match(x.calls(), /gh pr ready 7/);
 });
