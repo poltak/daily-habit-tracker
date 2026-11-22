@@ -53,6 +53,21 @@ test("returns the raw captured response body without a network call", async () =
   expect(() => replay.assertExhausted()).not.toThrow();
 });
 
+test("preserves sanitized response headers for the real adapter", async () => {
+  const capture = exchange();
+  capture.provenance.redactions = [
+    ...capture.provenance.redactions,
+    "response.headers.set-cookie",
+  ];
+  if (capture.outcome.type === "response") {
+    capture.outcome.headers["set-cookie"] = "[REDACTED]";
+  }
+  const replay = createExternalHttpReplay([capture]);
+  const response = await send(replay);
+  expect(response.headers.get("set-cookie")).toBe("[REDACTED]");
+  replay.assertExhausted();
+});
+
 test("retains mismatches even when a caller catches the transport failure", async () => {
   const replay = createExternalHttpReplay([exchange()]);
 

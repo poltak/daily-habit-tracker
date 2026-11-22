@@ -130,11 +130,6 @@ export function createExternalHttpReplay(
         provenance.redactions,
         "response",
       );
-      for (const name of Object.keys(capture.outcome.headers)) {
-        if (PRIVATE_HEADER.test(name)) {
-          responseHeaders.delete(name);
-        }
-      }
       const response = new Response(capture.outcome.body, {
         status: capture.outcome.status,
         headers: responseHeaders,
