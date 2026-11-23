@@ -30,6 +30,7 @@ private and untracked.
 | `BETTER_AUTH_URL`           | Yes                  | The backend's HTTP(S) origin, without a path.                                         |
 | `APP_ACCOUNT_MODE`          | No                   | `single-owner` (default) or `open-sign-up`. See "Account modes" below.                |
 | `APP_OWNER_EMAIL`           | In single-owner mode | Email of the one account allowed to use the app.                                      |
+| `APP_TWO_FACTOR`            | No                   | `off` (default), `optional`, or `required`. See "Two-factor authentication" below.    |
 | `APP_TRUSTED_ORIGINS`       | No                   | Comma-separated frontend origins allowed to call the API.                             |
 | `APP_CLIENT_ADDRESS_HEADER` | No                   | Set only behind a proxy: the request header in which it reports the caller's address. |
 | `HOST`                      | No                   | Address the server binds to. Default `127.0.0.1`.                                     |
@@ -66,6 +67,41 @@ terminal, as `auth:setup-owner` does.
 - In single-owner mode, give no argument. The account is the owner's.
 - In open sign-up mode, give the email address of the account:
   `pnpm run auth:reset-password person@example.com`.
+
+## Two-factor authentication
+
+The app uses the `twoFactor` plugin of Better Auth. Its secrets stay in the
+app's own database. `APP_TWO_FACTOR` sets how the app uses it:
+
+- `off` (default, and the meaning of an empty value): the app shows no setup
+  and gates no route. The setup routes answer 403 "Two-factor authentication
+  is off". An account that turned it on earlier still gets the code step at
+  sign-in. The page is hidden, but the route that replaces backup codes
+  still works for that account.
+- `optional`: each user can turn it on from "Two-factor authentication" in the
+  sidebar, at `/two-factor`.
+- `required`: an account without an authenticator app reaches only its profile
+  (`/api/me`), its error history, the two-factor routes, and sign-out, until
+  it turns the app on. The client shows only the setup page. `/api/me` says
+  `twoFactor.setupRequired`.
+
+Any other value stops the server at the start. The plugin is installed in each
+mode, so the `twoFactor` table and the `user.twoFactorEnabled` column always
+exist, and a change of the setting needs no migration.
+
+At the code step, "Trust this browser" lets the browser sign in for 30 days
+with the password only. Each sign-in on the browser starts the 30 days again.
+
+`pnpm run auth:reset-two-factor person@example.com` is for a user who lost the
+phone and the backup codes. It turns two-factor authentication off for the
+account, forgets each trusted browser, and ends each session of the account.
+In single-owner mode with no address, it resets the owner. At the next
+sign-in, the user sets up the app again when the setting is `required`.
+
+The setup page shows a QR code, the setup key, and an `otpauth://` link. The QR
+code is `QrCode` from `core/ui/registry/qr-code/`. It draws black on white in
+both themes, because many phone cameras read only dark modules on a light
+ground. The app sends no code by email, because the server sends no email.
 
 ## First run
 
@@ -300,6 +336,7 @@ and retention rules. The logger keeps diagnostic output separate.
 | `pnpm run issues:init`                | Turn on the beads issue tracker in a new project.   |
 | `pnpm run auth:setup-owner`           | Create the owner account.                           |
 | `pnpm run auth:reset-password`        | Set a new password for an account.                  |
+| `pnpm run auth:reset-two-factor`      | Turn off two-factor authentication of an account.   |
 | `pnpm --filter client dev`            | Start only the frontend dev server.                 |
 | `pnpm --filter client test`           | Run the frontend unit and application projects.     |
 | `pnpm run test:feature <path>`        | Build, then run the app tests in one path.          |

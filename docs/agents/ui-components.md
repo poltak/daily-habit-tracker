@@ -114,6 +114,13 @@ Button, side by side. `children` shows under the buttons. The subtitle wraps
 anywhere, so a long error identifier stays inside. Set `size="compact"` for
 side panels, lists, and other small surfaces.
 
+For the QR code of a text, such as the `otpauth://` address of an
+authenticator app, use `QrCode` from `core/ui/registry/qr-code/qr-code.tsx`.
+It takes `value`, a `label` for a screen reader, and `className`. It draws an
+SVG with the 4-module quiet zone, black on white in both themes, because many
+phone cameras read only dark modules on a light ground. It needs the `uqr`
+package.
+
 `ErrorHistory` has no heading. A caller can supply a `FrameHeader` and
 `FrameTitle`. Set `emptyState="compact"` to show one muted line, with no card, when no rows show. With no errors, it also hides the filters. When filters hide all rows, the filters stay and the line says 'No errors match these filters'.
 

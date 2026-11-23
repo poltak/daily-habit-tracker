@@ -223,6 +223,26 @@ Reduced motion limits paint frequency.
   to delete the account, and that also deletes the records of the user. A
   reset by email needs a Service that sends email, which this repository does
   not have.
+- **Two-factor authentication is a setting, `APP_TWO_FACTOR`, and its default
+  is `off`.** The values are `off`, `optional`, and `required`. A project that
+  holds no sensitive data needs no second step, and a project that does sets
+  `required`. The Better Auth `twoFactor` plugin is installed in each mode, so
+  the `twoFactor` table and the `user.twoFactorEnabled` column always exist,
+  and a change of the setting needs no migration. With `off`, the setup routes
+  refuse, but an account that set it up earlier keeps its code step, because
+  dropping a factor that a user set up would lower its protection with no
+  action of the user.
+- **The gate for `required` is a middleware, and its place is part of the
+  decision.** `requireSession` puts the two-factor state on the request.
+  `requireTwoFactorSetup` in `http-app.ts` follows the routes that an account
+  without an app may open (`/me`, `/errors`, `/two-factor`) and comes before
+  all other routes. So each route that a project adds after it is closed to
+  that account with no code in the route. A route placed above it is open to
+  that account, so put a new route below it.
+- **A lost authenticator app is reset by an operator.** `auth:reset-two-factor`
+  turns the factor off, forgets the trusted browsers, and ends each session,
+  as `auth:reset-password` does for a password. The server sends no email, so
+  it has no recovery by email.
 - **In open sign-up mode, a visitor makes an account at `/sign-up`.** The
   request goes through Better Auth's request handler, as sign-in does, so the
   same rate limit applies: 3 attempts in 10 seconds for one caller address.
