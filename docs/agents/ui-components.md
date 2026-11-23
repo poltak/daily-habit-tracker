@@ -1,10 +1,10 @@
 # UI components
 
 Use stock coss UI on Base UI. Pages import its defining files directly, with
-stock props, variants, and sizes. Do not add a wrapper layer or edit generated
-files. The one exception is `MessagePanel`, the approved composite over coss
-`Empty` ([decisions](decisions.md)). Use plain Tailwind markup for page
-layout. /components shows the parts.
+stock props, variants, and sizes. Do not add a pass-through wrapper around one
+coss part or edit generated files. Shared composites of several coss parts
+belong in `registry/` (for example `MessagePanel`). Use plain Tailwind markup
+for page layout. /components shows the parts.
 
 ## Foundation
 

@@ -66,7 +66,7 @@ code, documents, or skills. This review reports what the author must fix.
    build on Base UI, a new CSS file, CSS module, or CSS-in-JS, and own markup
    whose tokens or classes differ from `ui-style-guide.md` for the same role.
    Pages import stock coss parts
-   directly. Do not accept a wrapper layer or a handmade control where a coss
+   directly. Do not accept a pass-through wrapper around one coss part or a handmade control where a coss
    part fits. Check the form, row, loading, and focus rules in
    `ui-components.md`. A page must not
    import `@base-ui/react` or its subpaths, or use fixed values in brackets,

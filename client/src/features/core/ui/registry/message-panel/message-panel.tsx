@@ -32,7 +32,7 @@ export interface MessagePanelProps {
   className?: string;
 }
 
-/** The one approved composite over coss Empty (see docs/agents/decisions.md), so message panels look the same everywhere. */
+/** A composite of the coss Empty parts and Button (see docs/agents/decisions.md), so message panels look the same everywhere. */
 export function MessagePanel({
   icon,
   title,

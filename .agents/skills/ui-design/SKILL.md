@@ -31,7 +31,7 @@ and show the failure at the place of the change. This is a pattern, not a mandat
 Use the first of these that does the job:
 
 1. The props and variants of a shared component.
-2. Direct composition of coss parts in the page. Do not add a wrapper layer.
+2. Direct composition of coss parts in the page. Do not add a pass-through wrapper around one coss part.
 3. An approved fork in the template or project registry from `ui-components.md`.
    Never add a variant to generated code by hand.
 4. A WorldBrain or project token for a role that coss does not supply.
