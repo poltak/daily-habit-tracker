@@ -67,6 +67,19 @@
       ]
     },
     {
+      "name": "empty-state",
+      "type": "registry:ui",
+      "title": "Empty state",
+      "description": "An empty, error, or not-yet-available state with an optional icon, description, actions, and compact size.",
+      "registryDependencies": ["@coss/empty", "@coss/utils"],
+      "files": [
+        {
+          "path": "client/src/features/core/ui/registry/empty-state/empty-state.tsx",
+          "type": "registry:ui"
+        }
+      ]
+    },
+    {
       "name": "sortable-list",
       "type": "registry:ui",
       "title": "Sortable list",

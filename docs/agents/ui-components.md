@@ -102,6 +102,13 @@ An unavailable player shows only the border-color baseline and the text 'Audio u
 It has no seek slider and no time readout. Use the audiocn player hook in an audio Service
 or an approved registry integration when the app needs media playback.
 
+For an empty state, an error state, or a state that is not available yet, use
+`EmptyState` from `core/ui/registry/empty-state/empty-state.tsx`. Do not
+compose the coss `Empty` parts by hand. It takes `title` and optional `icon`,
+`description`, `actions`, and `className`. The description wraps anywhere, so
+a long error identifier stays inside. Set `size="compact"` for side panels,
+lists, and other small surfaces.
+
 `ErrorHistory` has no heading. A caller can supply a `FrameHeader` and
 `FrameTitle`. Set `emptyState="compact"` to show one muted line, with no card, when no rows show. With no errors, it also hides the filters. When filters hide all rows, the filters stay and the line says 'No errors match these filters'.
 
