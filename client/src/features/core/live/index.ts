@@ -28,6 +28,7 @@ import { BrowserTimerService } from "../../timers/services/browser-timer-service
 import { BrowserPasskeyService } from "../../auth/services/browser-passkey-service.js";
 import type { ApiWriteEvent } from "../../api/client/write-events.js";
 import type { ApiChangeEvent } from "../../api/client/change-events.js";
+import { BrowserClipboardService } from "../../clipboard/services/browser-clipboard-service.js";
 import { BrowserWindowFocusService } from "../../window-focus/services/browser-window-focus-service.js";
 import { BrowserWindowScrollService } from "../../window-scroll/services/browser-window-scroll-service.js";
 import type { BrowserKeyValueStore } from "../storage/types.js";
@@ -61,6 +62,7 @@ export function createApp({
     theme: new BrowserThemeService(),
     timers: new BrowserTimerService(),
     connection: new BrowserConnectionService(),
+    clipboard: new BrowserClipboardService(),
     windowFocus: new BrowserWindowFocusService(),
     windowScroll: new BrowserWindowScrollService(),
   };

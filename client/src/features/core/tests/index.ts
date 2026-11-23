@@ -17,6 +17,7 @@ import { FakeTimerService } from "../../timers/services/fake-timer-service.js";
 import { SoftPasskeyService } from "../../auth/services/soft-passkey-service.js";
 import type { ApiWriteEvent } from "../../api/client/write-events.js";
 import type { ApiChangeEvent } from "../../api/client/change-events.js";
+import { FakeClipboardService } from "../../clipboard/services/fake-clipboard-service.js";
 import { FakeWindowFocusService } from "../../window-focus/services/fake-window-focus-service.js";
 import { FakeWindowScrollService } from "../../window-scroll/services/fake-window-scroll-service.js";
 import { MemoryKeyValueStore } from "./memory-key-value-store.js";
@@ -42,6 +43,7 @@ export interface TestApp extends App {
     theme: FakeThemeService;
     /** Repeating timers that a test fires by hand. */
     timers: FakeTimerService;
+    clipboard: FakeClipboardService;
     windowFocus: FakeWindowFocusService;
     windowScroll: FakeWindowScrollService;
     connection: FakeConnectionService;
@@ -82,6 +84,7 @@ export function createApp({
       // The page's origin is the one of the backend in these tests.
       passkeys: new SoftPasskeyService({ origin: new URL(baseUrl).origin }),
       connection: new FakeConnectionService(),
+      clipboard: new FakeClipboardService(),
       windowFocus: new FakeWindowFocusService(),
       windowScroll: new FakeWindowScrollService(),
     },

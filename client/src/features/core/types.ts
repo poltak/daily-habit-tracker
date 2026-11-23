@@ -17,6 +17,7 @@ import type { SettingsStorage } from "../settings/storage/settings-storage.js";
 import type { TimerServiceInterface } from "../timers/services/types.js";
 import type { ApiWriteEvents } from "../api/client/write-events.js";
 import type { ApiChangeEvents } from "../api/client/change-events.js";
+import type { ClipboardServiceInterface } from "../clipboard/services/types.js";
 import type { WindowFocusServiceInterface } from "../window-focus/services/types.js";
 import type { WindowScrollServiceInterface } from "../window-scroll/services/types.js";
 import type { ErrorCaptureServiceInterface } from "./services/types.js";
@@ -44,6 +45,7 @@ export interface FrontendServices extends FrontendCoreServices {
   passkeys: PasskeyServiceInterface;
   theme: ThemeServiceInterface;
   timers: TimerServiceInterface;
+  clipboard: ClipboardServiceInterface;
   windowFocus: WindowFocusServiceInterface;
   windowScroll: WindowScrollServiceInterface;
   connection: ConnectionServiceInterface;
