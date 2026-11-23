@@ -67,14 +67,14 @@
       ]
     },
     {
-      "name": "empty-state",
+      "name": "message-panel",
       "type": "registry:ui",
-      "title": "Empty state",
-      "description": "An empty, error, or not-yet-available state with an optional icon, description, actions, and compact size.",
-      "registryDependencies": ["@coss/empty", "@coss/utils"],
+      "title": "Message panel",
+      "description": "A centred message with an optional icon, subtitle, up to two actions, and a compact size, for empty states, errors, upsells, and other panels that stand in for content.",
+      "registryDependencies": ["@coss/button", "@coss/empty", "@coss/utils"],
       "files": [
         {
-          "path": "client/src/features/core/ui/registry/empty-state/empty-state.tsx",
+          "path": "client/src/features/core/ui/registry/message-panel/message-panel.tsx",
           "type": "registry:ui"
         }
       ]
