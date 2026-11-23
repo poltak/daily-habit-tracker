@@ -162,8 +162,11 @@ gets the database, account setup, and test app from the project's
 | `createTestOwner({ app, credentials })`        | Create the owner through trusted Logic.  |
 | `signInTestOwner({ app, owner, credentials })` | Obtain the owner's session cookies.      |
 
-`createApp` accepts `db`, `authBaseUrl`, `trustedOrigins`, `accountMode`, and
-`secret`. Projects can add options and typed test helpers to `TestApp`, as
+`createApp` accepts `db`, `authBaseUrl`, `trustedOrigins`, `accountMode`,
+`twoFactor`, and `secret`. `twoFactor` is `off` by default; a test of the
+`optional` or `required` mode passes it through `backendOptions`, and
+`TestApp.authenticator` makes the codes of an authenticator app from a setup
+key. Projects can add options and typed test helpers to `TestApp`, as
 `schemaTools` does. App composition and provider captures stay project-owned.
 Never pass production credentials to a shared CI runner.
 

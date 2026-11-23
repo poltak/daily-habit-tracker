@@ -1,6 +1,5 @@
 import type { ClipboardServiceInterface } from "./types.js";
 
-/** A clipboard that keeps each text that the app wrote. */
 export class FakeClipboardService implements ClipboardServiceInterface {
   readonly texts: string[] = [];
   private refuseNext = false;
