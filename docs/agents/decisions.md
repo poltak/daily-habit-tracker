@@ -260,6 +260,9 @@ Reduced motion limits paint frequency.
 - **Stock coss on Base UI.** Pages use coss parts directly, no wrapper. Base
   UI only; shadcn after coss. Frontend turns exactOptionalPropertyTypes
   off so generated files compile without edits. Backend and common keep it on.
+  One exception: `MessagePanel` in `registry/message-panel/` is the approved
+  composite over coss `Empty`. Empty states, errors, and upsells use it, so
+  message panels look the same on each screen.
 - **React with Vite.** Chosen for a browser app beside a separate Hono API, and
   for tests that run UI, API, and database code together in a single process.
 - **React Router in declarative mode.** Chosen for familiar component routes in

@@ -32,11 +32,7 @@ export interface MessagePanelProps {
   className?: string;
 }
 
-/**
- * A centred message with an optional icon, a title, an optional subtitle and
- * up to two actions: empty states, errors, upsells, onboarding and other
- * panels that stand in for content. Built on the stock coss `Empty` parts.
- */
+/** The one approved composite over coss Empty (see docs/agents/decisions.md), so message panels look the same everywhere. */
 export function MessagePanel({
   icon,
   title,
