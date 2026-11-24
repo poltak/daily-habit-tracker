@@ -137,10 +137,18 @@ Read and follow @docs/agents/project/rules.md and @docs/agents/project/reversals
   the review again to get a different result.
 - After a fix for an agent review finding is pushed, reply with the commit
   and the checks that passed. The review verifies the fix and records its
-  status. Acceptance checkboxes are only for configured maintainers to
-  approve findings whose rules permit approval. Agents must not check them
-  to report a fix. Resolving the line conversation after that is optional,
-  because no rule requires resolved conversations before a merge.
+  status. Resolving the line conversation after that is optional, because no
+  rule requires resolved conversations before a merge.
+- Only a configured maintainer approves a finding whose rule permits
+  approval. The owner can approve findings in the task thread, by ID or by
+  kind, such as "approve F1 and F3" or "accept all new documents". Before the
+  owner decides, explain each finding: its rule, the quoted text, and what an
+  approval means. After the approval, run `pnpm run review:approve <IDs>` with
+  the owner's GitHub login. It checks the boxes and adds the
+  `agent-review-accepted` label, so the check reads the boxes with no model
+  run. Do not edit the master comment by hand. Never check a box to report a
+  fix, and never for a finding that the owner did not approve. Reply on the
+  pull request with the IDs and where the owner gave the approval.
 
 ## Issue tracking
 

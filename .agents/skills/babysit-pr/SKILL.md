@@ -125,9 +125,11 @@ wait for it and never hold a merge for it.
 
 If a review bot leaves feedback you believe is not worth addressing, reply with
 a written reason and resolve the comment. A finding of the "Agent review"
-check is different: leave its line conversation open until a later review
-verifies the fix or records the approval of a maintainer, as AGENTS.md says. Use
-the `leaving-pr-comments` skill for every comment posted on the user's behalf.
+check is different. Do not dismiss it with a reply. Fix it, or, when its rule
+permits approval, explain it to the user and ask. After the user approves it,
+run `pnpm run review:approve <IDs>`, as AGENTS.md says. Resolving its line
+conversation is optional. Use the `leaving-pr-comments` skill for every comment
+posted on the user's behalf.
 
 Screenshots and videos help as well, when you have a way to upload them.
 
