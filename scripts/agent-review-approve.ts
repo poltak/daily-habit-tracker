@@ -38,8 +38,11 @@ interface Box {
   mark: string;
 }
 
-const boxLine = (id: string) =>
-  new RegExp(`^- \\[ \\](?= (?:<a id="[\\w-]+"></a>)?\\*\\*${id} ·)`, "m");
+const boxLine = (id: string, mark: " " | "[ x]") =>
+  new RegExp(
+    `^- \\[${mark}\\](?= (?:<a id="[\\w-]+"></a>)?\\*\\*${id} ·)`,
+    "m",
+  );
 
 function parseArguments(args: string[]): { pr?: number; ids: string[] } {
   const ids: string[] = [];
@@ -156,30 +159,31 @@ function approve(): void {
       refusals.push(`${id} is already fixed.`);
     } else if (!permitsApproval(issue)) {
       refusals.push(`${id} has a rule that requires a fix.`);
-    } else if (
-      issue.status === "accepted" &&
-      masterBoxes.get(id)?.mark !== " "
-    ) {
-      console.log(`${id} is accepted already.`);
     } else {
       return true;
     }
     return false;
   });
+  // A long master comment leaves out the oldest issues. Their boxes are only
+  // in their line comments.
   const lines = todo.some((id) => !masterBoxes.has(id))
     ? lineComments(repository, number)
     : [];
   const lineOf = new Map(
     todo.flatMap((id) => {
-      const comment = lines.find(
-        (candidate) => candidate.body?.match(LINE_PATTERN)?.[1] === id,
-      );
-      return comment && boxLine(id).test(comment.body) ? [[id, comment]] : [];
+      const comment = masterBoxes.has(id)
+        ? undefined
+        : lines.find(
+            (candidate) =>
+              candidate.body?.match(LINE_PATTERN)?.[1] === id &&
+              boxLine(id, "[ x]").test(candidate.body),
+          );
+      return comment ? [[id, comment]] : [];
     }),
   );
   for (const id of todo) {
     if (!masterBoxes.has(id) && !lineOf.has(id)) {
-      refusals.push(`${id} has no unchecked box to check.`);
+      refusals.push(`${id} has no box to check.`);
     }
   }
   if (refusals.length > 0) {
@@ -191,16 +195,18 @@ function approve(): void {
   const checked: string[] = [];
   for (const id of todo) {
     const line = lineOf.get(id);
-    if (line) {
+    if (line && boxLine(id, " ").test(line.body)) {
       callApi({
         method: "PATCH",
         route: `repos/${repository}/pulls/comments/${line.id}`,
-        body: { body: line.body.replace(boxLine(id), "- [x]") },
+        body: { body: line.body.replace(boxLine(id, " "), "- [x]") },
       });
       checked.push(id);
-    } else if (masterBoxes.get(id)?.mark === " ") {
-      body = body.replace(boxLine(id), "- [x]");
+    } else if (!line && masterBoxes.get(id)?.mark === " ") {
+      body = body.replace(boxLine(id, " "), "- [x]");
       checked.push(id);
+    } else {
+      console.log(`The box of ${id} is checked already.`);
     }
   }
   if (body !== master.body) {

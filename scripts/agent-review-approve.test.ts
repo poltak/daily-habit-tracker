@@ -171,16 +171,28 @@ test("an accepted finding changes no box and still adds the label", async (conte
   assert.deepEqual(names(result), [LABEL_POST]);
 });
 
-test("an accepted finding that the master comment leaves out changes no box", async (context) => {
-  const result = await approve({
+test("a finding that the master comment leaves out is checked in its line comment only when that box is clear", async (context) => {
+  const accepted = permitted("F1", { status: "accepted", acceptedBy: "Owner" });
+  const checked = await approve({
     context,
     args: ["F1"],
-    issues: [permitted("F1", { status: "accepted", acceptedBy: "Owner" })],
-    marks: {},
+    issues: [accepted],
+    lines: [bot(lineBody("F1", "x"), 55)],
   });
-  assert.equal(result.status, 0, result.output);
-  assert.deepEqual(names(result), [LABEL_POST]);
-  assert.match(result.output, /F1 is accepted already/);
+  assert.equal(checked.status, 0, checked.output);
+  assert.deepEqual(names(checked), [LABEL_POST]);
+  assert.match(checked.output, /The box of F1 is checked already/);
+  const cleared = await approve({
+    context,
+    args: ["F1"],
+    issues: [accepted],
+    lines: [bot(lineBody("F1", " "), 55)],
+  });
+  assert.equal(cleared.status, 0, cleared.output);
+  assert.deepEqual(names(cleared), [
+    `PATCH repos/${REPOSITORY}/pulls/comments/55`,
+    LABEL_POST,
+  ]);
 });
 
 test("an accepted finding whose box a maintainer cleared gets its box again", async (context) => {
