@@ -172,7 +172,7 @@ test("verdict shows other issues with their IDs, and other issues do not fail th
   assert.match(body, /- Deleted: 1 issue whose quote is not in the named file/);
   assert.match(
     body,
-    /The general rules are in \[`\.agents\/review\/prompt\.md`\]\(https:\/\/github\.com\/acme\/project\/blob\/\w+\/\.agents\/review\/prompt\.md\)\. The `agent-review-accepted` label accepts only findings whose rules permit maintainer approval, for this head\./,
+    /The general rules are in \[`\.agents\/review\/prompt\.md`\]\(https:\/\/github\.com\/acme\/project\/blob\/\w+\/\.agents\/review\/prompt\.md\)\. A configured maintainer accepts a finding whose rule permits maintainer approval with its checkbox\. The `agent-review-accepted` label makes the check read the boxes now, with no model run\./,
   );
   assert.equal(notesOnly.status, 0, notesOnly.output);
   assert.match(

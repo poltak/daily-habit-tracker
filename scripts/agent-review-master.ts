@@ -117,7 +117,7 @@ function rulesText({
   const projectText = existsSync(path.join(root, PROJECT_RULES_FILE))
     ? ` The rules of ${repository} only are in ${view.link({ file: PROJECT_RULES_FILE })}.`
     : "";
-  return `${generalText}${projectText} The \`${LABEL}\` label accepts only findings whose rules permit maintainer approval, for this head. Findings that require a fix and failed review jobs still fail the check. A later review with open rule violations removes the label.`;
+  return `${generalText}${projectText} A configured maintainer accepts a finding whose rule permits maintainer approval with its checkbox. The \`${LABEL}\` label makes the check read the boxes now, with no model run. Findings that require a fix and failed review jobs still fail the check.`;
 }
 
 function openEntry({

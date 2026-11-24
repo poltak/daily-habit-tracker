@@ -109,7 +109,7 @@ export function summaryBody({
   if (blockers > 0) {
     lines.push(
       "",
-      `To pass the check, fix each finding that requires a fix. A configured maintainer can accept only findings that permit approval, with their checkboxes or the \`${LABEL}\` label for this head. Replies do not grant approval.`,
+      `To pass the check, fix each finding that requires a fix. A configured maintainer can accept only findings that permit approval, with their checkboxes. The \`${LABEL}\` label makes the check read the boxes now, with no model run. Replies do not grant approval.`,
     );
   }
   lines.push(...usageLines({ models, title: "Model usage" }));
