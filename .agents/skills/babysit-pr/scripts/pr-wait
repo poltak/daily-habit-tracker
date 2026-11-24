@@ -12,7 +12,8 @@ Progress and errors that do not end the run go to stderr.
   green       required checks passed on the current head (every CI check when
               the base branch requires none)
   ready      green, Greptile or Macroscope reviewed the current head, and no
-              review thread is unresolved (default)
+              review thread is unresolved, except the conversations of agent
+              review findings (default)
   any-change  stop after the first poll that prints an event
 
 Exit codes
