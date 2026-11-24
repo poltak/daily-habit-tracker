@@ -92,9 +92,9 @@ Reduced motion limits paint frequency.
   fails in a bundle. Wrangler leaves that value undefined, so `new URL()` throws
   when the module loads and the Worker does not start. A bundler that merges
   the files gives each migration the same URL. The create script takes each name
-  from the file name, so a name still equals its file. A merged migration keeps
-  its `file: import.meta.url` line, because the migration check refuses a change
-  to a migration that a deployed database ran. `defineMigration` ignores it.
+  from the file name, so a name still equals its file. A merged migration can
+  keep its `file: import.meta.url` line. `defineMigration` ignores it, so the
+  line sends no SQL, and the migration check allows its removal.
 - **A server does not load the migrations.** The operator commands and the test
   root import the list and give it to `MigrationLogic`, and nothing that
   `server/start.ts` imports reads it. So a server cannot run a migration, and a

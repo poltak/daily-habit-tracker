@@ -409,7 +409,7 @@ test("allows a comment in a deployed migration that moved with the root", async 
   git("mv", "backend", "server");
   await write(
     `${MIGRATIONS}/1791000000-create-note.ts`,
-    migration('create table "note" ("id" uuid primary key)'),
+    `// A new comment.\n${migration('create table "note" ("id" uuid primary key)')}`,
   );
 
   const result = check(directory);

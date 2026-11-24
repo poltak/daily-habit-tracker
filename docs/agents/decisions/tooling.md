@@ -157,10 +157,12 @@
   file that a project cannot change. With one file, a project on another
   database replaces that file, and the other documents stay true for it. The
   cost for the default stack is one more file to read for database work.
-- **`hasDeployedDatabase` decides if a merged migration can change.** Before
-  the first deploy, such a change costs only a new development database, and
-  the history stays short. After it, the change never reaches the deployed
-  database. The value is in a file that the check reads. When nobody sets it
+- **`hasDeployedDatabase` decides if a merged migration can change its SQL.**
+  Before the first deploy, such a change costs only a new development
+  database, and the history stays short. After it, the change never reaches
+  the deployed database. A change that sends the same SQL, such as a new code
+  comment, is allowed after a deploy too, because the database does not see
+  it. The check compares the statements with the same hash as the database. The value is in a file that the check reads. When nobody sets it
   at the first deploy, the hash still stops the migration of a deployed
   database that ran an older version of a file.
 - **One command turns on beads.** A bare `bd init` sets `core.hooksPath`, and

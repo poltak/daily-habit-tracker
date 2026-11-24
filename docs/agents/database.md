@@ -69,9 +69,10 @@ by hand.
   request then has one migration for each new table or group of tables, and
   no migration that changes them again. `pnpm run check` fails on a migration
   that changes a table that another migration of the branch creates.
-- After the merge, do not change, rename, or delete a migration. A database
-  that already ran it does not get the change. Write a new migration. The
-  exception is a project with no deployed database. Its `hasDeployedDatabase`
+- After the merge, do not change the SQL of a migration, rename it, or delete
+  it. A database that already ran it does not get the change. Write a new
+  migration. A change that sends the same SQL is allowed, as the next point
+  says. The other exception is a project with no deployed database. Its `hasDeployedDatabase`
   in `core/database/deployment.json` is `false`, and the check then allows a
   change to a merged migration. Each developer then runs `pnpm run db:reset`.
   Set the value to `true` before the first deploy of a database with data.
