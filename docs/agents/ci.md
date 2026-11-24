@@ -21,7 +21,8 @@ gh variable delete CI_RUNNER
 The jobs on one Railway runner share its disk, so a job that gets a secret,
 or a token that can write, must stay on GitHub's runners. The agent review
 and the "Template-owned files" check stay there for that reason. Do not give
-`vars.CI_RUNNER` to a job that gets one.
+`vars.CI_RUNNER` to a job that gets one. Only the `plan` job of the agent
+review uses `vars.CI_RUNNER`, because it gets only tokens that read.
 
 ## Decisions
 
