@@ -171,6 +171,18 @@ test("an accepted finding changes no box and still adds the label", async (conte
   assert.deepEqual(names(result), [LABEL_POST]);
 });
 
+test("an accepted finding whose box a maintainer cleared gets its box again", async (context) => {
+  const result = await approve({
+    context,
+    args: ["F1"],
+    issues: [permitted("F1", { status: "accepted", acceptedBy: "Owner" })],
+    marks: { F1: " " },
+  });
+  assert.equal(result.status, 0, result.output);
+  assert.deepEqual(names(result), [MASTER_PATCH, LABEL_POST]);
+  assert.match(result.output, /Checked the boxes of F1/);
+});
+
 test("an unknown, a fixed, or a fix-required ID exits with 2 and writes nothing", async (context) => {
   for (const id of ["F9", "F2", "F3"]) {
     const result = await approve({

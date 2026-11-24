@@ -38,7 +38,6 @@ interface Box {
   mark: string;
 }
 
-// The line of a box, up to the ID, for the box of one issue.
 const boxLine = (id: string) =>
   new RegExp(`^- \\[ \\](?= (?:<a id="[\\w-]+"></a>)?\\*\\*${id} ·)`, "m");
 
@@ -157,7 +156,10 @@ function approve(): void {
       refusals.push(`${id} is already fixed.`);
     } else if (!permitsApproval(issue)) {
       refusals.push(`${id} has a rule that requires a fix.`);
-    } else if (issue.status === "accepted") {
+    } else if (
+      issue.status === "accepted" &&
+      masterBoxes.get(id)?.mark === "x"
+    ) {
       console.log(`${id} is accepted already.`);
     } else {
       return true;
