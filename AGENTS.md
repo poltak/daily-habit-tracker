@@ -139,8 +139,8 @@ Read and follow @docs/agents/project/rules.md and @docs/agents/project/reversals
   and the checks that passed. The review verifies the fix and records its
   status. Acceptance checkboxes are only for configured maintainers to
   approve findings whose rules permit approval. Agents must not check them
-  to report a fix. Resolve the line conversation after the review verifies
-  the fix or records maintainer approval.
+  to report a fix. Resolving the line conversation after that is optional,
+  because no rule requires resolved conversations before a merge.
 
 ## Issue tracking
 

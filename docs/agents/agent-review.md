@@ -112,9 +112,8 @@ The check works as follows:
   fails. An issue on other lines is only in the master comment. When a later
   review verifies a fix, it removes the acceptance box from the line comment
   and adds the reason. Only accepted issues have checked boxes. A person
-  resolves the conversation, because
-  GitHub can refuse that to the token of a workflow. GitHub sends the lines
-  around a line comment by email, so an issue in a file with a `secret` or
+  can resolve the conversation, and a merge does not wait for it. GitHub
+  sends the lines around a line comment by email, so an issue in a file with a `secret` or
   `private-data` rule violation gets no line comment.
 - The rules `secret` and `private-data` look at each commit, not only at the
   diff, because a value that a later commit deletes stays on GitHub. The
@@ -237,8 +236,7 @@ access to the repository can make them. The commands use `R=<owner>/<repo>`.
 - **A ruleset that requires the "Agent review" check on `main`.** Without it,
   a failed review does not stop a merge. On the GitHub Free plan, a private
   repository cannot require a check. The template's ruleset also requires "CI
-  passed" and "Template-owned files", and a resolved conversation for each
-  line comment before a merge. This command makes the same ruleset:
+  passed" and "Template-owned files". This command makes the same ruleset:
 
   ```sh
   gh api --method POST repos/$R/rulesets --input - <<'EOF'
@@ -260,7 +258,7 @@ access to the repository can make them. The commands use `R=<owner>/<repo>`.
           "require_code_owner_review": false,
           "require_last_push_approval": false,
           "required_approving_review_count": 0,
-          "required_review_thread_resolution": true
+          "required_review_thread_resolution": false
         }
       },
       {
