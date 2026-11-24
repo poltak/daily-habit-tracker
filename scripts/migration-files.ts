@@ -2,7 +2,10 @@
 // migrations that a branch adds or changes, and the tables that a migration
 // creates or changes.
 import { existsSync } from "node:fs";
+import { rm, writeFile } from "node:fs/promises";
+import { registerHooks } from "node:module";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { git, readVersionFile } from "./template-files.ts";
 
 export const MIGRATIONS_DIRECTORY =
@@ -133,6 +136,7 @@ const migrationsOf = (output: string): string[] =>
  * to compare with.
  */
 export function branchMigrations({ root }: { root: string }): {
+  base: string;
   added: string[];
   changed: string[];
   removed: string[];
@@ -178,6 +182,7 @@ export function branchMigrations({ root }: { root: string }): {
   const moved = oldRootMigrations({ root, commit: base });
   const added = [...byStatus("A"), ...untracked];
   return {
+    base,
     added: added
       .filter((file) => !fromTemplate.has(file) && !moved.has(file))
       .toSorted(),
@@ -199,4 +204,89 @@ export function branchMigrations({ root }: { root: string }): {
       ),
     ],
   };
+}
+
+const HASHES_FILE = "server/src/features/core/database/migration-hashes.ts";
+let mapsJsToTs = false;
+
+/**
+ * A migration imports `../migration.js`, which is the compiled name of
+ * `migration.ts`. Node runs the `.ts` files as they are, so a `.js` import of
+ * a relative file that does not exist loads the `.ts` file of the same name.
+ */
+function mapJsImportsToTs(): void {
+  if (mapsJsToTs) {
+    return;
+  }
+  mapsJsToTs = true;
+  registerHooks({
+    resolve(specifier, context, nextResolve) {
+      try {
+        return nextResolve(specifier, context);
+      } catch (error) {
+        if (!/^\.{1,2}\/.*\.js$/.test(specifier)) {
+          throw error;
+        }
+        return nextResolve(specifier.replace(/\.js$/, ".ts"), context);
+      }
+    },
+  });
+}
+
+/**
+ * Whether a migration that differs in text from its version on `main` sends
+ * the same SQL statements, with the same parameters, such as when only a
+ * comment changed. It hashes both versions with `hashMigrations`, as the
+ * database does. A version that cannot load counts as a change, because the
+ * check must not let a change pass that it cannot read.
+ */
+export async function sendsSameSql({
+  root,
+  base,
+  file,
+}: {
+  root: string;
+  base: string;
+  file: string;
+}): Promise<boolean> {
+  const baseFile = [file, file.replace(/^server\//, "backend/")]
+    .map((candidate) =>
+      git({
+        root,
+        args: ["show", `${base}:${candidate}`],
+        allowFailure: true,
+      }),
+    )
+    .find((result) => result.status === 0);
+  if (!baseFile) {
+    return false;
+  }
+  // Next to the original, so that the relative imports of the old text resolve.
+  const baseCopy = path.join(
+    root,
+    path.dirname(file),
+    `.${path.basename(file, ".ts")}.base-${process.pid}.ts`,
+  );
+  try {
+    mapJsImportsToTs();
+    const { hashMigrations } = (await import(
+      pathToFileURL(path.join(root, HASHES_FILE)).href
+    )) as typeof import("../server/src/features/core/database/migration-hashes.ts");
+    await writeFile(baseCopy, `${baseFile.stdout}\n`);
+    const hashes = await Promise.all(
+      [baseCopy, path.join(root, file)].map(async (module) => {
+        const { migration } = (await import(pathToFileURL(module).href)) as {
+          migration: { up: Parameters<typeof hashMigrations>[0][number]["up"] };
+        };
+        return (
+          await hashMigrations([{ name: "migration", up: migration.up }])
+        ).get("migration");
+      }),
+    );
+    return hashes[0] !== undefined && hashes[0] === hashes[1];
+  } catch {
+    return false;
+  } finally {
+    await rm(baseCopy, { force: true });
+  }
 }
