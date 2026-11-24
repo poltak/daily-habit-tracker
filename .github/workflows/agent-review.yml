@@ -49,7 +49,10 @@ jobs:
     # verdict job needs the same condition, because it fails when the plan did
     # not succeed, and a skipped plan did not succeed.
     if: vars.AGENT_REVIEW != 'off' && !github.event.pull_request.draft && github.event.pull_request.user.login != 'renovate[bot]' && github.event.pull_request.user.login != 'dependabot[bot]'
-    runs-on: ubuntu-latest
+    # This job and the verdict job hold no model secrets, so they can use the
+    # CI runner. The model jobs stay on GitHub runners, because they hold the
+    # model secrets.
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 5
     # The plan reads the master comment of the earlier reviews.
     permissions:
@@ -199,7 +202,7 @@ jobs:
     name: Agent review
     needs: [plan, claude, codex]
     if: always() && vars.AGENT_REVIEW != 'off' && !github.event.pull_request.draft && github.event.pull_request.user.login != 'renovate[bot]' && github.event.pull_request.user.login != 'dependabot[bot]' && (needs.plan.result != 'success' || needs.plan.outputs.mode == 'review' || needs.plan.outputs.mode == 'label')
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 5
     permissions:
       contents: read
