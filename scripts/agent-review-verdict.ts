@@ -210,8 +210,8 @@ function reviewVerdict(event: ReviewEvent): boolean {
     comments = lineComments({ added: changes.added, range, view });
     if (comments.length > 0) {
       // A review that requests changes blocks the merge until a person
-      // dismisses it, also after a maintainer accepts the issues with the
-      // label. The check already fails while a rule violation is open.
+      // dismisses it, also after a maintainer accepts the issues with their
+      // boxes. The check already fails while a rule violation is open.
       callApi({
         method: "POST",
         route: `repos/${repository}/pulls/${pull.number}/reviews`,

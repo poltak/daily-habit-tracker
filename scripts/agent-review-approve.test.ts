@@ -29,7 +29,6 @@ const LABEL_DELETE = `DELETE ${LABELS}/agent-review-accepted`;
 const VARIABLE = `GET repos/${REPOSITORY}/actions/variables/TEMPLATE_MAINTAINERS`;
 const BRANCH_PULLS = `GET repos/${REPOSITORY}/pulls?head=acme:feature-test&state=open`;
 
-// A new-document finding permits approval. An override finding requires a fix.
 const required = (id: string, extra: Partial<IssueFixture> = {}) =>
   issue(id, { rule: "override", file: "a.md", quote: "q", ...extra });
 const permitted = (id: string, extra: Partial<IssueFixture> = {}) =>
