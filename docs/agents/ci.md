@@ -19,15 +19,16 @@ gh variable delete CI_RUNNER
 ```
 
 The jobs on one Railway runner share its disk, so a job that gets a secret,
-or a token that can write, must stay on GitHub's runners. The agent review
-and the "Template-owned files" check stay there for that reason. Do not give
-`vars.CI_RUNNER` to a job that gets one. Only the `plan` job of the agent
-review uses `vars.CI_RUNNER`, because it gets only tokens that read.
+or a token that can write, must stay on GitHub's runners. Do not give
+`vars.CI_RUNNER` to a job that gets one. The model jobs and the verdict job
+of the agent review, and the "Template-owned files" check, stay on GitHub's
+runners for that reason. The `plan` job of the agent review gets only tokens
+that read, so it uses `vars.CI_RUNNER`.
 
 ## Decisions
 
-- **CI runs on self-hosted runners on Railway, and the agent review stays
-  on GitHub.** The organization used its 2,000 free minutes of November 2026
+- **CI runs on self-hosted runners on Railway, and each job that gets a
+  secret or a token that can write stays on GitHub.** The organization used its 2,000 free minutes of November 2026
   in seven days, and the minutes after that cost about $50 to $80 a month.
   Railway bills the CPU and memory that the jobs use, an estimated $15 a
   month, and the team already has a Railway workspace. Managed runners from
