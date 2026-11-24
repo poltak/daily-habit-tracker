@@ -301,7 +301,8 @@ other host.
   each new version. The server does not migrate by itself.
 - Before the first deploy of a database with data, set `hasDeployedDatabase`
   to `true` in `server/src/features/core/database/deployment.json`.
-  `pnpm run check` then fails on a change to a migration that is on `main`.
+  `pnpm run check` then fails on a change to the SQL of a migration that is
+  on `main`. A change that sends the same SQL, such as a comment, passes.
 - When a user lost the password, run
   `pnpm --filter server run auth:reset-password` on the host, in an
   interactive terminal and with the server's environment.

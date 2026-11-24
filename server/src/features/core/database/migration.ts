@@ -20,7 +20,7 @@ export interface DatabaseMigration {
 export function defineMigration({
   up,
 }: {
-  /** Older migrations still pass this, and it has no effect. Do not change them. */
+  /** Older migrations still pass this. It has no effect and sends no SQL. */
   file?: string;
   up: DatabaseMigration["up"];
 }): Pick<DatabaseMigration, "up"> {
