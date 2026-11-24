@@ -205,6 +205,12 @@ function approve(): void {
     } else if (!line && masterBoxes.get(id)?.mark === " ") {
       body = body.replace(boxLine(id, " "), "- [x]");
       checked.push(id);
+    } else if (issues.get(id)?.status === "open") {
+      // Only a maintainer's check counts, and the history of the box is not
+      // read here.
+      console.log(
+        `warning: The box of ${id} is checked, but no review counted it yet. If a person who is not a maintainer checked it, clear the box and run the command again.`,
+      );
     } else {
       console.log(`The box of ${id} is checked already.`);
     }

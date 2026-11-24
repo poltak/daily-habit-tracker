@@ -194,6 +194,18 @@ test("a finding that the master comment leaves out is checked in its line commen
   ]);
 });
 
+test("an open finding with a checked box gives a warning and adds the label", async (context) => {
+  const result = await approve({
+    context,
+    args: ["F1"],
+    issues: [permitted("F1")],
+    marks: { F1: "x" },
+  });
+  assert.equal(result.status, 0, result.output);
+  assert.deepEqual(names(result), [LABEL_POST]);
+  assert.match(result.output, /no review counted it yet/);
+});
+
 test("an accepted finding whose box a maintainer cleared gets its box again", async (context) => {
   const result = await approve({
     context,
