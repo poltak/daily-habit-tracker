@@ -52,6 +52,7 @@
     "test:hooks": "node --test .agents/hooks/*.test.ts",
     "test:lint-rules": "node --test lint/*.test.ts",
     "review:local": "node scripts/agent-review-local.ts",
+    "review:approve": "node scripts/agent-review-approve.ts",
     "test:scripts": "node --test scripts/*.test.ts",
     "test:import": "python3 -m unittest discover -s scripts -p 'test_*.py'",
     "format": "prettier --write .",

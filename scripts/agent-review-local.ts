@@ -23,6 +23,7 @@ import {
   pack,
   rangeOf,
   readPages,
+  repositoryName,
 } from "./agent-review-shared.ts";
 import type {
   EarlierReview,
@@ -82,16 +83,6 @@ function workflowSettings(): Record<(typeof MODEL_VARIABLES)[number], string> {
     settings[name] = value;
   }
   return settings;
-}
-
-function repositoryName(): string {
-  // `git remote get-url` applies `insteadOf` rewrites, which hide the host.
-  const url = git("config", "--get", "remote.origin.url");
-  const match = url.match(/github\.com[:/]([^/]+)\/(.+?)(?:\.git)?\/?$/);
-  if (!match) {
-    throw new Refusal(`The origin remote "${url}" is not a GitHub URL.`);
-  }
-  return `${match[1]}/${match[2]}`;
 }
 
 function stateFile(branch: string): string {

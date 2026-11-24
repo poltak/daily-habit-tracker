@@ -134,6 +134,11 @@ The check works as follows:
   Any person can add the label, because only the boxes of maintainers count.
   A review without stored issue details must run again before the label can
   read the boxes.
+- `pnpm run review:approve [--pr <number>] <IDs>` checks the boxes of those
+  findings with the login of `gh`, and adds the label. It refuses an ID that
+  is unknown, fixed, or requires a fix. It also refuses a review that has not
+  finished for the head, and a login that is not in `TEMPLATE_MAINTAINERS`.
+  It writes nothing when it refuses an ID.
 - A pull request with a comment of a review from before the master comment
   gets a master comment at its next review. That review takes the open
   findings of the newest old comment, and gives them the IDs `F1` and up. A
