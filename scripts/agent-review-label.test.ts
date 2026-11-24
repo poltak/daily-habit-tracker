@@ -4,7 +4,6 @@ import path from "node:path";
 import test from "node:test";
 import {
   COMMENTS,
-  EVENTS,
   LINE_COMMENTS,
   MASTER_GET,
   MASTER_PATCH,
@@ -26,16 +25,34 @@ import {
   versions,
 } from "./agent-review-fixtures.ts";
 
-test("a label accepts the open rule violations only when a maintainer added it for the reviewed head", async (context) => {
+const DELETE = `DELETE repos/acme/project/issues/7/labels/agent-review-accepted`;
+
+const optional = (id: string, fields = {}) =>
+  issue(id, { rule: "decision-change", ...fields });
+
+const checked = (...ids: string[]): [string, string] => [
+  "owner",
+  boxes(Object.fromEntries(ids.map((id) => [id, "x"]))),
+];
+const calledDelete = (result: { calls: { call: string }[] }) =>
+  result.calls.some(({ call }) => call === DELETE);
+const patched = (result: { calls: { call: string }[] }) =>
+  result.calls.some(({ call }) => call.startsWith("PATCH "));
+
+test("the label reads the boxes of the reviewed head and accepts only checked findings", async (context) => {
   const repo = await repository(context);
-  const accepted = ({
-    comments,
+  const read = ({
+    issues,
+    blockers = issues.length,
+    edits = [],
+    head = repo.head,
     labels = ["agent-review-accepted"],
-    adders = ["owner"],
   }: {
-    comments: unknown[];
+    issues: ReturnType<typeof issue>[];
+    blockers?: number;
+    edits?: [string, string][];
+    head?: string;
     labels?: string[];
-    adders?: string[];
   }) =>
     run({
       repo,
@@ -44,116 +61,96 @@ test("a label accepts the open rule violations only when a maintainer added it f
       label: "agent-review-accepted",
       labels,
       answers: {
-        [`GET ${COMMENTS}`]: comments,
-        [`GET ${EVENTS}`]: adders.map((login) => ({
-          event: "labeled",
-          label: { name: "agent-review-accepted" },
-          actor: { login },
-        })),
+        [`GET ${COMMENTS}`]: [
+          bot(
+            `<!-- agent-review-master head=${head} blockers=${blockers} -->\n<!-- agent-review-state ${pack({ issues, reviews: [] })} -->`,
+          ),
+        ],
+        "POST graphql": editsAnswer({
+          comment: versions(
+            [
+              POSTED,
+              "github-actions",
+              boxes(
+                Object.fromEntries(
+                  issues.map(({ id, status }) => [
+                    id,
+                    status === "accepted" ? "x" : " ",
+                  ]),
+                ),
+              ),
+            ],
+            ...edits.map(([login, marks], index): [string, string, string] => [
+              `2026-10-25T10:0${index + 1}:00Z`,
+              login,
+              marks,
+            ]),
+          ),
+        }),
       },
       env: { MODE: "label" },
     });
-  const reviewed = [
-    bot(
-      `<!-- agent-review-master head=${repo.head} blockers=2 reviewed=${repo.head} base=${repo.base} -->\n<!-- agent-review-state ${pack({ issues: [issue("F1", { rule: "decision-change" }), issue("F2", { rule: "comment-restates-code" })], reviews: [] })} -->`,
-    ),
-    bot(`<!-- agent-review-summary head=0ld review=2 -->`, 100),
-  ];
+  const both = [optional("F1"), optional("F2")];
+  const all = await read({ issues: both, edits: [checked("F1", "F2")] });
+  assert.equal(all.status, 0, all.output);
+  assert.match(all.output, /owner accepted F1 with its box/);
+  assert.ok(calledDelete(all));
+  assert.ok(!patched(all));
 
-  const byMaintainer = await accepted({
-    comments: reviewed,
-    adders: ["contributor", "Owner"],
+  const one = await read({ issues: both, edits: [checked("F1")] });
+  assert.equal(one.status, 1, one.output);
+  assert.match(one.output, /F2 stays open/);
+  assert.doesNotMatch(one.output, /F1 stays open/);
+  assert.ok(calledDelete(one));
+  assert.ok(!patched(one));
+
+  const stranger = await read({
+    issues: both,
+    edits: [["contributor", boxes({ F1: "x", F2: "x" })]],
   });
-  const byContributor = await accepted({
-    comments: reviewed,
-    adders: ["owner", "contributor"],
+  assert.equal(stranger.status, 1, stranger.output);
+  assert.match(stranger.output, /F1 stays open/);
+
+  const required = await read({
+    issues: [optional("F1"), issue("F2", { rule: "code-architecture" })],
+    edits: [checked("F1", "F2")],
   });
-  const removed = await accepted({ comments: reviewed, labels: [] });
-  const olderHead = await accepted({
-    comments: [bot("<!-- agent-review-master head=0ld blockers=2 -->")],
+  assert.equal(required.status, 1, required.output);
+  assert.match(required.output, /F2 stays open/);
+  assert.match(required.output, /cannot be accepted/);
+
+  const cleared = await read({
+    issues: [optional("F1", { status: "accepted", acceptedBy: "owner" })],
+    blockers: 0,
+    edits: [["owner", boxes({ F1: " " })]],
   });
-  const beforeMaster = await accepted({
-    comments: [bot(`<!-- agent-review head=${repo.head} blockers=1 -->`)],
+  assert.equal(cleared.status, 1, cleared.output);
+  assert.match(cleared.output, /F1 stays open/);
+
+  const failedJob = await read({
+    issues: both,
+    blockers: 3,
+    edits: [checked("F1", "F2")],
   });
-  const clean = await accepted({
-    comments: [
-      bot(`<!-- agent-review-master head=${repo.head} blockers=0 -->`),
-    ],
+  assert.equal(failedJob.status, 1, failedJob.output);
+  assert.match(failedJob.output, /failed review jobs/);
+
+  const olderHead = await read({
+    issues: both,
+    head: "0ld",
+    edits: [checked("F1", "F2")],
+  });
+  assert.equal(olderHead.status, 1, olderHead.output);
+  assert.match(olderHead.output, /has not finished/);
+  assert.ok(!calledDelete(olderHead));
+
+  const noLabel = await read({
+    issues: both,
+    edits: [checked("F1", "F2")],
     labels: [],
   });
-
-  for (const rule of [
-    "code-architecture",
-    "secret",
-    "private-data",
-    "unknown-rule",
-  ]) {
-    const mixed = await accepted({
-      comments: [
-        bot(
-          `<!-- agent-review-master head=${repo.head} blockers=2 -->\n<!-- agent-review-state ${pack(
-            {
-              issues: [
-                issue("F1", { rule: "decision-change" }),
-                issue("F2", { rule }),
-              ],
-              reviews: [],
-            },
-          )} -->`,
-        ),
-      ],
-    });
-    assert.equal(mixed.status, 1, mixed.output);
-    assert.match(mixed.output, /accepted 1 approval-permitted finding/);
-    assert.match(mixed.output, /cannot be accepted/);
-  }
-  const failedModel = await accepted({
-    comments: [
-      bot(
-        `<!-- agent-review-master head=${repo.head} blockers=3 -->\n<!-- agent-review-state ${pack(
-          {
-            issues: [
-              issue("F1", { rule: "decision-change" }),
-              issue("F2", { rule: "comment-restates-code" }),
-            ],
-            reviews: [],
-          },
-        )} -->`,
-      ),
-    ],
-  });
-  assert.equal(failedModel.status, 1, failedModel.output);
-  const oldAcceptance = await accepted({
-    comments: [
-      bot(
-        `<!-- agent-review-master head=${repo.head} blockers=0 -->\n<!-- agent-review-state ${pack(
-          {
-            issues: [
-              issue("F1", {
-                rule: "code-architecture",
-                status: "accepted",
-                acceptedBy: "owner",
-              }),
-            ],
-            reviews: [],
-          },
-        )} -->`,
-      ),
-    ],
-  });
-  assert.equal(oldAcceptance.status, 1, oldAcceptance.output);
-
-  assert.equal(byMaintainer.status, 0, byMaintainer.output);
-  assert.equal(byContributor.status, 1);
-  assert.match(
-    byContributor.output,
-    /contributor added the agent-review-accepted label, and is not a maintainer/,
-  );
-  assert.equal(removed.status, 1);
-  assert.equal(olderHead.status, 1);
-  assert.match(olderHead.output, /has not finished/);
-  assert.equal(beforeMaster.status, 1, beforeMaster.output);
-  assert.equal(clean.status, 0, clean.output);
+  assert.equal(noLabel.status, 0, noLabel.output);
+  assert.ok(!calledDelete(noLabel));
 });
 
 test("checkboxes follow rule policies and cannot accept fix-required or unclassified findings", async (context) => {

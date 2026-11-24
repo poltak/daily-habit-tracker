@@ -1,6 +1,7 @@
 import {
   LABEL,
   MARKER_FIELDS,
+  MASTER_MARKER,
   MINIMIZE_QUERY,
 } from "./agent-review-constants.ts";
 import { acceptances } from "./agent-review-followup.ts";
@@ -16,11 +17,10 @@ import {
   count,
   errorMessage,
   flatten,
-  isMaintainer,
+  kindOf,
   rangeOf,
   readEvent,
   readOne,
-  readPages,
   stateOf,
   unpack,
 } from "./agent-review-shared.ts";
@@ -294,47 +294,81 @@ function labelVerdict(event: ReviewEvent): boolean {
     );
     return false;
   }
+  const passed = labelResult({
+    repository,
+    number: pull.number,
+    comment,
+    marker,
+  });
+  // GitHub starts a run only when a label is added, so the label must be gone
+  // before a maintainer can add it again after more box changes.
+  if (pull.labels.some((label) => label.name === LABEL)) {
+    try {
+      callApi({
+        method: "DELETE",
+        route: `repos/${repository}/issues/${pull.number}/labels/${LABEL}`,
+      });
+    } catch (error) {
+      console.log(
+        `::warning title=Agent review::GitHub did not remove the ${LABEL} label: ${flatten(errorMessage(error)).slice(0, 300)}`,
+      );
+    }
+  }
+  return passed;
+}
+
+function labelResult({
+  repository,
+  number,
+  comment,
+  marker,
+}: {
+  repository: string;
+  number: number;
+  comment: GithubComment;
+  marker: RegExpMatchArray;
+}): boolean {
   const state = stateOf(comment.body);
-  const issues = reviewIssues(state?.issues ?? []);
-  const open = issues.filter(isOpenFinding);
-  if (Number(marker[2]) === 0 && open.length === 0) {
-    console.log("The review of the head commit has no open items.");
+  if (!state) {
+    console.log(
+      "The earlier review has no issue state. Run a new review before the label can read the boxes.",
+    );
+    return false;
+  }
+  const accepted = acceptances({
+    repository,
+    number,
+    issues: state.issues,
+    master: comment.body.startsWith(MASTER_MARKER) ? comment : undefined,
+  });
+  const open = reviewIssues(state.issues).filter((issue) => {
+    if (kindOf(issue) !== "F") {
+      return false;
+    }
+    if (issue.status === "open") {
+      return !(permitsApproval(issue) && accepted.has(issue.id));
+    }
+    return issue.status === "accepted" && !accepted.has(issue.id);
+  });
+  for (const issue of state.issues) {
+    if (issue.status === "open" && accepted.has(issue.id)) {
+      console.log(
+        `${accepted.get(issue.id)} accepted ${issue.id} with its box.`,
+      );
+    }
+  }
+  for (const issue of open) {
+    console.log(`${issue.id} stays open.`);
+  }
+  const failures =
+    Number(marker[2]) - state.issues.filter(isOpenFinding).length;
+  if (open.length === 0 && failures === 0) {
+    console.log("The boxes accept each open finding of the review.");
     return true;
   }
-  if (pull.labels.some((label) => label.name === LABEL)) {
-    const adder = readPages<
-      { event: string; label?: { name: string }; actor?: { login: string } }[]
-    >(`repos/${repository}/issues/${pull.number}/events?per_page=100`)
-      .flat()
-      .filter(
-        (entry) => entry.event === "labeled" && entry.label?.name === LABEL,
-      )
-      .at(-1)?.actor?.login;
-    if (isMaintainer(adder)) {
-      if (!state) {
-        console.log(
-          "The earlier review has no issue state. Run a new review before applying the acceptance label.",
-        );
-        return false;
-      }
-      const required = open.filter((issue) => !permitsApproval(issue));
-      const failures =
-        Number(marker[2]) - state.issues.filter(isOpenFinding).length;
-      console.log(
-        `${adder}, a maintainer, accepted ${count(open.length - required.length, "approval-permitted finding")} for this head.`,
-      );
-      if (required.length > 0 || failures !== 0) {
-        console.log(
-          "Findings that require a fix and failed review jobs cannot be accepted.",
-        );
-        return false;
-      }
-      return true;
-    }
-    console.log(`${adder} added the ${LABEL} label, and is not a maintainer.`);
-  }
+  const items = open.length + Math.max(failures, 0);
   console.log(
-    `::error title=Agent review::The review has ${marker[2]} open items. The ${LABEL} label accepts only findings whose rules permit approval.`,
+    `::error title=Agent review::The review has ${items} open ${items === 1 ? "item" : "items"}. A maintainer accepts a finding with its checkbox. Findings that require a fix and failed review jobs cannot be accepted.`,
   );
   return false;
 }

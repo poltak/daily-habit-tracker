@@ -41,7 +41,7 @@ section "Secrets and private data" below tells you how.
 Each rule declares `Resolution: fix-required` or
 `Resolution: maintainer-approval`. A rule without a declaration requires a
 fix. Only a configured maintainer can accept a finding whose rule permits
-approval, through its checkbox or the acceptance label. Replies do not grant
+approval, through its checkbox. Replies do not grant
 approval. Agents can fix findings of either class within their authorization.
 Approval of a changed decision does not excuse a separate violation of a
 rule that requires a fix. Report that violation under its own rule.
