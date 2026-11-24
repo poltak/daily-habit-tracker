@@ -27,6 +27,14 @@ export const returnsChanges = createMiddleware(async (context, next) => {
   }
 });
 
+declare const typeSource: Context;
+// A name for the type that `context.json` returns. Since Hono 4.13.19, the
+// compiler cannot write that type into a declaration file without a name, and
+// stops with TS7056.
+type ChangesResponse<Result, Status extends ContentfulStatusCode> = ReturnType<
+  typeof typeSource.json<{ result: Result; changes: ApiChanges }, Status>
+>;
+
 /**
  * Builds the body of a route with `returnsChanges`. Give each changed entity
  * whole, from the same code as the read route that gives it.
@@ -34,6 +42,16 @@ export const returnsChanges = createMiddleware(async (context, next) => {
 export function respondWithChanges<
   Result,
   Status extends ContentfulStatusCode = 200,
->(context: Context, result: Result, changes: ApiChanges, status?: Status) {
-  return context.json({ result, changes }, status ?? (200 as Status));
+>(
+  context: Context,
+  result: Result,
+  changes: ApiChanges,
+  status?: Status,
+): ChangesResponse<Result, Status> {
+  // The compiler cannot compare the two instances of this deferred type, so
+  // it needs the cast. They are the same type.
+  return context.json(
+    { result, changes },
+    status ?? (200 as Status),
+  ) as unknown as ChangesResponse<Result, Status>;
 }

@@ -27,3 +27,9 @@ engineStrict: true
 # this one to each package. An install fails when a version in the lockfile
 # is less than 3 days old.
 minimumReleaseAge: 4320
+
+# csstype 3.2.4 changes `CSSProperties` so that the types of framer-motion
+# (`MotionStyle`) fail to compile (TS2320). Remove this pin when a release of
+# motion works with the latest csstype.
+overrides:
+  csstype: 3.2.3
