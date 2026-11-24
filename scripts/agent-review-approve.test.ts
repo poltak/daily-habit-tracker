@@ -171,6 +171,18 @@ test("an accepted finding changes no box and still adds the label", async (conte
   assert.deepEqual(names(result), [LABEL_POST]);
 });
 
+test("an accepted finding that the master comment leaves out changes no box", async (context) => {
+  const result = await approve({
+    context,
+    args: ["F1"],
+    issues: [permitted("F1", { status: "accepted", acceptedBy: "Owner" })],
+    marks: {},
+  });
+  assert.equal(result.status, 0, result.output);
+  assert.deepEqual(names(result), [LABEL_POST]);
+  assert.match(result.output, /F1 is accepted already/);
+});
+
 test("an accepted finding whose box a maintainer cleared gets its box again", async (context) => {
   const result = await approve({
     context,

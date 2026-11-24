@@ -158,7 +158,7 @@ function approve(): void {
       refusals.push(`${id} has a rule that requires a fix.`);
     } else if (
       issue.status === "accepted" &&
-      masterBoxes.get(id)?.mark === "x"
+      masterBoxes.get(id)?.mark !== " "
     ) {
       console.log(`${id} is accepted already.`);
     } else {
