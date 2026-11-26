@@ -37,6 +37,14 @@ import {
 } from "./sync-template-common.ts";
 import type { LeftOut, PlanCommit, Stopped } from "./sync-template-common.ts";
 import { loadPlan } from "./sync-template-plan.ts";
+import { mergePackageJson } from "./sync-template-package.ts";
+import {
+  currentPath,
+  isRootMove,
+  moveRoots,
+  projectPath,
+  reportOldRoots,
+} from "./sync-template-roots.ts";
 
 const COVERAGE_MANIFEST_PATH = "testing/e2e/black-box-coverage.json";
 
@@ -44,7 +52,8 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-/** Drop manifest entries whose feature folder or scenario files are absent in this project. */
+// Downstream projects that removed example features sync this manifest once
+// and would otherwise fail check:black-box-coverage on absent entries.
 export function pruneBlackBoxCoverageManifest(targetRoot: string): boolean {
   const manifestFile = path.join(targetRoot, COVERAGE_MANIFEST_PATH);
   if (!existsSync(manifestFile)) {
@@ -103,14 +112,6 @@ export function pruneBlackBoxCoverageManifest(targetRoot: string): boolean {
   }
   return changed;
 }
-import { mergePackageJson } from "./sync-template-package.ts";
-import {
-  currentPath,
-  isRootMove,
-  moveRoots,
-  projectPath,
-  reportOldRoots,
-} from "./sync-template-roots.ts";
 
 /**
  * Give a file the content that it has in the project's last commit. When that

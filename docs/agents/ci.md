@@ -59,11 +59,14 @@ tokens that read and no secrets, so they use `vars.CI_RUNNER`.
   `opened`, `synchronize`, and `reopened`, as well as readiness events. A
   workflow dispatch is not needed to bootstrap a new workflow on a feature
   branch. The "Template-owned files" check keeps its independent draft policy.
-- Pull requests also run `black-box-coverage.yml` on GitHub's runner to post or
-  update one sticky alert comment whenever `testing/e2e/black-box-coverage.json`
-  has missing features (red `[!CAUTION]`), `unstable` workflows, or legacy
-  Playwright black box specs awaiting migration (orange `[!WARNING]`). These
-  warnings never fail CI; only an invalid manifest fails it.
+- Pull requests also run `black-box-coverage.yml`: its read-only `analyze` job
+  runs on `vars.CI_RUNNER` (falling back to `ubuntu-latest`) with trusted base
+  scripts, and its `comment` job runs on GitHub's `ubuntu-latest` runner with
+  `pull-requests: write` to post or update one sticky alert comment whenever
+  `testing/e2e/black-box-coverage.json` has missing features (red `[!CAUTION]`),
+  `unstable` workflows, or legacy Playwright black box specs awaiting migration
+  (orange `[!WARNING]`). These warnings never fail CI; only an invalid manifest
+  fails it.
 - The full E2E black box suite runs daily at 00:00 UTC (07:00 UTC+7 and
   01:00-02:00 Central Europe, outside both workdays) and on manual
   `workflow_dispatch` in `black-box.yml`. It uses `vars.BLACK_BOX_RUNNER` when
@@ -143,8 +146,8 @@ The source is the selected branch revision. Both proofs must pass; an empty
 selection or a startup/setup error fails the job. Artifacts retain the base,
 head, selected assertion, and mutation result for seven days. Inputs pass as
 quoted environment values, not shell code. The job has no private credentials.
-It cannot replace the required PR-head baseline evidence. PR events collect
-baseline evidence without requiring a manual dispatch.
+It cannot replace the required PR-head browser and live-start evidence from
+`ci.yml`, which pull request events collect without manual dispatch.
 
 ## Project adapters
 

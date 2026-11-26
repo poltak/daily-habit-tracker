@@ -35,7 +35,6 @@ const TEST_FUNCTIONS = ["it", "test", "describe"];
 
 const BLACK_BOX_DOC = "See docs/agents/testing.md (Black box tests)";
 const BLACK_BOX_ROLE = "black-box-tests";
-/** The methods that find elements by accessible role, label, or text. */
 const ACCESSIBLE_LOCATOR_METHODS = [
   "getByRole",
   "getByLabel",

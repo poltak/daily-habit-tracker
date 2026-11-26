@@ -6,7 +6,10 @@ import {
 import { readFile, stat } from "node:fs/promises";
 import path from "node:path";
 import * as project from "./project.ts";
-import type { ResetApplicationOptions } from "./project.ts";
+
+interface ResetApplicationOptions {
+  accountMode?: "singleOwner" | "openSignUp";
+}
 
 interface E2EApplication {
   fetch(request: Request): Promise<Response>;

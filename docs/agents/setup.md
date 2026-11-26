@@ -341,12 +341,16 @@ and retention rules. The logger keeps diagnostic output separate.
 | `pnpm --filter client dev`            | Start only the frontend dev server.                 |
 | `pnpm --filter client test`           | Run the frontend unit and application projects.     |
 | `pnpm run test:feature <path>`        | Build, then run the app tests in one path.          |
-| `pnpm run test:browser`               | Run the build checks and the black box tests.       |
-| `pnpm run test:browser:install`       | Download the browser for the browser tests, once.   |
+| `pnpm run test:browser`               | Run the Playwright build checks and legacy specs.   |
+| `pnpm run test:browser:install`       | Download the browser for Playwright tests, once.    |
+| `pnpm run test:e2e`                   | Run the black box scenario suite with `@e2e-dev`.   |
+| `pnpm run test:e2e:install`           | Download the browser for E2E black box tests, once. |
+| `pnpm run check:black-box-coverage`   | Validate `testing/e2e/black-box-coverage.json`.     |
 | `pnpm run test:live-start`            | Start the built backend on a real PostgreSQL.       |
 
-Recurring browser, E2E, and live-start commands run in CI. Local execution is
-for explicit debugging, not development, setup, PR, or sync readiness.
+Recurring browser, E2E, and live-start runs default to CI. Local `test:e2e`
+runs are available for writing or debugging scenarios, and are not required
+for setup, PR readiness, or template sync.
 
 Frontend development, type checks, and tests build the backend and `common`
 first, because the commands take the backend's API types and the shared code

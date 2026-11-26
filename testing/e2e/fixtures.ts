@@ -6,7 +6,11 @@
  * so the black box scenarios stay decoupled from implementation details.
  */
 import type { Browser, Cookie, WebApp } from "@e2e-dev/web";
-import { owner, type ResetApplicationOptions } from "./project.ts";
+import { owner } from "./project.ts";
+
+export interface ResetApplicationOptions {
+  accountMode?: "singleOwner" | "openSignUp";
+}
 
 export const testOwner = { ...owner };
 
@@ -102,7 +106,6 @@ function parseSetCookie(
   return { cookie, expired };
 }
 
-/** Reset the test backend to a fresh database copy and clear browser cookies. */
 export async function resetApp(
   app: WebApp,
   browser: Browser,
@@ -119,7 +122,6 @@ export async function resetApp(
   await browser.clearCookies();
 }
 
-/** Authenticate the browser as the test owner without driving the sign-in form. */
 export async function signInAsOwner(
   app: WebApp,
   browser: Browser,
