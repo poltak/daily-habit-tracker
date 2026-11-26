@@ -112,7 +112,9 @@ function evidence() {
   const branch = encodeURIComponent(command("branch", "--show-current").stdout);
   const pull = publishedPull();
   if (pull.head.sha !== sourceHead) {
-    fail(`E2E evidence stale: publish HEAD ${sourceHead} to the draft first.`);
+    fail(
+      `Remote browser evidence stale: publish HEAD ${sourceHead} to the draft first.`,
+    );
   }
   const { workflow_runs: runs } = github<{
     workflow_runs: {
@@ -130,7 +132,9 @@ function evidence() {
     )
     .toSorted((left, right) => right.run_number - left.run_number)[0];
   if (!latest) {
-    fail(`E2E evidence pending for ${sourceHead}: no PR CI run exists yet.`);
+    fail(
+      `Remote browser evidence pending for ${sourceHead}: no PR CI run exists yet.`,
+    );
   }
   const { jobs } = github<{
     jobs: { name: string; status: string; conclusion: string | null }[];
@@ -281,13 +285,13 @@ function github<Result>(endpoint: string): Result {
   });
   if (result.error || result.status !== 0) {
     fail(
-      `E2E evidence blocked: authenticated gh read failed. ${result.error?.message ?? result.stderr}`,
+      `Remote browser evidence blocked: authenticated gh read failed. ${result.error?.message ?? result.stderr}`,
     );
   }
   try {
     return JSON.parse(result.stdout) as Result;
   } catch {
-    fail("E2E evidence blocked: gh returned invalid JSON.");
+    fail("Remote browser evidence blocked: gh returned invalid JSON.");
   }
 }
 function publishedPull() {
@@ -307,7 +311,9 @@ function publishedPull() {
     `repos/${owner}/${name}/pulls?head=${owner}:${encodeURIComponent(branch)}&state=open`,
   );
   if (!pull) {
-    fail("E2E evidence pending: publish an open draft pull request first.");
+    fail(
+      "Remote browser evidence pending: publish an open draft pull request first.",
+    );
   }
   return pull;
 }

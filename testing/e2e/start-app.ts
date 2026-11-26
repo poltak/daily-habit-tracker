@@ -42,7 +42,16 @@ async function loadFactory(): Promise<E2EApplicationFactory> {
   }
   if (typeof adapter.createApplication === "function") {
     const createLegacy = adapter.createApplication;
-    return { create: () => createLegacy(origin) };
+    return {
+      create: (options?: ResetApplicationOptions) => {
+        if (options?.accountMode !== undefined) {
+          throw new Error(
+            `testing/e2e/project.ts must export createApplicationFactory to support reset option accountMode="${options.accountMode}".`,
+          );
+        }
+        return createLegacy(origin);
+      },
+    };
   }
   throw new Error(
     "testing/e2e/project.ts must export createApplicationFactory or createApplication.",

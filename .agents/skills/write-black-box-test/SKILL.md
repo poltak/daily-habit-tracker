@@ -66,14 +66,16 @@ functional bug fix.
 
 ## Verify
 
-Run focused local verification for the scenario you wrote or changed, plus the
-repo checks (running the full `pnpm run test:e2e` locally is also supported
-whenever you want):
+Run `pnpm run check` to validate lint rules and
+`testing/e2e/black-box-coverage.json`. Local browser runs stay optional rather
+than a development, PR, or sync prerequisite; when a local E2E browser is
+available and you want local verification, you can also run the scenario you
+changed (or the full `pnpm run test:e2e` suite):
 
 ```sh
+pnpm run check
 pnpm run test:e2e testing/e2e/scenarios/<workflow>.e2e.ts
 pnpm run test:e2e:mutate testing/e2e/scenarios/<workflow>.e2e.ts --find '.toContainText(value)' --replace '.toContainText("wrong")'
-pnpm run check
 ```
 
 For a functional bug fix that needs remote historical and mutation proof,

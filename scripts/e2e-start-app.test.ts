@@ -98,6 +98,14 @@ export async function createApplication() {
   assert.equal(failed.status, 500);
   assert.equal(await (await fetch(`${url}/health`)).text(), "instance-1");
 
+  const unsupported = await fetch(`${url}/__e2e/reset`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ accountMode: "openSignUp" }),
+  });
+  assert.equal(unsupported.status, 500);
+  assert.equal(await (await fetch(`${url}/health`)).text(), "instance-1");
+
   const recovered = await fetch(`${url}/__e2e/reset`, { method: "POST" });
   assert.equal(recovered.status, 204);
   assert.equal(await (await fetch(`${url}/health`)).text(), "instance-3");

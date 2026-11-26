@@ -59,7 +59,7 @@ the target. [Sync](../../../docs/agents/sync.md) documents the persisted state.
 6. Show the person the final commits and report remote verification pending.
    `finish` must commit the lockfile and version before publication. Push and
    publish a draft only when authorized. Draft publication does not need
-   prior E2E evidence and does not authorize readiness.
+   prior remote browser evidence and does not authorize readiness.
 7. After publishing that final head, consume its remote evidence:
    ```sh
    pnpm run template:sync verify evidence

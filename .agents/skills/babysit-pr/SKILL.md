@@ -37,8 +37,9 @@ marks the PR ready, and prints the PR URL.
   finalized head, not reuse of an earlier pass.
 - Failure because the local review did not finish: run it again one time. If
   it fails again, stop and report the output.
-- "E2E evidence pending: publish an open draft pull request first.": publish
-  a draft PR when authorized, then run it again after CI supplies evidence.
+- "Remote browser evidence pending: publish an open draft pull request first.":
+  publish a draft PR when authorized, then run it again after CI supplies
+  evidence.
 - The command ends with the PR URL: the PR is pushed and ready. Continue with
   the sections below, on GitHub. When CI finds something, fix it, and run
   `pnpm run pr:ship` again before you push.
