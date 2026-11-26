@@ -43,9 +43,10 @@ feature must be added to.
 7. Run `pnpm --filter server... run build`. The frontend takes the API types
    from the build.
 8. Write the UI Logic class in `client/src/features/<feature>/ui/`. Select
-   tests by the risk rubric in `docs/agents/testing.md`. Use a pure unit for
-   an isolated invariant or `write-integration-test` for a cross-layer outcome.
-   No file-pairing or coverage quota requires a test beside the class.
+   non-black-box tests by the risk rubric in `docs/agents/testing.md`. Use UI
+   Logic integration (`write-integration-test` with `setupLogicTest`) as the
+   default for UI-driven behavior, and pure unit tests for stateless helpers.
+   No file-pairing or code-coverage quota requires a test beside every class.
 9. Write the page component, and add its route and its navigation link in
    `client/src/features/core/ui/routes.tsx`.
 10. Give the feature a global plugin. Lint stops each API call outside a
@@ -71,13 +72,21 @@ feature must be added to.
 11. If the feature has a frontend Storage or Service class, add it to
     `client/src/features/core/types.ts`, and construct it in
     `core/live/index.ts` and in `core/tests/index.ts`.
-12. Run the local checks and focused regressions for the changed behavior:
+12. Update `testing/e2e/black-box-coverage.json` for the new user-facing
+    feature. Ask the person to name the feature's user-facing workflows and
+    whether each one is stable:
+    - If stable, write black box tests with `write-black-box-test` and record
+      each workflow as `covered` under the feature's `workflows` object.
+    - If still changing (or if workflows are not signed off yet), file a beads
+      issue to add black box tests later and record the feature or workflow as
+      `unstable` with that issue ID so it stays in coverage warnings.
+13. Run the local checks and focused regressions for the changed behavior:
     ```sh
     pnpm run check
     ```
-    Recurring browser checks and official E2E run in Railway CI. Use
-    `test:e2e` and `test:e2e:proof` for the selected client risk, as
-    `docs/agents/testing.md` says. Do not require a local browser suite.
+    Pull request CI runs the browser build checks and live-start check on
+    Railway. The full black box suite runs on a daily schedule in
+    `.github/workflows/black-box.yml`. Do not require a full local browser run.
 
 ## Gotchas
 
@@ -95,6 +104,6 @@ feature must be added to.
   message: it cites the rule in `code-architecture.md`.
 - Do not edit `server/src/features/core/database/migrations.ts`. The
   migration command writes it.
-- Select black box coverage when client interaction exposes a meaningful
-  failure that a cheaper layer cannot. Do not require browser cases for
-  every stable page or repeat unrelated setup through the UI.
+- Keep `testing/e2e/black-box-coverage.json` valid. Missing or `unstable`
+  features trigger non-blocking CI warnings and a sticky PR comment so gaps
+  stay visible without blocking iteration.

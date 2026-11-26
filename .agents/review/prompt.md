@@ -92,16 +92,22 @@ comment names, or `pnpm <name>` without `run`.
 
 Resolution: fix-required
 
-Use `docs/agents/testing.md` for risk selection, functional regressions,
-outcome assertions, real integration internals, programmatic prerequisites,
-and CI-first client proof. Report a concrete violation introduced by the
-change, such as replacing internal persistence with a fake, seeding the
-tested result, or treating startup failure as historical reproduction.
+Use `docs/agents/testing.md` for risk selection of non-black-box tests,
+functional regressions, outcome assertions, real integration internals,
+black box rewrite independence, and CI-first browser proof. Report a concrete
+violation introduced by the change, such as replacing internal persistence
+with a fake, seeding the tested result, coupling a black box scenario to
+internal code instead of `testing/e2e/fixtures.ts` and shared page objects, or
+treating startup failure as historical reproduction.
 
-Do not demand a test file beside each source file, a coverage percentage,
-before/during/after assertions for every method, or duplicate protection at
-every layer. Missing local browser execution is not a violation. Required
-current-head remote proof still blocks readiness when it is pending or stale.
+Do not demand a unit or integration test file beside each source file, a
+numeric code-coverage percentage, or before/during/after assertions for every
+method. Do not flag black box tests in `testing/e2e/scenarios/` for covering
+user-visible behavior that unit or integration tests also check, because black
+box coverage intentionally targets 100% of stable user-facing features.
+Missing local full-suite browser execution is not a violation. Required
+current-head remote browser proof still blocks readiness when it is pending or
+stale.
 
 ### decision-change
 

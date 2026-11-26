@@ -12,13 +12,18 @@ requirements. Read the applicable existing fixture usage, not all product tests.
 ## Choose the entry and outcome
 
 Name the plausible failure and the outcome that would expose it. Use a pure
-unit if it is sufficient. Otherwise reuse the real application:
+unit test if the invariant is stateless and needs no application. Otherwise
+reuse the real application:
 
-- UI Logic operations use `setupLogicTest` in
-  `client/src/features/core/tests/full-application.ts`.
-- Cross-layer API cases can use `createFullApplication` from that module.
-- Backend-only cases use `createTestBackend` from `server/testing`, or the
-  existing trusted backend fixture for the required runtime.
+- UI Logic integration (`setupLogicTest` in
+  `client/src/features/core/tests/full-application.ts`) is the default for any
+  behavior reached through the UI. Do not bypass UI Logic with a backend entry
+  test when a UI Logic path exists.
+- Cross-layer HTTP or backend-only cases (`createFullApplication` or
+  `createTestBackend` from `server/testing`) are only for paths with no UI
+  Logic entry point: HTTP middleware contracts, schema checks, operator
+  commands, background workers, server-only pipelines, or crafted HTTP
+  authorization requests the UI cannot construct.
 
 Inspect the model feature named in `docs/agents/README.md` only when its path
 matches the case. Keep an existing useful test rather than adding another

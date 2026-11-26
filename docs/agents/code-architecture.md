@@ -116,9 +116,8 @@ Each feature may import a shared feature, and a shared feature imports only
 
 Put useful tests beside their code as `<file>.test.ts`; no file needs a paired
 test. Cross-feature tests and shared fixtures live in `features/core/tests/`.
-New workflow tests use `<workflow>.e2e.ts` in `testing/e2e/scenarios/`. Keep
-specialized browser/build checks in the owning feature's `black-box-tests/`.
-[Testing](testing.md) defines each layer.
+New black box tests live in `testing/e2e/` (`scenarios/`, `page-objects/`,
+`fixtures.ts`, `black-box-coverage.json`). [Testing](testing.md) defines each layer.
 
 ### `common` workspace
 

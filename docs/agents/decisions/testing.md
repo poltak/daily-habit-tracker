@@ -2,13 +2,35 @@
 
 The policy is in [testing](../testing.md). These decisions explain the boundaries.
 
-- Select tests by meaningful failure risk and use the cheapest sufficient
-  layer. Pure invariants need no app startup. Authorization, persistence, and
-  workers can enter through a backend handler or Logic without UI Logic.
-- File pairing and coverage quotas reward execution without useful assertions.
-  Keep coverage reports as diagnostic information. Preserve existing useful
-  tests, but require no test for trivial forwarding already protected by its
-  caller. Risk, not line count, decides whether an exclusion is sound.
+- For non-black-box tests, select tests by meaningful failure risk and match
+  the layer to our architecture. Pure stateless invariants use unit tests with
+  no app startup. Any behavior reached through the UI defaults to UI Logic
+  integration (`setupLogicTest`), which runs in-process at the same speed as
+  `createTestBackend` while exercising the API client, global plugins,
+  handlers, Logic, and database together. Backend/HTTP entry tests stay
+  limited to paths with no UI Logic entry point (HTTP middleware contracts,
+  schema checks, operator scripts, background workers, and crafted HTTP
+  authorization requests).
+- Black box tests are decoupled from risk-only selection and aim for 100%
+  coverage of stable user-facing features. The main goal is to support a
+  complete rewrite or refactor of a project against its black box suite
+  without rewriting the tests. Because black box scenarios are not coupled to
+  internal architecture, covering every user-visible rule (main path, reload
+  persistence, input boundaries, and user-facing failures) makes a rewrite
+  verifiable.
+- Stability and workflow scope are human product decisions, so black box
+  coverage is tracked by named workflow in the project-owned manifest
+  `testing/e2e/black-box-coverage.json` rather than enforced as a hard CI
+  failure on unstable work. `check:black-box-coverage` fails only on an
+  invalid manifest or broken scenario path, while missing features, `unstable`
+  workflows, and remaining legacy Playwright specs emit prominent CI warnings
+  and sticky PR alerts so coverage gaps and legacy migrations stay visible
+  without slowing rapid iteration.
+- File pairing and numeric code-coverage quotas for unit and integration tests
+  reward execution without useful assertions. Keep Vitest coverage reports as
+  diagnostic information. Preserve existing useful tests, but require no unit
+  or integration test for trivial forwarding already protected by its caller.
+  Risk, not line count, decides whether an exclusion is sound.
 - Functional bug fixes include focused regression work without another opt-in.
   Question-only requests stay read-only. Cosmetic-only changes use visual
   checks. Unavailable reproduction remains an explicit blocker.
@@ -43,14 +65,25 @@ The policy is in [testing](../testing.md). These decisions explain the boundarie
 - React-only infrastructure, such as `useLogic` lifecycle and
   `KeepAliveOutlet`, retains rendered checks. Product behavior belongs in
   Logic or client E2E rather than another rendered component test.
-- Official `e2e` engines own new web and optional native scenarios. Reuse
-  accessible locators and useful page objects without requiring a hierarchy.
-  Keep specialized browser build checks for distinct risks, including built
-  assets, cross-origin cookies, route loading, and error boundaries.
-- Recurring browser execution is CI-first on Railway. Local browser debugging
-  is explicit, not a development, PR, or sync prerequisite. Draft publication
-  and mechanical finalization precede current-head remote proof. A later
-  source commit invalidates earlier evidence; pending evidence cannot pass.
+- Official `e2e` engines own new web and optional native scenarios. Keep
+  scenarios decoupled from implementation: isolate all prerequisite setup
+  behind the single project-owned adapter `testing/e2e/fixtures.ts`, require
+  one shared page object per screen under `testing/e2e/page-objects/`, reset
+  the database before each test via `POST /__e2e/reset` in
+  `testing/e2e/start-app.ts`, and enforce these boundaries with lint. Keep
+  specialized browser build checks for distinct risks, including built assets,
+  cross-origin cookies, route loading, and error boundaries.
+- Recurring browser execution is CI-first on Railway. Pull requests run the
+  fast specialized browser build checks and live-start check. The full black
+  box suite runs on a daily schedule and manual dispatch in
+  `.github/workflows/black-box.yml` on Railway (read-only), with a GitHub
+  runner follow-up job that opens or updates one tracking issue (with an agent
+  fix prompt) on failure and closes it on recovery. This keeps PRs fast and
+  limits CI compute cost while catching full-suite drift within a day.
+  Local browser debugging stays optional, not a development, PR, or sync
+  prerequisite. Draft publication and mechanical finalization precede
+  current-head remote browser proof. A later source commit invalidates earlier
+  evidence; pending evidence cannot pass.
 - Assertion mutation checks whether the assertion can reject a wrong result.
   It is separate from historical base/head proof. Startup, setup, device, and
   assertion failures have different meanings and must not all count as

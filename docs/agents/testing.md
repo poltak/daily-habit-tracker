@@ -1,27 +1,33 @@
 # Testing
 
 Read this before writing or changing a test. Use `write-integration-test` for
-cross-layer behavior and `write-black-box-test` for client workflows. A test
-protects an outcome that can break. It does not satisfy a file or coverage quota.
+cross-layer behavior and `write-black-box-test` for black box client workflows.
+Unit, backend entry, and integration tests follow risk-based selection with no
+file or code-coverage quota. Black box tests follow a separate full
+stable-feature coverage policy so a project can be rewritten safely against
+its black box suite.
 
 ## Choose the test by risk
 
-Name the plausible defect, the outcome it would break, and the coverage gap.
-Choose the cheapest layer that would expose it:
+For non-black-box tests, name the plausible defect, the outcome it breaks, and
+the coverage gap. Match the layer to our architecture:
 
-- Use a pure unit test for parsing, normalization, validation, ordering, or
-  another invariant that needs no application or database. New database-free
-  cases use `*.unit.test.ts` or `*.unit.test.tsx` in the Vitest `unit` project.
-- Use a backend entry test for authorization, handlers, workers, operator
-  commands, and persistence that need no UI Logic. Enter through the real
-  handler or backend Logic appropriate to the contract. Keep its dependencies
-  real and use the isolated test database when persistence matters. The
-  existing frontend Vitest host can run these cases in its core test area
-  through `server/testing`; a backend entry needs no separate runner.
-- Use real-app integration for UI Logic and other cross-layer outcomes. Keep
-  the API client, routes, validation, Logic, adapters, Storage, and events real.
-- Use E2E when the failure depends on client interaction, navigation, browser
-  behavior, or a native runtime. Do not duplicate cheaper checks in E2E.
+- **Pure unit test (`*.unit.test.ts` or `*.unit.test.tsx` in Vitest `unit`):**
+  stateless parsing, normalization, formatting, validation math, or ordering
+  that needs no app or database.
+- **UI Logic integration (`setupLogicTest`, default for UI behavior):** any
+  behavior reached through the UI. Keep the API client, global plugins, routes,
+  validation, Logic, adapters, Storage, and events real. `setupLogicTest` runs
+  in-process on the same PGlite snapshot as `createTestBackend`, so never drop
+  to a backend entry test merely to skip UI Logic when a UI Logic path exists.
+- **Backend or HTTP entry (`createFullApplication` or `createTestBackend`):**
+  only paths with no UI Logic entry point (HTTP middleware contracts, database
+  schema checks, CLI/operator commands, background workers, server-only
+  pipelines, or crafted HTTP authorization requests the UI cannot send). Keep
+  dependencies real against the isolated test database.
+
+Black box E2E tests are decoupled from this rule. See
+[Black box tests](#black-box-tests).
 
 Do not add tests that restate a type, a constant, an implementation, or a
 mock-call sequence. Trivial forwarding needs no dedicated test when a caller
@@ -234,95 +240,115 @@ needs another runtime, such as a Cloudflare binding available only in
 
 ## Browser tests
 
-Recurring browser execution is CI-first on Railway. Local exploration and
-explicit debugging remain available, but no local browser or native suite is
-a prerequisite for development, PR publication, readiness, or template sync.
-Local unit/integration checks do not replace remote client proof.
+Recurring browser execution defaults to Railway CI. PR preparation and sync do
+not require a full local browser run, though anyone can run `pnpm run test:e2e`
+locally (one scenario or the full suite) whenever useful.
 
-`pnpm run test:e2e` selects official `e2e` scenarios in `testing/e2e/` through
-`@e2e-dev/web` and optional `@e2e-dev/mobile`. `pnpm run test:e2e:proof` checks
-historical base/head behavior; `test:e2e:mutate` checks assertion sensitivity.
-Use the [focused CI workflow](ci.md#focused-regression-proof) for both on Railway.
-Use deterministic actions and
-assertions, not recurring LLM decisions. A required empty selection fails.
-The root `e2e.config.ts` forwards to `testing/e2e/e2e.config.ts`.
+`pnpm run test:e2e` runs scenarios in `testing/e2e/scenarios/` through
+`@e2e-dev/web` and optional `@e2e-dev/mobile`. The full suite runs daily at
+00:00 UTC and on manual dispatch in `.github/workflows/black-box.yml`.
+`pnpm run test:e2e:proof` and `pnpm run test:e2e:mutate` run through the
+[focused CI workflow](ci.md#focused-regression-proof). The root `e2e.config.ts`
+forwards to `testing/e2e/e2e.config.ts`.
 
-Keep `pnpm run test:browser` for the existing specialized Playwright build
-checks and useful legacy cases. CI owns their recurring execution too. A
-routing, `main.tsx`, Vite, API transport, or error-boundary change selects the
-checks that exercise the built client. New product workflows use official E2E,
-not a second executor of the same scenario.
+`pnpm run test:browser` runs specialized Playwright build checks and legacy
+cases; PR CI runs `test:browser` and `test:live-start` before readiness. New
+product workflows belong in `testing/e2e/scenarios/`.
 
 ### Build checks
 
-The existing `client/src/features/core/tests/browser/` cases protect built
-assets, route loading, cross-origin cookies, API base URLs, error boundaries,
-and other browser-only infrastructure. Keep checks that reach distinct risks.
-The frontend and backend use different origins to expose cross-origin
-configuration failures. Legacy files run serially because their built app has
-one backend address. A build check may intercept a response only to produce
-an otherwise unreachable build failure, not to fake product success.
+`client/src/features/core/tests/browser/` checks built assets, route loading,
+cross-origin cookies, API base URLs, and error boundaries across separate
+origins against one backend address. Intercept a response only to trigger an
+unreachable build failure.
 
 ## Black box tests
 
-A black box case performs the action being tested through the real client and
-checks the outcome a user can observe. It may seed unrelated prerequisites
-through an API or trusted fixture, but may not create the tested outcome in
-setup. Reload or reopen when persistence is the contract.
+Black box tests protect user-visible behavior independently of internal code
+so a project can be refactored or rewritten against the suite.
 
-Choose a workflow because client interaction exposes a meaningful risk, not
-because every stable page needs browser coverage. Shared accessible locators
-and page objects can reduce repeated UI knowledge. Reuse them when useful;
-new official E2E scenarios need no mandatory page-object hierarchy.
+### Coverage policy and manifest
+
+Every stable user-facing workflow must have black box tests. The person signs
+off on each feature's named workflows and decides when they are stable; leave
+unstable or unsigned workflows marked `unstable` so they stay in warnings.
+
+`testing/e2e/black-box-coverage.json` maps each feature in `client/src/features/`
+to one of:
+
+- `workflows`: named workflows, each `covered` (existing
+  `testing/e2e/scenarios/*.e2e.ts` list), `legacy` (existing
+  `client/src/features/<feature>/black-box-tests/*.spec.ts` list awaiting
+  migration), or `unstable` (`issue` beads ID and optional `note`).
+- `status: "unstable"` with `issue` (whole feature still changing).
+- `status: "not-applicable"` with `reason` (internal UI folders such as `core`
+  or `component-library`).
+
+`pnpm run check:black-box-coverage` runs in `pnpm run check` and CI. Invalid
+JSON, unknown fields, missing feature folders, or nonexistent scenario paths
+fail the check. Missing features, `unstable` items, and legacy Playwright
+`black-box-tests/*.spec.ts` files never fail CI; they emit warnings, a step
+summary, and a sticky PR comment (`.github/workflows/black-box-coverage.yml`:
+red `[!CAUTION]` for missing features, orange `[!WARNING]` for `unstable` or
+legacy items). Agents must report these warnings and open `black-box-failure`
+issues to the person.
+
+### What each stable workflow covers
+
+Write cases from the user-visible specification:
+
+- Main success path, including reload or reopen when persistence matters.
+- Each user-visible input rule: one value per equivalence group plus boundary
+  edges (such as 7 and 8 characters for an 8-character rule).
+- User-facing failures: invalid input, missing session, refused access, and
+  connection failure with recovery.
+
+Leave timing races and redundant permutations to integration or unit tests.
 
 ### Rules of black box tests
 
-- Keep client actions and assertions deterministic. Find controls by role,
-  label, or accessible text. Do not add a selector tied to layout or CSS.
-- Assert the relevant visible result. Check the destination page before
-  checking that an old element disappeared, since hidden checks can pass
-  before navigation finishes.
-- Use APIs or trusted fixtures for unrelated data and authentication. The
-  tested action stays in the UI, and assertions do not use internal state as
-  a substitute for a visible or durable result.
-- Keep business logic and persistence real. External replay may replace raw
-  provider transport, not the first-party endpoint under test.
-- Wait for an observable condition, not a fixed delay. Use run-scoped cleanup.
+- Keep scenarios decoupled from internal code. `testing/e2e/scenarios/` files
+  import only `e2e`, `@e2e-dev/*`, `testing/e2e/page-objects/`, and
+  `testing/e2e/fixtures.ts`. Never import `server/`, `client/`, `common/`, or
+  `server/testing`, and never call `fetch()` in scenarios or page objects.
+- Keep prerequisite setup in `testing/e2e/fixtures.ts` so a rewrite updates
+  only that adapter. Setup never performs the tested action or creates its
+  outcome. Call `resetApp(app, browser)` before each test (`POST /__e2e/reset`)
+  for a fresh database copy and cleared cookies.
+- Keep one shared page object per screen in `testing/e2e/page-objects/`.
+  Locate controls only by role, label, or accessible text, never CSS, XPath,
+  or test IDs. Page objects never call `expect`; scenarios never query raw
+  elements directly.
+- Keep actions deterministic: check the destination page before checking old
+  elements disappeared, wait for observable conditions instead of fixed delays,
+  and keep business logic and persistence real.
 
-Legacy Playwright cases continue to take `test` from
-`client/src/features/core/black-box-tests/black-box-test.ts`. Its `page`
-gets an isolated backend. `authenticated` defaults to true; `accountMode`
-selects `singleOwner` or `openSignUp`. Uncaught page errors fail the case.
-The fixture handles cleanup. Use existing page objects where they already
-encapsulate shared UI knowledge.
+Legacy Playwright cases take `test` from
+`client/src/features/core/black-box-tests/black-box-test.ts` (`authenticated`
+defaults to true; `accountMode` selects `singleOwner` or `openSignUp`).
 
 ## The live start check
 
-`pnpm run test:live-start` keeps its distinct startup contract. It starts the
-built live backend and `pg` driver against nonproduction PostgreSQL, checks
-readiness, forces a lost connection, and checks recovery and `SIGTERM`.
-It reads no `.env` and is not part of `pnpm run check`. CI runs it. Run it
-explicitly when changes to startup, live configuration, or the database driver
-need that proof. It is not a live-provider sweep.
+`pnpm run test:live-start` starts the built live backend and `pg` driver
+against nonproduction PostgreSQL, checks readiness, forces a lost connection,
+and verifies recovery and `SIGTERM`. It reads no `.env` and runs in CI.
 
 ## Coverage
 
-The existing Vitest scripts can still report and merge frontend and backend
-coverage. No function, line, branch, percentage, or per-file quota gates a
-change. Read uncovered code as possible risk to consider, not a number to
-raise. Coverage shows execution, not that an assertion protected an outcome.
+Vitest reports unit and integration coverage as diagnostic output with no
+numeric quota. Black box coverage uses `testing/e2e/black-box-coverage.json`
+via `pnpm run check:black-box-coverage`.
 
 ## Enforced by lint
 
-- `testing/logic-tests` keeps UI Logic app cases and fixture-based integration
-  on real internals, without test doubles or concurrent app tests. Pure units
-  and direct backend entries need no UI Logic wrapper.
-- `testing/black-box-tests` keeps legacy workflow files on their isolated
-  fixture, accessible locators, and observable client behavior. Programmatic
-  prerequisites are allowed. Specialized build checks remain exempt.
-- `testing/no-fixed-date-in-expect` requires clock-derived expected dates or a
-  fixed test clock in browser cases.
+- `testing/logic-tests`: real internals in UI Logic and fixture-based tests,
+  no test doubles or concurrent app tests.
+- `testing/black-box-tests`: black box boundaries in `testing/e2e/` (no app or
+  server imports, no raw locators in scenarios, no `expect` in page objects,
+  no markup selectors, no `fetch()`, no fixed waits) and legacy
+  `black-box-tests/`. Build checks are exempt.
+- `testing/no-fixed-date-in-expect`: clock-derived dates or a fixed clock in
+  `*.spec.ts`, `*.api-spec.ts`, and `*.e2e.ts`.
 
-Lint cannot establish whether a regression exposes the right risk or whether
-setup manufactured its result. Review those outcomes. Type checking still
-enforces the state fields required by `executeTask`.
+Lint cannot verify risk selection or whether setup manufactured its result.
+Type checking enforces the state fields required by `executeTask`.

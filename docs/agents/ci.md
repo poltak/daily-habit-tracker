@@ -21,9 +21,11 @@ gh variable delete CI_RUNNER
 The jobs on one Railway runner share its disk, so a job that gets a secret,
 or a token that can write, must stay on GitHub's runners. Do not give
 `vars.CI_RUNNER` to a job that gets one. The model jobs and the verdict job
-of the agent review, and the "Template-owned files" check, stay on GitHub's
-runners for that reason. The `plan` job of the agent review gets only tokens
-that read, so it uses `vars.CI_RUNNER`.
+of the agent review, the "Template-owned files" check, the
+`black-box-coverage.yml` PR comment job, and the `notify` job of
+`black-box.yml` stay on GitHub's runners for that reason. The `plan` job of
+the agent review and the `black-box` test job of `black-box.yml` get only
+tokens that read and no secrets, so they use `vars.CI_RUNNER`.
 
 ## Decisions
 
@@ -53,11 +55,24 @@ that read, so it uses `vars.CI_RUNNER`.
 - CI runs local checks and four fast app-test shards on ready pull requests.
   The shards do not collect coverage. There is no coverage artifact merge or
   coverage quota in CI.
-- Draft pull requests run the secret-free E2E and browser jobs on `opened`,
-  `synchronize`, and `reopened`, as well as readiness events. A workflow
-  dispatch is not needed to bootstrap a new workflow on a feature branch.
-  The "Template-owned files" check keeps its independent draft policy.
-- A passed file-tree cache can skip app shards, never E2E or browser evidence.
+- Draft pull requests run the secret-free browser and live-start job on
+  `opened`, `synchronize`, and `reopened`, as well as readiness events. A
+  workflow dispatch is not needed to bootstrap a new workflow on a feature
+  branch. The "Template-owned files" check keeps its independent draft policy.
+- Pull requests also run `black-box-coverage.yml` on GitHub's runner to post or
+  update one sticky alert comment whenever `testing/e2e/black-box-coverage.json`
+  has missing features (red `[!CAUTION]`), `unstable` workflows, or legacy
+  Playwright black box specs awaiting migration (orange `[!WARNING]`). These
+  warnings never fail CI; only an invalid manifest fails it.
+- The full E2E black box suite runs daily at 00:00 UTC (07:00 UTC+7 and
+  01:00-02:00 Central Europe, outside both workdays) and on manual
+  `workflow_dispatch` in `black-box.yml`. It uses `vars.BLACK_BOX_RUNNER` when
+  set, or falls back to `vars.CI_RUNNER` (Railway) and then `ubuntu-latest`.
+  When a scheduled run on `main` fails, the `notify` job (on `ubuntu-latest`
+  with `issues: write`) opens or updates one tracking GitHub issue labeled
+  `black-box-failure` with run artifacts and a pasteable agent fix prompt.
+  When the suite passes again, the job closes that issue.
+- A passed file-tree cache can skip app shards, never browser evidence.
   The key excludes Markdown outside `client`, `server`, and `common`.
   The checks job still runs on ready pull requests. A second run attempt
   ignores the marker. "CI passed" fails on unintended skips, cancellation,
@@ -68,15 +83,19 @@ that read, so it uses `vars.CI_RUNNER`.
 Use `pnpm run pr:ready draft` for local preparation, or `report-local` after
 the merge and check steps. These commands permit draft publication without
 remote evidence. They do not make a pull request ready. `pnpm run check`
-runs non-product checks, not the complete app suite.
+runs non-product checks (including `check:black-box-coverage`), not the
+complete app suite.
 
 After publishing the final draft head, `pnpm run pr:ready evidence` uses the
 person's authenticated `gh` CLI with read-only `GET` requests. It compares
 local `HEAD` with the open pull request's `head.sha`, selects its latest
-`ci.yml` pull-request run, and requires both completed successful jobs:
+`ci.yml` pull-request run, and requires the completed successful job:
 
-- `E2E evidence (<full source HEAD SHA>)`
 - `Browser tests and live start (<full source HEAD SHA>)`
+
+It also prints non-blocking warnings when `testing/e2e/black-box-coverage.json`
+has uncovered or `unstable` features or when an open `black-box-failure` issue
+exists on `main`.
 
 The workflow checks out that source SHA explicitly. Its run or check can
 refer to GitHub's merge commit, which is not the source head. The consumer
@@ -91,9 +110,9 @@ compatibility name for `evidence`, not a local browser run. Only an explicit
 `pnpm run pr:ship` or `ship` step can mark a draft ready. If a merge or fix
 adds a commit, publish that new draft head before asking for readiness again.
 
-`pnpm run test:e2e` runs the small baseline scenario set with the official
-runner. The E2E job uses one worker, a run-specific temporary directory, and
-a process-group cleanup trap for cancellation. It uploads
+`pnpm run test:e2e` runs the full black box scenario suite with the official
+runner in `black-box.yml`. That job uses one worker, a run-specific temporary
+directory, and a process-group cleanup trap for cancellation. It uploads
 `testing/e2e/.artifacts/`, including the report, execution metadata, and
 `ci-revision.json`, even after failure. Artifact names contain the source SHA,
 run ID, and attempt. Retention is seven days. Cleanup removes run-specific

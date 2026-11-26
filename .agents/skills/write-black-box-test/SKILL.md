@@ -1,66 +1,83 @@
 ---
 name: write-black-box-test
-description: Protect a user workflow with deterministic official E2E actions and outcome assertions in a real web or native client. Use when interaction or runtime behavior needs client proof, or an existing black box case needs repair. Do not duplicate a sufficient unit or integration check.
+description: Protect a stable user workflow with implementation-independent black box E2E tests in testing/e2e/, using shared page objects and the project fixture adapter. Use when adding black box coverage for a stable feature, or when updating or repairing a black box scenario.
 ---
 
 # Write a black box test
 
-Read `docs/agents/testing.md`, especially its risk selection, prerequisite
-setup, black box, and regression proof rules. Use the official scenario and
-fixture patterns in `testing/e2e/` for new workflows. Preserve useful legacy
-Playwright cases and specialized build checks without duplicating their work.
-The root `e2e.config.ts` forwards to `testing/e2e/e2e.config.ts`.
+Read `docs/agents/testing.md` ("Black box tests") before you start. Black box
+tests are decoupled from internal code so a project can be refactored or
+rewritten against the suite. New workflows live in `testing/e2e/scenarios/`,
+their shared page objects live in `testing/e2e/page-objects/`, and prerequisite
+setup lives in `testing/e2e/fixtures.ts`. Preserve useful legacy Playwright
+cases and specialized build checks without duplicating them. The root
+`e2e.config.ts` forwards to `testing/e2e/e2e.config.ts`.
 
-## Define the observable contract
+## Define the user-visible specification
 
-Name the user action, the failure risk, and the outcome. Choose E2E only when
-the client interaction or runtime is needed to expose that risk. Infer the
-contract from the request and relevant implementation. Ask only for a product
-decision that cannot be inferred, not a second opt-in for a functional fix.
+Write the specification of the workflow in plain words from the user's view,
+not from the code. Cover:
 
-## Prepare and exercise
+- The main success path, including reload or reopen when persistence is part of
+  the contract.
+- Each user-visible input rule, using one representative value per equivalence
+  group plus boundary edges (for example, 7 and 8 characters for an 8-character
+  minimum).
+- Each user-facing failure: invalid input, missing session, refused access, and
+  connection failure with recovery.
 
-Use APIs or trusted fixtures to authenticate and create unrelated prerequisites.
-Setup must not perform the tested action or write its expected result. Keep
-real business logic, persistence, and external adapters. A provider capture
-replaces raw transport only, with provenance, redaction, and no live fallback.
+Leave non-deterministic timing races (such as a second click mid-request) and
+redundant permutations to integration or unit tests. Ask the person to confirm
+any product rule that is unclear, without asking for a second opt-in on a
+functional bug fix.
 
-Perform the tested action through the real client. Find controls by role,
-label, or accessible text. Reuse existing locators or page objects when they
-help; new scenarios need no mandatory page-object hierarchy. Keep actions and
-assertions deterministic, without recurring LLM decisions or fixed waits.
+## Build page objects and fixtures
 
-Assert the relevant visible result and reopen or reload when persistence
-matters. Check the destination before absence on the old page. Do not replace
-the outcome with a mock-call sequence or a read of private client state.
-Use run-scoped data and fixture cleanup. A native case needs the actual app
-and device, not a mobile viewport.
+1. **Reuse or add shared page objects under `testing/e2e/page-objects/`.**
+   - Each screen gets one `*-page-object.ts` file, reused across every scenario
+     that visits that screen. Shared chrome such as the header or sidebar gets
+     its own page object (for example, `app-shell-page-object.ts`).
+   - Find controls only by accessible role, label, or text. Never use CSS,
+     XPath, or test IDs. When a control lacks an accessible name, add one in
+     the component.
+   - Expose user-goal methods (such as `signIn()`) and named `Locator` getters.
+     Page objects never call `expect`.
+2. **Isolate prerequisite setup in `testing/e2e/fixtures.ts`.**
+   - Call `resetApp(app, browser)` in `beforeEach` so every test starts from a
+     clean database copy and cleared cookies.
+   - Put authentication or unrelated data seeding behind domain helper methods
+     in `testing/e2e/fixtures.ts`. Scenarios never import `server/`, `client/`,
+     `common/`, or `server/testing`, and never call `fetch()` directly.
+   - Setup must never perform the tested action or create its expected result.
 
-## Collect evidence in CI
+## Write the scenarios and update the manifest
 
-Use the selected Railway execution through the root commands:
+1. Write `<workflow>.e2e.ts` under `testing/e2e/scenarios/`. Call page object
+   steps and assert on page object locators with `expect`. Never query raw
+   elements directly in a scenario file.
+2. Check the destination page before checking that an old element disappeared.
+   Wait for an observable condition, never `waitForTimeout`. Keep actions and
+   assertions deterministic, with no hardcoded calendar dates unless the clock
+   is fixed.
+3. Update `testing/e2e/black-box-coverage.json` under the feature's `workflows`
+   object to mark each covered workflow `covered` with its
+   `testing/e2e/scenarios/*.e2e.ts` file paths, and close any beads issue that
+   tracked missing black box coverage for that workflow.
+
+## Verify
+
+Run focused local verification for the scenario you wrote or changed, plus the
+repo checks (running the full `pnpm run test:e2e` locally is also supported
+whenever you want):
 
 ```sh
-pnpm run test:e2e
-pnpm run test:e2e:proof --base SHA --scenario FILE --assertion-line N
-pnpm run test:e2e:mutate FILE --find '.toContainText(value)' --replace '.toContainText("wrong")'
+pnpm run test:e2e testing/e2e/scenarios/<workflow>.e2e.ts
+pnpm run test:e2e:mutate testing/e2e/scenarios/<workflow>.e2e.ts --find '.toContainText(value)' --replace '.toContainText("wrong")'
+pnpm run check
 ```
 
-Use the current runner's selection options for the affected scenario. Publish
-the fix branch, then dispatch `e2e-proof.yml` as the focused regression proof
-section in `docs/agents/ci.md` describes. This runs both proof commands remotely.
-For the recurring baseline, publish
-the finalized draft head before collecting remote evidence. Do not run a local
-browser suite as a development, PR, or sync prerequisite. Explicit local
-debugging remains available. Follow task-specific validation timing when the
-parent agent owns final execution.
-
-For a regression, keep historical base/head failure separate from assertion
-mutation sensitivity. Verify the same assertion against the separately built
-apps. Startup, setup, missing capture, and device failures remain failed or
-blocked, not historical reproduction. An empty required selection cannot pass.
-
-Report source and built revisions, selection, target, assertion execution,
-failure class, artifact location, and cleanup. Pending or stale proof does not
-establish readiness. Later source commits need fresh proof. Private provider,
-database, and device credentials must not reach shared runners.
+For a functional bug fix that needs remote historical and mutation proof,
+publish the branch and dispatch `e2e-proof.yml` as `docs/agents/ci.md`
+("Focused regression proof") describes. The default recurring full suite runs
+daily at 00:00 UTC and on manual dispatch in `.github/workflows/black-box.yml`
+on Railway.

@@ -57,10 +57,31 @@ Read and follow @docs/agents/project/rules.md and @docs/agents/project/reversals
   `pnpm run check:file-size` in CI stop a change that adds a larger file or
   makes one grow, and the message says how to split the file. Plan the split
   before a change makes a file too large.
-- Choose the cheapest test layer that exposes a meaningful failure, as
-  [testing](docs/agents/testing.md#choose-the-test-by-risk) says. Pure unit
-  tests and backend entry tests are allowed. Integration tests keep the real
-  application internals. No file pairing or coverage quota requires a test.
+- For non-black-box tests (UI Logic integration, pure unit, and backend/HTTP
+  entry tests), follow the risk-based coverage policy in
+  [testing](docs/agents/testing.md#choose-the-test-by-risk). Use UI Logic
+  integration (`setupLogicTest`) as the default layer for any behavior reached
+  through the UI; do not drop to a backend entry test just to skip UI Logic.
+  Use pure unit tests for stateless functions and backend/HTTP entry tests
+  only for paths with no UI Logic entry point. Integration tests keep real
+  application internals. No file pairing or numeric code-coverage quota
+  requires a unit or integration test.
+- Black box tests follow a separate coverage policy so a project can be
+  rewritten or refactored safely against the suite. Every stable user-facing
+  workflow must have black box tests, tracked by named workflow in
+  `testing/e2e/black-box-coverage.json`. When you finish a change to a
+  user-facing feature that is missing from the manifest or has `unstable`
+  workflows, ask the person to confirm the feature's named workflows and
+  whether each one is stable. If stable, write black box tests with
+  `write-black-box-test` and mark each workflow `covered` in the manifest. If
+  not stable (or if the person has not signed off on its workflows yet), file
+  a beads issue (if none is open), record it as `unstable` with that issue ID
+  so it stays visible in coverage warnings, and do not ask again while that
+  issue stays open.
+- When `pnpm run check`, `pnpm run pr:ready`, or a pull request report warns
+  about missing or `unstable` black box coverage, remaining legacy Playwright
+  black box specs, or an open `black-box-failure` issue on `main`, tell the
+  person directly in your reply without blocking their task.
 - A request to fix a functional bug includes a focused regression without a
   second testing opt-in. Reproduce the failure, add or update the check, fix
   the cause, and verify the affected case. Report blocked reproduction.
@@ -111,11 +132,12 @@ Read and follow @docs/agents/project/rules.md and @docs/agents/project/reversals
   starts CI and the agent review, so a failure that CI finds costs a second
   review.
 - Run `pnpm run build` after changes to compiled code or package exports.
-- Recurring browser and E2E execution is CI-first on Railway. Routing,
-  `main.tsx`, Vite, API transport, error boundaries, and client interactions
-  need the relevant remote browser selection. Keep the specialized build
-  checks. Do not require local browser or native runs for development, PR
-  preparation, or template sync. Local browser debugging is explicit.
+- Recurring browser and E2E execution defaults to Railway CI. Pull requests
+  run the specialized Playwright build checks and live-start check. The full
+  black box suite in `testing/e2e/scenarios/` runs daily at 00:00 UTC in
+  `.github/workflows/black-box.yml` and on manual dispatch. Local `pnpm run test:e2e`
+  runs (one scenario or the full suite) are available whenever someone wants
+  to run them, but are not required for PR preparation or template sync.
 - Check `git status` before and after edits. Preserve changes unrelated to the task.
 - Open a pull request only when the person asks for one. Open it as a draft
   unless the person says not to. Push to `main` only when the person asks for

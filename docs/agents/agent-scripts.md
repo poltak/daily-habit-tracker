@@ -37,11 +37,13 @@ it does not require evidence that only a published head can produce.
 
 ## Readiness and shipping
 
-`pr:ready` consumes local results and the required remote browser/E2E proof
-for the current head. `pr:ship` also requires the applicable agent review
-and explicit readiness authority. Neither command substitutes a local browser
-run for remote proof. Pending evidence stays pending. Missing, failed, stale,
-or empty required evidence cannot pass readiness.
+`pr:ready` consumes local results and the required remote browser proof
+for the current head, and surfaces non-blocking warnings for black box
+coverage gaps or open scheduled `black-box-failure` issues. `pr:ship` also
+requires the applicable agent review and explicit readiness authority. Neither
+command substitutes a local browser run for remote proof. Pending evidence
+stays pending. Missing, failed, stale, or empty required evidence cannot pass
+readiness.
 
 Keep results outside the source tree. Mechanical finalization can change the
 source revision, so complete it before remote proof. Later source commits
