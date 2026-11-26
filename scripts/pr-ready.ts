@@ -3,6 +3,12 @@
 // Only `ship` marks a draft ready, after explicit authority from the person.
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import path from "node:path";
+import {
+  analyzeBlackBoxCoverage,
+  COVERAGE_MANIFEST_PATH,
+  formatBlackBoxCoverageSummary,
+} from "./check-black-box-coverage.ts";
 import { fail, git } from "./template-files.ts";
 
 const root = process.cwd();
@@ -129,30 +135,30 @@ function evidence() {
   const { jobs } = github<{
     jobs: { name: string; status: string; conclusion: string | null }[];
   }>(`${repo}/actions/runs/${latest.id}/jobs?filter=latest&per_page=100`);
-  for (const label of ["E2E evidence", "Browser tests and live start"]) {
+  for (const label of ["Browser tests and live start"]) {
     const expected = `${label} (${sourceHead})`;
     const job = jobs.find((entry) => entry.name === expected);
     if (!job) {
       const stale = jobs.some((entry) => entry.name.startsWith(`${label} (`));
       fail(
-        `E2E evidence ${stale ? "stale" : "pending"}: ${expected} is missing. ${latest.html_url}`,
+        `Remote browser evidence ${stale ? "stale" : "pending"}: ${expected} is missing. ${latest.html_url}`,
       );
     }
     if (job.status !== "completed") {
       fail(
-        `E2E evidence pending: ${expected} is ${job.status}. ${latest.html_url}`,
+        `Remote browser evidence pending: ${expected} is ${job.status}. ${latest.html_url}`,
       );
     }
     if (job.conclusion !== "success") {
       fail(
-        `E2E evidence failed or blocked: ${expected} is ${job.conclusion}. ${latest.html_url}`,
+        `Remote browser evidence failed or blocked: ${expected} is ${job.conclusion}. ${latest.html_url}`,
       );
     }
   }
   clean();
   if (head() !== sourceHead || publishedPull().head.sha !== sourceHead) {
     fail(
-      "E2E evidence stale: the local or published head changed during verification.",
+      "Remote browser evidence stale: the local or published head changed during verification.",
     );
   }
   record("evidence", {
@@ -162,8 +168,52 @@ function evidence() {
     runUrl: latest.html_url,
   });
   console.log(
-    `E2E evidence passed for source HEAD ${sourceHead}: ${latest.html_url}`,
+    `Remote browser evidence passed for source HEAD ${sourceHead}: ${latest.html_url}`,
   );
+  const coverageWarning = blackBoxCoverageLine();
+  if (coverageWarning.startsWith("\n- Warning:")) {
+    console.warn(coverageWarning.slice(3));
+  }
+  warnOpenBlackBoxFailure(repo);
+}
+function warnOpenBlackBoxFailure(repo: string) {
+  const result = spawnSync(
+    "gh",
+    [
+      "api",
+      "--method",
+      "GET",
+      `${repo}/issues?state=open&labels=black-box-failure&per_page=10`,
+    ],
+    { encoding: "utf8" },
+  );
+  if (result.error || result.status !== 0) {
+    return;
+  }
+  try {
+    const issues = JSON.parse(result.stdout) as {
+      number: number;
+      html_url: string;
+    }[];
+    if (issues.length > 0) {
+      console.warn(
+        `Warning: The scheduled black box suite is failing on main (${issues.map((issue) => `#${issue.number} ${issue.html_url}`).join(", ")}). Tell the person and offer to fix it.`,
+      );
+    }
+  } catch {
+    // Non-blocking advisory only.
+  }
+}
+function blackBoxCoverageLine(): string {
+  if (!existsSync(path.join(root, COVERAGE_MANIFEST_PATH))) {
+    return "";
+  }
+  const coverage = analyzeBlackBoxCoverage(root);
+  if (coverage.errors.length > 0) {
+    return "";
+  }
+  const summary = formatBlackBoxCoverageSummary(coverage);
+  return coverage.hasWarnings ? `\n- Warning: ${summary}` : `\n- ${summary}`;
 }
 function localRecord() {
   clean();
@@ -186,14 +236,14 @@ function localRecord() {
 function reportLocal() {
   localRecord();
   console.log(
-    `Checks at ${head().slice(0, 12)}, after a merge of origin/main (${command("rev-parse", "origin/main").stdout.slice(0, 12)}):\n- \`pnpm run check\`: passed\n- Remote E2E verification: pending. Publish this head as a draft, then run \`pnpm run pr:ready evidence\`. This report does not authorize readiness.`,
+    `Checks at ${head().slice(0, 12)}, after a merge of origin/main (${command("rev-parse", "origin/main").stdout.slice(0, 12)}):\n- \`pnpm run check\`: passed${blackBoxCoverageLine()}\n- Remote browser verification: pending. Publish this head as a draft, then run \`pnpm run pr:ready evidence\`. This report does not authorize readiness.`,
   );
 }
 function report() {
   localRecord();
   evidence();
   console.log(
-    `Checks and remote E2E evidence passed at source HEAD ${head()}.`,
+    `Checks and remote browser evidence passed at source HEAD ${head()}.${blackBoxCoverageLine()}`,
   );
 }
 function review() {

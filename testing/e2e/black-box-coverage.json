@@ -1,0 +1,22 @@
+{
+  "features": {
+    "auth": {
+      "workflows": {
+        "sign-in-and-sign-out": {
+          "status": "covered",
+          "scenarios": [
+            "testing/e2e/scenarios/session.e2e.ts"
+          ]
+        }
+      }
+    },
+    "component-library": {
+      "status": "not-applicable",
+      "reason": "Internal developer component gallery."
+    },
+    "core": {
+      "status": "not-applicable",
+      "reason": "Shared shell and infrastructure covered across feature workflows and build checks."
+    }
+  }
+}

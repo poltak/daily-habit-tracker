@@ -6,15 +6,23 @@ const workflow = readFileSync(
   new URL("../.github/workflows/ci.yml", import.meta.url),
   "utf8",
 );
-const job = (name: string): string => {
-  const match = workflow.match(
+const blackBoxWorkflow = readFileSync(
+  new URL("../.github/workflows/black-box.yml", import.meta.url),
+  "utf8",
+);
+const coverageWorkflow = readFileSync(
+  new URL("../.github/workflows/black-box-coverage.yml", import.meta.url),
+  "utf8",
+);
+const job = (source: string, name: string): string => {
+  const match = source.match(
     new RegExp(`\\n  ${name}:\\n([\\s\\S]*?)(?=\\n  [a-z-]+:\\n|$)`),
   );
   assert.ok(match, `Missing ${name} job`);
   return match[1]!;
 };
 
-test("draft events run source-head E2E and browser evidence without a plan or dispatch", () => {
+test("draft events run source-head browser evidence without a plan or dispatch", () => {
   assert.match(
     workflow,
     /types: \[opened, synchronize, reopened, ready_for_review, converted_to_draft\]/,
@@ -25,56 +33,105 @@ test("draft events run source-head E2E and browser evidence without a plan or di
   );
   assert.match(workflow, /permissions:\n  contents: read/);
   assert.doesNotMatch(workflow, /\w+: write/);
-  for (const name of ["e2e", "browser"]) {
-    const block = job(name);
-    const settings = block.slice(0, block.indexOf("    steps:"));
-    assert.doesNotMatch(settings, /\bif:|\bneeds:/);
-    assert.match(settings, /vars\.CI_RUNNER \|\| 'ubuntu-latest'/);
-    assert.match(
-      block,
-      /ref: \$\{\{ github\.event\.pull_request\.head\.sha \|\| github\.sha \}\}/,
-    );
-    assert.match(block, /persist-credentials: false/);
-  }
+  const block = job(workflow, "browser");
+  const settings = block.slice(0, block.indexOf("    steps:"));
+  assert.doesNotMatch(settings, /\bif:|\bneeds:/);
+  assert.match(settings, /vars\.CI_RUNNER \|\| 'ubuntu-latest'/);
   assert.match(
-    job("e2e"),
-    /name: E2E evidence \(\$\{\{ github\.event\.pull_request\.head\.sha/,
+    block,
+    /ref: \$\{\{ github\.event\.pull_request\.head\.sha \|\| github\.sha \}\}/,
   );
+  assert.match(block, /persist-credentials: false/);
   assert.match(
-    job("browser"),
+    block,
     /name: Browser tests and live start \(\$\{\{ github\.event\.pull_request\.head\.sha/,
   );
 });
 
-test("E2E preserves failed-run artifacts and cancellation cleanup", () => {
-  const block = job("e2e");
-  assert.match(block, /pnpm run test:e2e/);
-  assert.match(block, /pnpm run test:e2e:install/);
-  assert.match(block, /E2E_WORKERS: ["']1["']/);
-  assert.match(block, /ci-revision\.json/);
-  assert.match(block, /trap .*kill -TERM/);
-  assert.match(block, /trap 'exit 143' TERM/);
+test("scheduled black box suite runs on Railway read-only and notifies from GitHub runner", () => {
+  assert.match(blackBoxWorkflow, /schedule:\n +-\s+cron:/);
+  assert.match(blackBoxWorkflow, /workflow_dispatch:/);
+  assert.match(blackBoxWorkflow, /permissions:\n  contents: read/);
+  assert.doesNotMatch(
+    blackBoxWorkflow,
+    /pull_request_target|secrets\.|run:.*\$\{\{ inputs\./,
+  );
+  const suite = job(blackBoxWorkflow, "black-box");
   assert.match(
-    block,
+    suite,
+    /vars\.BLACK_BOX_RUNNER \|\| vars\.CI_RUNNER \|\| 'ubuntu-latest'/,
+  );
+  assert.doesNotMatch(suite, /\w+: write/);
+  assert.match(suite, /pnpm run test:e2e/);
+  assert.match(suite, /pnpm run test:e2e:install/);
+  assert.match(suite, /E2E_WORKERS: ["']1["']/);
+  assert.match(suite, /ci-revision\.json/);
+  assert.match(suite, /trap .*kill -TERM/);
+  assert.match(suite, /trap 'exit 143' TERM/);
+  assert.match(
+    suite,
     /if: \$\{\{ always\(\) \}\}\n +uses: actions\/upload-artifact/,
   );
-  assert.match(block, /path: testing\/e2e\/\.artifacts\//);
-  assert.match(block, /retention-days: 7/);
-  assert.match(block, /rm -rf -- "\$E2E_TMPDIR" testing\/e2e\/\.artifacts/);
+  assert.match(suite, /path: testing\/e2e\/\.artifacts\//);
+  assert.match(suite, /retention-days: 7/);
+  assert.match(suite, /rm -rf -- "\$E2E_TMPDIR" testing\/e2e\/\.artifacts/);
+
+  const notify = job(blackBoxWorkflow, "notify");
+  assert.match(notify, /runs-on: ubuntu-latest/);
+  assert.match(notify, /issues: write/);
+  assert.match(
+    notify,
+    /BLACK_BOX_REPORT_PATH: testing\/e2e\/\.artifacts\/web\/summary\.md/,
+  );
+  assert.match(notify, /node scripts\/black-box-failure-issue\.ts/);
+});
+
+test("black box coverage comment workflow separates read-only analysis from GitHub-hosted publishing", () => {
+  const analyze = job(coverageWorkflow, "analyze");
+  assert.match(analyze, /vars\.CI_RUNNER \|\| 'ubuntu-latest'/);
+  assert.doesNotMatch(analyze, /\w+: write|pull_request_target|secrets\./);
+  assert.match(
+    analyze,
+    /github\.event\.pull_request\.head\.repo\.full_name == github\.repository/,
+  );
+  assert.match(
+    analyze,
+    /ref: \$\{\{ github\.event\.pull_request\.base\.sha \}\}/,
+  );
+  assert.match(
+    analyze,
+    /node trusted\/scripts\/check-black-box-coverage\.ts --root pr --json-out/,
+  );
+
+  const comment = job(coverageWorkflow, "comment");
+  assert.match(comment, /runs-on: ubuntu-latest/);
+  assert.doesNotMatch(
+    comment,
+    /CI_RUNNER|pull_request_target|secrets\.|ref:.*head\.sha/,
+  );
+  assert.match(comment, /pull-requests: write/);
+  assert.match(
+    comment,
+    /ref: \$\{\{ github\.event\.pull_request\.base\.sha \}\}/,
+  );
+  assert.match(
+    comment,
+    /node scripts\/black-box-coverage-comment\.ts --report coverage-report\.json/,
+  );
 });
 
 test("required aggregation never accepts missing evidence or a draft skip", () => {
-  const block = job("passed");
-  assert.match(block, /needs: \[plan, checks, tests, browser, e2e\]/);
+  const block = job(workflow, "passed");
+  assert.match(block, /needs: \[plan, checks, tests, browser\]/);
   assert.match(block, /if: \$\{\{ always\(\) \}\}/);
-  for (const name of ["plan", "checks", "browser", "e2e"]) {
+  for (const name of ["plan", "checks", "browser"]) {
     assert.ok(block.includes(`needs.${name}.result != 'success'`));
   }
   assert.match(block, /contains\(needs\.\*\.result, 'cancelled'\)/);
   assert.match(block, /contains\(needs\.\*\.result, 'skipped'\)/);
   assert.match(block, /exit 1/);
   assert.doesNotMatch(workflow, /test:merge|coverage:\n|test-results-/);
-  assert.match(job("browser"), /pnpm run test:browser --forbid-only/);
+  assert.match(job(workflow, "browser"), /pnpm run test:browser --forbid-only/);
 });
 
 test("focused historical and mutation proof has a secret-free remote invocation path", () => {
@@ -121,7 +178,7 @@ test("E2E temporary paths use runner variables only after a runner starts", () =
     new URL("../.github/workflows/e2e-proof.yml", import.meta.url),
     "utf8",
   );
-  for (const source of [workflow, proof]) {
+  for (const source of [blackBoxWorkflow, proof]) {
     assert.doesNotMatch(source, /E2E_TMPDIR:.*\$\{\{\s*runner\./);
     assert.match(source, /E2E_TMPDIR="\$RUNNER_TEMP\/e2e-/);
     assert.match(

@@ -61,7 +61,11 @@ function setup(t: TestContext) {
   git(dir, "clone", origin, root);
   git(root, "switch", "-c", "feature/trial");
   mkdirSync(path.join(root, "scripts"));
-  for (const file of ["pr-ready.ts", "template-files.ts"]) {
+  for (const file of [
+    "pr-ready.ts",
+    "template-files.ts",
+    "check-black-box-coverage.ts",
+  ]) {
     cpSync(new URL(file, import.meta.url), path.join(root, "scripts", file));
   }
   git(root, "add", ".");
@@ -79,7 +83,7 @@ function setup(t: TestContext) {
   );
   fake(
     "gh",
-    'printf "gh %s\\n" "$*" >> "$CALLS"\ncase "$*" in\n*"/pulls?"*) printf "%s" "$PULLS";;\n*"/ci.yml/runs?"*) printf "%s" "$RUNS";;\n*"/jobs?"*) printf "%s" "$JOBS";;\nesac\nexit 0\n',
+    'printf "gh %s\\n" "$*" >> "$CALLS"\ncase "$*" in\n*"/pulls?"*) printf "%s" "$PULLS";;\n*"/ci.yml/runs?"*) printf "%s" "$RUNS";;\n*"/jobs?"*) printf "%s" "$JOBS";;\n*"/issues?"*) printf "[]";;\nesac\nexit 0\n',
   );
   const run = (step: string, extra: Record<string, string> = {}) => {
     const sourceHead = git(root, "rev-parse", "HEAD");
@@ -102,13 +106,11 @@ function setup(t: TestContext) {
           ],
         }),
         JOBS: JSON.stringify({
-          jobs: ["E2E evidence", "Browser tests and live start"].map(
-            (label) => ({
-              name: `${label} (${sourceHead})`,
-              status: "completed",
-              conclusion: "success",
-            }),
-          ),
+          jobs: ["Browser tests and live start"].map((label) => ({
+            name: `${label} (${sourceHead})`,
+            status: "completed",
+            conclusion: "success",
+          })),
         }),
         ...extra,
       },

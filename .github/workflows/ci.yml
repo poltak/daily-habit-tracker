@@ -3,8 +3,9 @@ name: CI
 # A branch gets CI through its pull request. With a push trigger for each
 # branch, a pull request runs every check two times.
 #
-# Drafts run E2E evidence before readiness. The other checks also run when
-# the person marks the pull request ready.
+# Drafts run browser build checks and live-start verification before readiness.
+# The other checks also run when the person marks the pull request ready.
+# The full E2E black box suite runs on a daily schedule in black-box.yml.
 on:
   push:
     branches: [main]
@@ -184,74 +185,11 @@ jobs:
       - name: Start the live server
         run: pnpm run test:live-start
 
-  e2e:
-    name: E2E evidence (${{ github.event.pull_request.head.sha || github.sha }})
-    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
-    timeout-minutes: 20
-    env:
-      E2E_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-      E2E_BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
-      E2E_RUN_ID: ${{ github.run_id }}-${{ github.run_attempt }}
-      E2E_WORKERS: "1"
-    steps:
-      - name: Check out the source head, not the PR merge ref
-        uses: actions/checkout@v7
-        with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-          fetch-depth: 0
-          persist-credentials: false
-
-      - name: Record the source and built revisions
-        run: |
-          E2E_TMPDIR="$RUNNER_TEMP/e2e-$E2E_RUN_ID"
-          printf 'E2E_TMPDIR=%s\n' "$E2E_TMPDIR" >> "$GITHUB_ENV"
-          mkdir -p "$E2E_TMPDIR" testing/e2e/.artifacts
-          built_sha=$(git rev-parse HEAD)
-          printf '{"sourceHead":"%s","builtSha":"%s","baseSha":"%s","runId":"%s"}\n' \
-            "$E2E_SOURCE_SHA" "$built_sha" "$E2E_BASE_SHA" "$E2E_RUN_ID" \
-            > testing/e2e/.artifacts/ci-revision.json
-          test "$built_sha" = "$E2E_SOURCE_SHA"
-
-      - name: Set up pnpm
-        uses: pnpm/action-setup@v6
-        with:
-          version: 12.22.0
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: Install the pinned browsers
-        run: pnpm run test:e2e:install
-
-      - name: Run the selected E2E evidence with cancellation cleanup
-        run: |
-          export TMPDIR="$E2E_TMPDIR"
-          setsid pnpm run test:e2e &
-          runner_pid=$!
-          trap 'kill -TERM -- "-$runner_pid" 2>/dev/null || true' EXIT
-          trap 'exit 130' INT
-          trap 'exit 143' TERM
-          wait "$runner_pid"
-
-      - name: Keep the exact-revision evidence, including failures
-        if: ${{ always() }}
-        uses: actions/upload-artifact@v7
-        with:
-          name: e2e-${{ github.event.pull_request.head.sha || github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
-          path: testing/e2e/.artifacts/
-          include-hidden-files: true
-          if-no-files-found: error
-          retention-days: 7
-
-      - name: Remove run-specific resources
-        if: ${{ always() }}
-        run: rm -rf -- "$E2E_TMPDIR" testing/e2e/.artifacts
-
   # GitHub counts a skipped job as passed for a required check. Only this job
-  # aggregates readiness. A cache hit can skip app shards, never E2E evidence.
+  # aggregates readiness. A cache hit can skip app shards, never browser checks.
   passed:
     name: CI passed
-    needs: [plan, checks, tests, browser, e2e]
+    needs: [plan, checks, tests, browser]
     if: ${{ always() }}
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 5
@@ -264,11 +202,10 @@ jobs:
             needs.plan.result != 'success' ||
             needs.checks.result != 'success' ||
             needs.browser.result != 'success' ||
-            needs.e2e.result != 'success' ||
             (needs.plan.outputs.passed != 'true' && contains(needs.*.result, 'skipped'))
           }}
         run: |
-          echo 'CI is blocked until all required jobs pass. Draft E2E evidence alone does not authorize readiness.'
+          echo 'CI is blocked until all required jobs pass. Draft browser checks alone do not authorize readiness.'
           exit 1
 
       # The marker is empty, and its key names the files that passed. A failed

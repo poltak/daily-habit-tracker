@@ -51,7 +51,11 @@ function setup(t: TestContext) {
   git(dir, "clone", origin, root);
   git(root, "switch", "-c", "feature/trial");
   mkdirSync(path.join(root, "scripts"));
-  for (const file of ["pr-ready.ts", "template-files.ts"]) {
+  for (const file of [
+    "pr-ready.ts",
+    "template-files.ts",
+    "check-black-box-coverage.ts",
+  ]) {
     cpSync(new URL(file, import.meta.url), path.join(root, "scripts", file));
   }
   git(root, "add", ".");
@@ -64,7 +68,7 @@ function setup(t: TestContext) {
   chmodSync(path.join(bin, "pnpm"), 0o755);
   writeFileSync(
     path.join(bin, "gh"),
-    '#!/bin/sh\nprintf "%s\\n" "$*" >> "$GH_CALLS"\n[ -n "$FAIL_GH" ] && exit 1\ncase "$*" in\n*"/pulls?"*) cat "$PULL";;\n*"/ci.yml/runs?"*) cat "$RUNS";;\n*"/jobs?"*) cat "$JOBS";;\n"pr ready "*) exit 0;;\n*) exit 2;;\nesac\n',
+    '#!/bin/sh\nprintf "%s\\n" "$*" >> "$GH_CALLS"\n[ -n "$FAIL_GH" ] && exit 1\ncase "$*" in\n*"/pulls?"*) cat "$PULL";;\n*"/ci.yml/runs?"*) cat "$RUNS";;\n*"/jobs?"*) cat "$JOBS";;\n*"/issues?"*) printf "%s" "${OPEN_ISSUES:-[]}";;\n"pr ready "*) exit 0;;\n*) exit 2;;\nesac\n',
   );
   chmodSync(path.join(bin, "gh"), 0o755);
   git(
@@ -114,7 +118,7 @@ function setup(t: TestContext) {
     writeFileSync(
       jobs,
       JSON.stringify({
-        jobs: ["E2E evidence", "Browser tests and live start"].map((label) => ({
+        jobs: ["Browser tests and live start"].map((label) => ({
           name: `${label} (${sourceHead})`,
           status: "completed",
           conclusion: "success",
@@ -227,7 +231,7 @@ for (const conclusion of [
     fixture.publish();
     assert.equal(fixture.run("evidence").status, 0);
     const result = JSON.parse(readFileSync(fixture.jobs, "utf8"));
-    result.jobs[1].conclusion = conclusion;
+    result.jobs[0].conclusion = conclusion;
     writeFileSync(fixture.jobs, JSON.stringify(result));
     const refused = fixture.run("evidence");
     assert.equal(refused.status, 1);
@@ -325,4 +329,18 @@ test("all stops at a failed check", (t) => {
   x.commit(x.root, "client/src/features/core/ui/routes.tsx", "change");
   assert.equal(x.run("all", { FAIL_CHECK: "1" }).status, 1);
   assert.equal(readFileSync(x.calls, "utf8"), "run check\n");
+});
+test("surfaces open scheduled black box failure issues without blocking evidence", (t) => {
+  const x = setup(t);
+  x.publish();
+  const result = x.run("evidence", {
+    OPEN_ISSUES: JSON.stringify([
+      { number: 99, html_url: "https://github.com/example/project/issues/99" },
+    ]),
+  });
+  assert.equal(result.status, 0, result.output);
+  assert.match(
+    result.output,
+    /Warning: The scheduled black box suite is failing on main \(#99/,
+  );
 });
