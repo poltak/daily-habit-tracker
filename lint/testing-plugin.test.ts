@@ -194,6 +194,8 @@ test("builds each date in an expected value from the clock or the date helpers",
     "client/src/features/notes/api-tests/export.api-spec.ts": spec(
       '  expect(await row).toEqual("2026-11-08");\n',
     ),
+    "testing/e2e/scenarios/dated.e2e.ts":
+      'import { expect } from "e2e";\nexport const check = async (row: never) => expect(row).toHaveText("Nov 8");\n',
     // Other test files are not black box tests.
     "client/src/features/notes/ui/notes-logic.test.ts": spec(
       '  expect(row).toBe("Nov 8");\n',
@@ -210,6 +212,44 @@ test("builds each date in an expected value from the clock or the date helpers",
       "client/src/features/notes/black-box-tests/month.spec.ts: testing(no-fixed-date-in-expect)",
       "client/src/features/notes/black-box-tests/numeric.spec.ts: testing(no-fixed-date-in-expect)",
       "client/src/features/notes/black-box-tests/real-time.spec.ts: testing(no-fixed-date-in-expect)",
+      "testing/e2e/scenarios/dated.e2e.ts: testing(no-fixed-date-in-expect)",
+    ],
+  );
+});
+
+test("enforces black box boundaries in testing/e2e scenarios and page objects", async (context) => {
+  const problems = await lint(context, {
+    "testing/e2e/fixtures.ts": "export const resetApp = () => undefined;\n",
+    "testing/e2e/page-objects/sign-in-page-object.ts":
+      'import type { Screen } from "e2e";\nexport const signIn = (screen: Screen) => screen.getByRole("button");\n',
+    "testing/e2e/scenarios/session.e2e.ts":
+      'import { test } from "@e2e-dev/web";\nimport { expect } from "e2e";\nimport { resetApp } from "../fixtures.ts";\nimport { signIn } from "../page-objects/sign-in-page-object.ts";\nexport const run = [test, expect, resetApp, signIn];\n',
+    "testing/e2e/scenarios/coupled.e2e.ts":
+      'import { createTestBackend } from "server/testing";\nexport const run = (screen: any, page: any, mod: string) => [createTestBackend, screen.getByRole("button"), screen.locator(".x"), fetch("/api/notes"), globalThis.fetch("/api/notes"), page.request.get("/api/notes"), import(mod)];\n',
+    "testing/e2e/page-objects/bad-page-object.ts":
+      'import { expect } from "e2e";\nimport { createTestBackend } from "server/testing";\nexport const bad = (screen: any) => [expect, createTestBackend, screen.getByTestId("a"), screen.waitForTimeout(50)];\n',
+    "testing/e2e/scenarios/wrong-ext.e2e.js": "export const x = true;\n",
+    "testing/e2e/scenarios/helper.ts": "export const helper = true;\n",
+    "testing/e2e/page-objects/helper.ts": "export const helper = true;\n",
+  });
+
+  assert.deepEqual(
+    problems.filter((problem) => problem.includes("black-box-tests")),
+    [
+      "testing/e2e/page-objects/bad-page-object.ts: testing(black-box-tests)",
+      "testing/e2e/page-objects/bad-page-object.ts: testing(black-box-tests)",
+      "testing/e2e/page-objects/bad-page-object.ts: testing(black-box-tests)",
+      "testing/e2e/page-objects/bad-page-object.ts: testing(black-box-tests)",
+      "testing/e2e/page-objects/helper.ts: testing(black-box-tests)",
+      "testing/e2e/scenarios/coupled.e2e.ts: testing(black-box-tests)",
+      "testing/e2e/scenarios/coupled.e2e.ts: testing(black-box-tests)",
+      "testing/e2e/scenarios/coupled.e2e.ts: testing(black-box-tests)",
+      "testing/e2e/scenarios/coupled.e2e.ts: testing(black-box-tests)",
+      "testing/e2e/scenarios/coupled.e2e.ts: testing(black-box-tests)",
+      "testing/e2e/scenarios/coupled.e2e.ts: testing(black-box-tests)",
+      "testing/e2e/scenarios/coupled.e2e.ts: testing(black-box-tests)",
+      "testing/e2e/scenarios/helper.ts: testing(black-box-tests)",
+      "testing/e2e/scenarios/wrong-ext.e2e.js: testing(black-box-tests)",
     ],
   );
 });

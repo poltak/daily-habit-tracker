@@ -35,6 +35,15 @@ const TEST_FUNCTIONS = ["it", "test", "describe"];
 
 const BLACK_BOX_DOC = "See docs/agents/testing.md (Black box tests)";
 const BLACK_BOX_ROLE = "black-box-tests";
+/** The methods that find elements by accessible role, label, or text. */
+const ACCESSIBLE_LOCATOR_METHODS = [
+  "getByRole",
+  "getByLabel",
+  "getByText",
+  "getByPlaceholder",
+  "getByAltText",
+  "getByTitle",
+];
 /** The methods that find elements by markup, CSS, XPath, or test IDs. */
 const MARKUP_LOCATOR_METHODS = [
   "getByTestId",
@@ -59,6 +68,34 @@ const INSIDE_METHODS = [
   "exposeBinding",
   "storageState",
 ];
+
+const E2E_PACKAGES = new Set(["e2e", "@e2e-dev/web", "@e2e-dev/mobile"]);
+const E2E_PAGE_OBJECT_PACKAGES = new Set([...E2E_PACKAGES, "@e2e-dev/core"]);
+
+function normalizePath(filename: string): string {
+  return filename.replaceAll("\\", "/");
+}
+
+function e2eRelativePath(filename: string): string | null {
+  const match = normalizePath(filename).match(/(?:^|\/)testing\/e2e\/(.*)$/);
+  return match ? (match[1] ?? null) : null;
+}
+
+function e2eKind(
+  relative: string,
+): "scenario" | "pageObject" | "invalidScenario" | "invalidPageObject" | null {
+  if (relative.startsWith("scenarios/")) {
+    return relative.endsWith(".e2e.ts") ? "scenario" : "invalidScenario";
+  }
+  if (relative.startsWith("page-objects/")) {
+    return relative.endsWith("-page-object.ts")
+      ? "pageObject"
+      : "invalidPageObject";
+  }
+  return null;
+}
+
+const GLOBAL_FETCH_HOSTS = new Set(["globalThis", "window", "self"]);
 
 /**
  * A `*.spec.ts` file is a black box test, unless the options exempt it. A
@@ -264,11 +301,129 @@ const blackBoxTests: Rule<TestingOptions> = {
         "Do not wait for a fixed time. Wait for what a user waits for, such as the heading of the next page. " +
         BLACK_BOX_DOC +
         ".",
+      e2eFolder:
+        "Put only *.e2e.ts files in testing/e2e/scenarios/ and *-page-object.ts files in testing/e2e/page-objects/. " +
+        BLACK_BOX_DOC +
+        ".",
+      e2eImport:
+        "An E2E scenario or page object must not import '{{source}}'. Keep implementation imports and setup helpers inside testing/e2e/fixtures.ts. " +
+        BLACK_BOX_DOC +
+        ".",
+      scenarioLocator:
+        "Move '{{name}}' into a page object under testing/e2e/page-objects/ so scenarios stay decoupled from screen structure. " +
+        BLACK_BOX_DOC +
+        ".",
+      e2eFetch:
+        "Do not call fetch() directly in an E2E scenario or page object. Move prerequisite setup into testing/e2e/fixtures.ts. " +
+        BLACK_BOX_DOC +
+        ".",
     },
   },
   create(context) {
     const options = context.options[0] ?? {};
     const filename = context.filename ?? context.getFilename();
+    const e2eRelative = e2eRelativePath(filename);
+    if (e2eRelative !== null) {
+      const kind = e2eKind(e2eRelative);
+      if (!kind) {
+        return {};
+      }
+      if (kind === "invalidScenario" || kind === "invalidPageObject") {
+        return {
+          Program(node) {
+            context.report({ node, messageId: "e2eFolder" });
+          },
+        };
+      }
+      const checkE2eImport = (
+        node: Parameters<Parameters<typeof importVisitors>[0]>[0],
+        source: string,
+        names: (string | undefined)[] | null,
+      ) => {
+        if (kind === "pageObject") {
+          if (source === "e2e" && (names ?? []).includes("expect")) {
+            context.report({ node, messageId: "check" });
+            return;
+          }
+          if (E2E_PAGE_OBJECT_PACKAGES.has(source)) {
+            return;
+          }
+        } else if (E2E_PACKAGES.has(source)) {
+          return;
+        }
+        const target = resolveImport(filename, source);
+        const targetRelative = target ? e2eRelativePath(target) : null;
+        if (targetRelative && e2eKind(targetRelative) === "pageObject") {
+          return;
+        }
+        if (
+          kind === "scenario" &&
+          targetRelative !== null &&
+          /^fixtures\.[cm]?[jt]s$/.test(targetRelative)
+        ) {
+          return;
+        }
+        context.report({ node, messageId: "e2eImport", data: { source } });
+      };
+      return {
+        ...importVisitors(checkE2eImport),
+        ImportExpression(node) {
+          if (node.source.type === "Literal") {
+            checkE2eImport(node, node.source.value, null);
+          } else {
+            context.report({
+              node,
+              messageId: "e2eImport",
+              data: { source: "<dynamic>" },
+            });
+          }
+        },
+        CallExpression(node: CallExpression) {
+          const callee = node.callee;
+          if (callee.type === "Identifier" && callee.name === "fetch") {
+            context.report({ node, messageId: "e2eFetch" });
+            return;
+          }
+          if (callee.type !== "MemberExpression" || callee.computed) {
+            return;
+          }
+          const name = callee.property?.name ?? "";
+          if (
+            name === "fetch" &&
+            callee.object?.type === "Identifier" &&
+            GLOBAL_FETCH_HOSTS.has(callee.object.name ?? "")
+          ) {
+            context.report({ node, messageId: "e2eFetch" });
+            return;
+          }
+          if (
+            callee.object?.type === "MemberExpression" &&
+            !callee.object.computed &&
+            callee.object.property?.name === "request"
+          ) {
+            context.report({ node, messageId: "e2eFetch" });
+            return;
+          }
+          if (name === "waitForTimeout") {
+            context.report({ node, messageId: "wait" });
+          } else if (INSIDE_METHODS.includes(name)) {
+            context.report({ node, messageId: "inside", data: { name } });
+          } else if (MARKUP_LOCATOR_METHODS.includes(name)) {
+            context.report({ node, messageId: "markup", data: { name } });
+          } else if (
+            kind === "scenario" &&
+            ACCESSIBLE_LOCATOR_METHODS.includes(name)
+          ) {
+            context.report({
+              node,
+              messageId: "scenarioLocator",
+              data: { name },
+            });
+          }
+        },
+      };
+    }
+
     const file = describeFile(filename);
     const fixture = options.fixtureFile ?? "";
     const screensHelper = options.screensFile ?? "";
@@ -418,7 +573,7 @@ const noFixedDateInExpect: Rule = {
   },
   create(context) {
     if (
-      !/\.(?:api-)?spec\.[cm]?[jt]sx?$/.test(
+      !/\.(?:(?:api-)?spec|e2e)\.[cm]?[jt]sx?$/.test(
         context.filename ?? context.getFilename(),
       )
     ) {

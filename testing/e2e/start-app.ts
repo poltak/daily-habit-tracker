@@ -5,7 +5,17 @@ import {
 } from "node:http";
 import { readFile, stat } from "node:fs/promises";
 import path from "node:path";
-import { createApplication } from "./project.ts";
+import * as project from "./project.ts";
+import type { ResetApplicationOptions } from "./project.ts";
+
+interface E2EApplication {
+  fetch(request: Request): Promise<Response>;
+  close(): Promise<void>;
+}
+
+interface E2EApplicationFactory {
+  create(options?: ResetApplicationOptions): Promise<E2EApplication>;
+}
 
 const port = Number(process.argv[2]);
 if (!Number.isInteger(port) || port < 1 || port > 65535) {
@@ -16,7 +26,33 @@ const build = path.resolve(
   process.env.E2E_APP_ROOT ?? process.cwd(),
   "client/.e2e-build",
 );
-const application = await createApplication(origin);
+
+async function loadFactory(): Promise<E2EApplicationFactory> {
+  const adapter = project as Partial<{
+    createApplicationFactory: (
+      origin: string,
+    ) => Promise<E2EApplicationFactory>;
+    createApplication: (origin: string) => Promise<E2EApplication>;
+  }>;
+  if (typeof adapter.createApplicationFactory === "function") {
+    return adapter.createApplicationFactory(origin);
+  }
+  if (typeof adapter.createApplication === "function") {
+    const createLegacy = adapter.createApplication;
+    return { create: () => createLegacy(origin) };
+  }
+  throw new Error(
+    "testing/e2e/project.ts must export createApplicationFactory or createApplication.",
+  );
+}
+
+const factory = await loadFactory();
+let application = await factory.create();
+let resetQueue = Promise.resolve();
+let pendingReset: Promise<void> | null = null;
+let activeRequests = 0;
+let drainWaiters: (() => void)[] = [];
+
 const contentTypes: Record<string, string> = {
   ".html": "text/html; charset=utf-8",
   ".js": "text/javascript; charset=utf-8",
@@ -27,27 +63,129 @@ const contentTypes: Record<string, string> = {
   ".png": "image/png",
 };
 
+async function readBody(request: IncomingMessage): Promise<Buffer> {
+  const chunks: Buffer[] = [];
+  for await (const chunk of request) {
+    chunks.push(Buffer.from(chunk));
+  }
+  return Buffer.concat(chunks);
+}
+
+function parseResetOptions(raw: Buffer): ResetApplicationOptions | null {
+  if (raw.length === 0) {
+    return {};
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw.toString("utf8"));
+  } catch {
+    return null;
+  }
+  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+    return null;
+  }
+  const accountMode = (parsed as Record<string, unknown>).accountMode;
+  if (
+    accountMode !== undefined &&
+    accountMode !== "singleOwner" &&
+    accountMode !== "openSignUp"
+  ) {
+    return null;
+  }
+  return accountMode ? { accountMode } : {};
+}
+
+function waitForActiveRequests(): Promise<void> {
+  if (activeRequests === 0) {
+    return Promise.resolve();
+  }
+  return new Promise((resolve) => {
+    drainWaiters.push(resolve);
+  });
+}
+
+function releaseActiveRequest(): void {
+  activeRequests -= 1;
+  if (activeRequests === 0 && drainWaiters.length > 0) {
+    const waiters = drainWaiters;
+    drainWaiters = [];
+    for (const resolve of waiters) {
+      resolve();
+    }
+  }
+}
+
+async function resetApplication(
+  options: ResetApplicationOptions,
+): Promise<void> {
+  let releaseGate!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    releaseGate = resolve;
+  });
+  pendingReset = gate;
+  try {
+    await waitForActiveRequests();
+    const next = await factory.create(options);
+    const previous = application;
+    application = next;
+    await previous.close();
+  } finally {
+    if (pendingReset === gate) {
+      pendingReset = null;
+    }
+    releaseGate();
+  }
+}
+
+async function enqueueReset(options: ResetApplicationOptions): Promise<void> {
+  // Recover the chain after a failed reset so later tests can still reset.
+  const current = resetQueue
+    .catch(() => undefined)
+    .then(() => resetApplication(options));
+  resetQueue = current;
+  await current;
+}
+
 async function respond(request: IncomingMessage, response: ServerResponse) {
   const url = new URL(request.url ?? "/", origin);
-  if (url.pathname.startsWith("/api/") || url.pathname === "/health") {
-    const chunks: Buffer[] = [];
-    for await (const chunk of request) {
-      chunks.push(Buffer.from(chunk));
+  if (url.pathname === "/__e2e/reset" && request.method === "POST") {
+    const options = parseResetOptions(await readBody(request));
+    if (!options) {
+      response.writeHead(400).end("Invalid E2E reset options.");
+      return;
     }
+    await enqueueReset(options);
+    response.writeHead(204).end();
+    return;
+  }
+  if (url.pathname.startsWith("/api/") || url.pathname === "/health") {
     const headers = new Headers();
     for (const [name, value] of Object.entries(request.headers)) {
       if (value !== undefined) {
         headers.set(name, String(value));
       }
     }
-    const body = Buffer.concat(chunks);
-    const result = await application.fetch(
-      new Request(url, {
-        method: request.method ?? "GET",
-        headers,
-        ...(body.length ? { body } : {}),
-      }),
-    );
+    const body = await readBody(request);
+    for (;;) {
+      const wait = pendingReset;
+      if (!wait) {
+        break;
+      }
+      await wait;
+    }
+    activeRequests += 1;
+    let result: Response;
+    try {
+      result = await application.fetch(
+        new Request(url, {
+          method: request.method ?? "GET",
+          headers,
+          ...(body.length ? { body } : {}),
+        }),
+      );
+    } finally {
+      releaseActiveRequest();
+    }
     response.statusCode = result.status;
     result.headers.forEach((value, name) => {
       if (name !== "set-cookie") {
@@ -116,6 +254,8 @@ async function close() {
       server.closeAllConnections();
     });
   } finally {
+    await resetQueue.catch(() => undefined);
+    await waitForActiveRequests();
     await application.close();
   }
 }
