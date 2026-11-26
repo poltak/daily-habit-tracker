@@ -1,6 +1,12 @@
 // The commands that take template commits into the project.
 import { spawnSync } from "node:child_process";
-import { existsSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
@@ -31,6 +37,72 @@ import {
 } from "./sync-template-common.ts";
 import type { LeftOut, PlanCommit, Stopped } from "./sync-template-common.ts";
 import { loadPlan } from "./sync-template-plan.ts";
+
+const COVERAGE_MANIFEST_PATH = "testing/e2e/black-box-coverage.json";
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/** Drop manifest entries whose feature folder or scenario files are absent in this project. */
+export function pruneBlackBoxCoverageManifest(targetRoot: string): boolean {
+  const manifestFile = path.join(targetRoot, COVERAGE_MANIFEST_PATH);
+  if (!existsSync(manifestFile)) {
+    return false;
+  }
+  const parsed = JSON.parse(readFileSync(manifestFile, "utf8")) as unknown;
+  if (!isRecord(parsed) || !isRecord(parsed.features)) {
+    return false;
+  }
+  const nextFeatures: Record<string, unknown> = {};
+  let changed = false;
+  for (const [feature, entry] of Object.entries(parsed.features)) {
+    const featureDir = path.join(targetRoot, "client/src/features", feature);
+    if (!existsSync(featureDir) || !statSync(featureDir).isDirectory()) {
+      changed = true;
+      continue;
+    }
+    if (!isRecord(entry) || !isRecord(entry.workflows)) {
+      nextFeatures[feature] = entry;
+      continue;
+    }
+    const nextWorkflows: Record<string, unknown> = {};
+    for (const [workflow, wf] of Object.entries(entry.workflows)) {
+      if (
+        isRecord(wf) &&
+        (wf.status === "covered" || wf.status === "legacy") &&
+        Array.isArray(wf.scenarios)
+      ) {
+        const kept = wf.scenarios.filter(
+          (item): item is string =>
+            typeof item === "string" &&
+            existsSync(path.join(targetRoot, item)) &&
+            statSync(path.join(targetRoot, item)).isFile(),
+        );
+        if (kept.length !== wf.scenarios.length) {
+          changed = true;
+        }
+        if (kept.length > 0) {
+          nextWorkflows[workflow] = { ...wf, scenarios: kept };
+        }
+      } else {
+        nextWorkflows[workflow] = wf;
+      }
+    }
+    if (Object.keys(nextWorkflows).length > 0) {
+      nextFeatures[feature] = { ...entry, workflows: nextWorkflows };
+    } else {
+      changed = true;
+    }
+  }
+  if (changed) {
+    writeFileSync(
+      manifestFile,
+      `${JSON.stringify({ features: nextFeatures }, null, 2)}\n`,
+    );
+  }
+  return changed;
+}
 import { mergePackageJson } from "./sync-template-package.ts";
 import {
   currentPath,
@@ -112,6 +184,14 @@ async function settle({
       );
     }
     read("add", "--", projectPath(MIGRATION_LIST));
+  }
+  if (
+    commit.files.some((file) => currentPath(file) === COVERAGE_MANIFEST_PATH) &&
+    !leftOut(COVERAGE_MANIFEST_PATH) &&
+    !holds("cat-file", "-e", `HEAD:${COVERAGE_MANIFEST_PATH}`) &&
+    pruneBlackBoxCoverageManifest(root)
+  ) {
+    read("add", "--", COVERAGE_MANIFEST_PATH);
   }
 
   const unmerged = unmergedFiles();
