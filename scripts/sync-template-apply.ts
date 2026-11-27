@@ -79,7 +79,7 @@ export function pruneBlackBoxCoverageManifest(targetRoot: string): boolean {
     for (const [workflow, wf] of Object.entries(entry.workflows)) {
       if (
         isRecord(wf) &&
-        (wf.status === "covered" || wf.status === "legacy") &&
+        wf.status === "covered" &&
         Array.isArray(wf.scenarios)
       ) {
         const kept = wf.scenarios.filter(

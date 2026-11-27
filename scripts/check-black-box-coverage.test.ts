@@ -74,10 +74,9 @@ test("reports 100% coverage with no warnings when all workflows use testing/e2e/
   assert.match(formatBlackBoxCoverageMarkdown(report), /> \[!NOTE\]/);
 });
 
-test("warns in red for missing features and tracks unstable workflows and legacy specs", (t) => {
+test("warns in red for missing features and tracks unstable workflows", (t) => {
   const root = makeRepo(t, {
     "client/src/features/auth/ui/sign-in-page.tsx": "export {};\n",
-    "client/src/features/auth/black-box-tests/sign-up.spec.ts": "export {};\n",
     "client/src/features/notes/ui/notes-page.tsx": "export {};\n",
     "client/src/features/billing/ui/billing-page.tsx": "export {};\n",
     "testing/e2e/scenarios/session.e2e.ts": "export {};\n",
@@ -88,12 +87,6 @@ test("warns in red for missing features and tracks unstable workflows and legacy
             "sign-in": {
               status: "covered",
               scenarios: ["testing/e2e/scenarios/session.e2e.ts"],
-            },
-            "sign-up": {
-              status: "legacy",
-              scenarios: [
-                "client/src/features/auth/black-box-tests/sign-up.spec.ts",
-              ],
             },
             "two-factor": {
               status: "unstable",
@@ -122,26 +115,64 @@ test("warns in red for missing features and tracks unstable workflows and legacy
   });
 
   assert.equal(result.status, 0, result.stderr);
-  assert.match(
-    result.stdout,
-    /2 of 5 workflows\/features covered \(40%, including 1 legacy\)/,
-  );
+  assert.match(result.stdout, /1 of 4 workflows\/features covered \(25%\)/);
   assert.match(result.stdout, /::warning .*billing/);
   assert.match(result.stdout, /::warning .*auth\.two-factor.*app-12/);
   assert.match(result.stdout, /::warning .*notes.*app-42/);
-  assert.match(
-    result.stdout,
-    /::warning .*Legacy black box tests.*sign-up\.spec\.ts/,
-  );
   const summary = readFileSync(summaryFile, "utf8");
   assert.ok(summary.includes(COVERAGE_COMMENT_MARKER));
   assert.match(summary, /> \[!CAUTION\]/);
   assert.match(summary, /`billing`/);
   assert.match(summary, /`auth\.two-factor`.*`app-12`/);
-  assert.match(summary, /`auth\.sign-up`.*Legacy Playwright/);
 });
 
-test("uses orange WARNING when all features are tracked but unstable or legacy remains", (t) => {
+test("uses orange WARNING when all features are tracked but a workflow is unstable", (t) => {
+  const root = makeRepo(t, {
+    "client/src/features/auth/ui/sign-in-page.tsx": "export {};\n",
+    [COVERAGE_MANIFEST_PATH]: JSON.stringify({
+      features: {
+        auth: {
+          workflows: {
+            "sign-up": { status: "unstable", issue: "app-7" },
+          },
+        },
+      },
+    }),
+  });
+
+  const report = analyzeBlackBoxCoverage(root);
+  assert.equal(report.hasGaps, true);
+  assert.equal(report.hasWarnings, true);
+  assert.match(formatBlackBoxCoverageMarkdown(report), /> \[!WARNING\]/);
+});
+
+test("ignores old Playwright specs, so that a project with only those has 0% coverage and passes", (t) => {
+  const root = makeRepo(t, {
+    "client/src/features/auth/ui/sign-in-page.tsx": "export {};\n",
+    "client/src/features/auth/black-box-tests/sign-up.spec.ts": "export {};\n",
+    "client/src/features/notes/ui/notes-page.tsx": "export {};\n",
+    "client/src/features/notes/black-box-tests/notes.spec.ts": "export {};\n",
+    [COVERAGE_MANIFEST_PATH]: JSON.stringify({ features: {} }),
+  });
+
+  const report = analyzeBlackBoxCoverage(root);
+  assert.deepEqual(report.errors, []);
+  assert.deepEqual(report.missing, ["auth", "notes"]);
+  assert.equal(report.coveredCount, 0);
+  assert.equal(report.percent, 0);
+  const markdown = formatBlackBoxCoverageMarkdown(report);
+  assert.doesNotMatch(markdown, /spec\.ts/);
+
+  const result = spawnSync(process.execPath, [scriptPath], {
+    cwd: root,
+    encoding: "utf8",
+  });
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /0 of 2 workflows\/features covered \(0%\)/);
+  assert.doesNotMatch(`${result.stdout}${result.stderr}`, /spec\.ts/);
+});
+
+test("refuses the removed legacy status and says how to change the manifest", (t) => {
   const root = makeRepo(t, {
     "client/src/features/auth/ui/sign-in-page.tsx": "export {};\n",
     "client/src/features/auth/black-box-tests/sign-up.spec.ts": "export {};\n",
@@ -162,9 +193,17 @@ test("uses orange WARNING when all features are tracked but unstable or legacy r
   });
 
   const report = analyzeBlackBoxCoverage(root);
-  assert.equal(report.hasGaps, false);
-  assert.equal(report.hasWarnings, true);
-  assert.match(formatBlackBoxCoverageMarkdown(report), /> \[!WARNING\]/);
+  assert.equal(report.errors.length, 1);
+  assert.match(report.errors[0]!, /auth\.sign-up: status "legacy" was removed/);
+  assert.match(report.errors[0]!, /Remove this workflow entry/);
+  assert.match(report.errors[0]!, /"unstable" with a beads issue/);
+
+  const result = spawnSync(process.execPath, [scriptPath], {
+    cwd: root,
+    encoding: "utf8",
+  });
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /status "legacy" was removed/);
 });
 
 test("fails when manifest syntax, feature names, or scenario paths are invalid", (t) => {
@@ -281,16 +320,45 @@ test("rejects directories as scenarios, escapes markdown and actions output, and
           workflows: {
             "sign-in": {
               status: "covered",
-              scenarios: ["testing/e2e/scenarios/session.e2e.ts"],
+              scenarios: [
+                "testing/e2e/scenarios/session.e2e.ts",
+                "testing/e2e/scenarios/removed.e2e.ts",
+              ],
             },
             "sign-up": {
-              status: "legacy",
-              scenarios: [
-                "client/src/features/auth/black-box-tests/sign-up.spec.ts",
-              ],
+              status: "covered",
+              scenarios: ["testing/e2e/scenarios/sign-up.e2e.ts"],
             },
           },
         },
+        notes: {
+          workflows: {
+            navigation: {
+              status: "covered",
+              scenarios: ["testing/e2e/scenarios/notes.e2e.ts"],
+            },
+          },
+        },
+      },
+    }),
+  });
+  assert.equal(pruneBlackBoxCoverageManifest(pruneRepo), true);
+  const pruned = analyzeBlackBoxCoverage(pruneRepo);
+  assert.deepEqual(pruned.errors, []);
+  assert.deepEqual(pruned.covered, [
+    {
+      feature: "auth",
+      workflow: "sign-in",
+      scenarios: ["testing/e2e/scenarios/session.e2e.ts"],
+    },
+  ]);
+});
+
+test("prune keeps a legacy entry, so that the check names it", (t) => {
+  const root = makeRepo(t, {
+    "client/src/features/notes/ui/notes-page.tsx": "export {};\n",
+    [COVERAGE_MANIFEST_PATH]: JSON.stringify({
+      features: {
         notes: {
           workflows: {
             navigation: {
@@ -304,9 +372,10 @@ test("rejects directories as scenarios, escapes markdown and actions output, and
       },
     }),
   });
-  assert.equal(pruneBlackBoxCoverageManifest(pruneRepo), true);
-  const pruned = analyzeBlackBoxCoverage(pruneRepo);
-  assert.deepEqual(pruned.errors, []);
-  assert.equal(pruned.covered.length, 1);
-  assert.equal(pruned.legacy.length, 0);
+  assert.equal(pruneBlackBoxCoverageManifest(root), false);
+  assert.ok(
+    analyzeBlackBoxCoverage(root).errors.some((error) =>
+      error.startsWith('notes.navigation: status "legacy" was removed'),
+    ),
+  );
 });

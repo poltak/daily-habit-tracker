@@ -14,16 +14,8 @@ export const COVERAGE_MANIFEST_PATH = "testing/e2e/black-box-coverage.json";
 export const COVERAGE_COMMENT_MARKER = "<!-- black-box-coverage-report -->";
 
 const E2E_SCENARIO_PATTERN = /^testing\/e2e\/scenarios\/.+\.e2e\.ts$/;
-const LEGACY_SPEC_PATTERN =
-  /^client\/src\/features\/[^/]+\/black-box-tests\/.+\.spec\.ts$/;
 
 export interface CoveredWorkflow {
-  feature: string;
-  workflow: string;
-  scenarios: string[];
-}
-
-export interface LegacyWorkflow {
   feature: string;
   workflow: string;
   scenarios: string[];
@@ -39,11 +31,9 @@ export interface UnstableItem {
 export interface BlackBoxCoverageReport {
   errors: string[];
   covered: CoveredWorkflow[];
-  legacy: LegacyWorkflow[];
   unstable: UnstableItem[];
   missing: string[];
   notApplicable: { feature: string; reason: string }[];
-  legacySpecFiles: string[];
   coveredCount: number;
   totalUnits: number;
   percent: number;
@@ -62,14 +52,12 @@ function isNonEmptyString(value: unknown): value is string {
 function discoverFeatures(root: string): {
   allFeatures: Set<string>;
   uiFeatures: string[];
-  legacySpecFiles: string[];
 } {
   const featuresRoot = path.join(root, "client/src/features");
   const allFeatures = new Set<string>();
   const uiFeatures: string[] = [];
-  const legacySpecFiles: string[] = [];
   if (!existsSync(featuresRoot)) {
-    return { allFeatures, uiFeatures, legacySpecFiles };
+    return { allFeatures, uiFeatures };
   }
   for (const entry of readdirSync(featuresRoot).toSorted()) {
     const full = path.join(featuresRoot, entry);
@@ -81,26 +69,14 @@ function discoverFeatures(root: string): {
     if (existsSync(uiDir) && statSync(uiDir).isDirectory()) {
       uiFeatures.push(entry);
     }
-    const legacyDir = path.join(full, "black-box-tests");
-    if (existsSync(legacyDir) && statSync(legacyDir).isDirectory()) {
-      for (const file of readdirSync(legacyDir).toSorted()) {
-        if (file.endsWith(".spec.ts")) {
-          legacySpecFiles.push(
-            `client/src/features/${entry}/black-box-tests/${file}`,
-          );
-        }
-      }
-    }
   }
-  return { allFeatures, uiFeatures, legacySpecFiles };
+  return { allFeatures, uiFeatures };
 }
 
 function validateScenarioPaths(
   root: string,
   label: string,
   rawList: unknown,
-  pattern: RegExp,
-  expectedHint: string,
   errors: string[],
 ): string[] {
   if (!Array.isArray(rawList) || rawList.length === 0) {
@@ -125,9 +101,9 @@ function validateScenarioPaths(
       );
       continue;
     }
-    if (!pattern.test(raw)) {
+    if (!E2E_SCENARIO_PATTERN.test(raw)) {
       errors.push(
-        `${label}: scenario path must match ${expectedHint}: ${raw}.`,
+        `${label}: scenario path must match testing/e2e/scenarios/*.e2e.ts: ${raw}.`,
       );
       continue;
     }
@@ -154,7 +130,6 @@ function validateWorkflowEntry(
   report: {
     errors: string[];
     covered: CoveredWorkflow[];
-    legacy: LegacyWorkflow[];
     unstable: UnstableItem[];
   },
 ): void {
@@ -176,30 +151,15 @@ function validateWorkflowEntry(
       root,
       label,
       value.scenarios,
-      E2E_SCENARIO_PATTERN,
-      "testing/e2e/scenarios/*.e2e.ts",
       report.errors,
     );
     report.covered.push({ feature, workflow, scenarios });
     return;
   }
   if (status === "legacy") {
-    for (const key of Object.keys(value)) {
-      if (key !== "status" && key !== "scenarios") {
-        report.errors.push(
-          `${label}: unexpected field "${key}" for legacy workflow.`,
-        );
-      }
-    }
-    const scenarios = validateScenarioPaths(
-      root,
-      label,
-      value.scenarios,
-      LEGACY_SPEC_PATTERN,
-      "client/src/features/<feature>/black-box-tests/*.spec.ts",
-      report.errors,
+    report.errors.push(
+      `${label}: status "legacy" was removed. Remove this workflow entry, and remove the feature entry when it has no other workflow. The feature then counts as missing until it has scenarios in testing/e2e/scenarios/. Old Playwright specs can stay in the project, and this check ignores them. Or mark the workflow "unstable" with a beads issue.`,
     );
-    report.legacy.push({ feature, workflow, scenarios });
     return;
   }
   if (status === "unstable") {
@@ -231,7 +191,7 @@ function validateWorkflowEntry(
     return;
   }
   report.errors.push(
-    `${label}: workflow status must be "covered", "legacy", or "unstable".`,
+    `${label}: workflow status must be "covered" or "unstable".`,
   );
 }
 
@@ -242,7 +202,6 @@ function validateFeatureEntry(
   report: {
     errors: string[];
     covered: CoveredWorkflow[];
-    legacy: LegacyWorkflow[];
     unstable: UnstableItem[];
     notApplicable: { feature: string; reason: string }[];
   },
@@ -333,20 +292,17 @@ export function analyzeBlackBoxCoverage(root: string): BlackBoxCoverageReport {
   const manifestFile = path.join(root, COVERAGE_MANIFEST_PATH);
   const errors: string[] = [];
   const covered: CoveredWorkflow[] = [];
-  const legacy: LegacyWorkflow[] = [];
   const unstable: UnstableItem[] = [];
   const missing: string[] = [];
   const notApplicable: { feature: string; reason: string }[] = [];
-  const { allFeatures, uiFeatures, legacySpecFiles } = discoverFeatures(root);
+  const { allFeatures, uiFeatures } = discoverFeatures(root);
 
   const empty = (): BlackBoxCoverageReport => ({
     errors,
     covered,
-    legacy,
     unstable,
     missing,
     notApplicable,
-    legacySpecFiles,
     coveredCount: 0,
     totalUnits: 0,
     percent: 0,
@@ -397,7 +353,6 @@ export function analyzeBlackBoxCoverage(root: string): BlackBoxCoverageReport {
       validateFeatureEntry(root, feature, rawEntry, {
         errors,
         covered,
-        legacy,
         unstable,
         notApplicable,
       })
@@ -412,29 +367,23 @@ export function analyzeBlackBoxCoverage(root: string): BlackBoxCoverageReport {
     }
   }
 
-  // Legacy Playwright specs count as existing black box coverage for the ratio
-  // while still triggering migration warnings until moved to testing/e2e/.
-  const coveredCount = covered.length + legacy.length;
+  const coveredCount = covered.length;
   const totalUnits = coveredCount + unstable.length + missing.length;
   const percent =
     totalUnits === 0 ? 100 : Math.round((coveredCount / totalUnits) * 100);
   const hasGaps = unstable.length > 0 || missing.length > 0;
-  const hasWarnings =
-    hasGaps || legacy.length > 0 || legacySpecFiles.length > 0;
 
   return {
     errors,
     covered,
-    legacy,
     unstable,
     missing,
     notApplicable,
-    legacySpecFiles,
     coveredCount,
     totalUnits,
     percent,
     hasGaps,
-    hasWarnings,
+    hasWarnings: hasGaps,
   };
 }
 
@@ -442,11 +391,7 @@ export function formatBlackBoxCoverageSummary(
   report: BlackBoxCoverageReport,
 ): string {
   const parts: string[] = [
-    `Black box coverage: ${report.coveredCount} of ${report.totalUnits} workflows/features covered (${report.percent}%` +
-      (report.legacy.length > 0
-        ? `, including ${report.legacy.length} legacy`
-        : "") +
-      `).`,
+    `Black box coverage: ${report.coveredCount} of ${report.totalUnits} workflows/features covered (${report.percent}%).`,
   ];
   if (report.missing.length > 0) {
     parts.push(
@@ -458,11 +403,6 @@ export function formatBlackBoxCoverageSummary(
       workflow ? `${feature}.${workflow} (${issue})` : `${feature} (${issue})`,
     );
     parts.push(`Unstable without black box tests: ${items.join(", ")}.`);
-  }
-  if (report.legacySpecFiles.length > 0) {
-    parts.push(
-      `${report.legacySpecFiles.length} legacy Playwright black box spec file(s) still remain under client/src/features/*/black-box-tests/ and should migrate to testing/e2e/scenarios/.`,
-    );
   }
   return parts.join(" ");
 }
@@ -496,9 +436,7 @@ export function formatBlackBoxCoverageMarkdown(
 
   // GitHub renders [!CAUTION] in red and [!WARNING] in amber/orange.
   const alertTag = report.missing.length > 0 ? "[!CAUTION]" : "[!WARNING]";
-  const headline = report.hasGaps
-    ? `**Black box coverage is incomplete: ${report.coveredCount} of ${report.totalUnits} workflows/features covered (${report.percent}%).**`
-    : `**Black box coverage is at 100%, but legacy Playwright black box tests still need migration to \`testing/e2e/scenarios/\`.**`;
+  const headline = `**Black box coverage is incomplete: ${report.coveredCount} of ${report.totalUnits} workflows/features covered (${report.percent}%).**`;
 
   lines.push(
     `> ${alertTag}`,
@@ -507,41 +445,20 @@ export function formatBlackBoxCoverageMarkdown(
     "",
   );
 
-  if (report.hasGaps || report.legacy.length > 0) {
+  lines.push("| Feature / workflow | Status | Action |", "| --- | --- | --- |");
+  for (const feature of report.missing) {
     lines.push(
-      "| Feature / workflow | Status | Action |",
-      "| --- | --- | --- |",
+      `| \`${escapeMarkdownCell(feature)}\` | Missing from manifest | Define its named workflows with the person, write black box tests if stable, or mark \`unstable\` with a beads issue in \`${COVERAGE_MANIFEST_PATH}\`. |`,
     );
-    for (const feature of report.missing) {
-      lines.push(
-        `| \`${escapeMarkdownCell(feature)}\` | Missing from manifest | Define its named workflows with the person, write black box tests if stable, or mark \`unstable\` with a beads issue in \`${COVERAGE_MANIFEST_PATH}\`. |`,
-      );
-    }
-    for (const item of report.unstable) {
-      const target = escapeMarkdownCell(
-        item.workflow ? `${item.feature}.${item.workflow}` : item.feature,
-      );
-      const issue = escapeMarkdownCell(item.issue);
-      const note = item.note ? ` ${escapeMarkdownCell(item.note)}` : "";
-      lines.push(
-        `| \`${target}\` | Unstable (\`${issue}\`) | Add black box tests once stable.${note} |`,
-      );
-    }
-    for (const item of report.legacy) {
-      const target = escapeMarkdownCell(`${item.feature}.${item.workflow}`);
-      const files = item.scenarios
-        .map((file) => `\`${escapeMarkdownCell(file)}\``)
-        .join(", ");
-      lines.push(
-        `| \`${target}\` | Legacy Playwright | Migrate ${files} to \`testing/e2e/scenarios/\`. |`,
-      );
-    }
   }
-
-  if (report.legacySpecFiles.length > 0) {
+  for (const item of report.unstable) {
+    const target = escapeMarkdownCell(
+      item.workflow ? `${item.feature}.${item.workflow}` : item.feature,
+    );
+    const issue = escapeMarkdownCell(item.issue);
+    const note = item.note ? ` ${escapeMarkdownCell(item.note)}` : "";
     lines.push(
-      "",
-      `Legacy Playwright black box files to migrate (${report.legacySpecFiles.length}): ${report.legacySpecFiles.map((file) => `\`${escapeMarkdownCell(file)}\``).join(", ")}.`,
+      `| \`${target}\` | Unstable (\`${issue}\`) | Add black box tests once stable.${note} |`,
     );
   }
 
@@ -619,13 +536,6 @@ function runCli(argv: string[]): void {
       `"${target}" is marked unstable (${item.issue}) and lacks black box tests.`,
     );
   }
-  if (report.legacySpecFiles.length > 0) {
-    emitWarning(
-      "Legacy black box tests",
-      `${report.legacySpecFiles.length} legacy Playwright spec file(s) still live under client/src/features/*/black-box-tests/ (${report.legacySpecFiles.join(", ")}). Migrate them to testing/e2e/scenarios/.`,
-    );
-  }
-
   if (process.env.GITHUB_STEP_SUMMARY) {
     appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${markdown}\n`);
   }
