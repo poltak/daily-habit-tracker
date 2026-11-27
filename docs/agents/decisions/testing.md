@@ -84,9 +84,10 @@ The policy is in [testing](../testing.md). These decisions explain the boundarie
   specialized browser build checks for distinct risks, including built assets,
   cross-origin cookies, route loading, and error boundaries.
 - Recurring browser execution is CI-first on Railway. Pull requests run the
-  fast specialized browser build checks and live-start check. The full black
-  box suite runs on the project's schedule and on manual dispatch in
-  `.github/workflows/black-box-suite.yml` on Railway (read-only), with a GitHub
+  fast specialized browser build checks and live-start check. The project's
+  `.github/workflows/black-box-schedule.yml` runs the full black box suite of
+  `.github/workflows/black-box-suite.yml` on its schedule and on manual
+  dispatch on Railway (read-only), with a GitHub
   runner follow-up job that opens or updates one tracking issue (with an agent
   fix prompt) on failure and closes it on recovery. This keeps PRs fast and
   limits CI compute cost while catching full-suite drift within a day in a
