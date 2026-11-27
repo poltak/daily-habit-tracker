@@ -9,16 +9,15 @@ Script wrappers do not add coverage quotas or local browser prerequisites.
 
 ## The workflows
 
-| Workflow           | Runs                                                              | Run it in                          |
-| ------------------ | ----------------------------------------------------------------- | ---------------------------------- |
-| `start-project`    | `scripts/start-project.ts`, step by step                          | The template only                  |
-| `sync-template`    | `pnpm run template:sync`, step by step                            | A project                          |
-| `pr-ready`         | `pnpm run pr:ready`, step by step                                 | A published draft before readiness |
-| `pr-ship`          | `pnpm run pr:ship`, step by step                                  | A draft PR authorized to ship      |
-| `issues-join`      | `pnpm run issues:join`                                            | The main checkout                  |
-| `black-box-mutate` | Legacy `pnpm run test:browser:mutate`, with `--input spec=<path>` | Explicit legacy debugging          |
-| `ui-screens`       | `pnpm run ui:screens`                                             | Explicit visual inspection         |
-| `check-coss`       | `pnpm run check:coss`                                             | A checkout with component changes  |
+| Workflow        | Runs                                     | Run it in                          |
+| --------------- | ---------------------------------------- | ---------------------------------- |
+| `start-project` | `scripts/start-project.ts`, step by step | The template only                  |
+| `sync-template` | `pnpm run template:sync`, step by step   | A project                          |
+| `pr-ready`      | `pnpm run pr:ready`, step by step        | A published draft before readiness |
+| `pr-ship`       | `pnpm run pr:ship`, step by step         | A draft PR authorized to ship      |
+| `issues-join`   | `pnpm run issues:join`                   | The main checkout                  |
+| `ui-screens`    | `pnpm run ui:screens`                    | Explicit visual inspection         |
+| `check-coss`    | `pnpm run check:coss`                    | A checkout with component changes  |
 
 An agent without Swamp can run the same commands. Keep recurring browser and
 native execution in Railway CI, not in a local workflow wrapper.
