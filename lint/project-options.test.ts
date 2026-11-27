@@ -130,6 +130,38 @@ test("lets each feature import a project's shared feature, which imports only te
   ]);
 });
 
+test("lets a file of a project's shared role import the same role of another feature", async (context) => {
+  const plugins = await pluginsWithProjectFile(
+    context,
+    JSON.stringify({
+      roles: ["black-box-tests"],
+      sharedRoles: ["black-box-tests"],
+    }),
+  );
+  const files = {
+    "client/src/features/auth/black-box-tests/sign-in-page-object.ts":
+      "export const signInPage = 1;\n",
+    "client/src/features/auth/utils/session.ts": "export const session = 1;\n",
+    "client/src/features/notes/black-box-tests/notes-page-object.ts":
+      'import { signInPage } from "../../auth/black-box-tests/sign-in-page-object.js";\nexport const notesPage = signInPage;\n',
+    "client/src/features/notes/black-box-tests/session-page-object.ts":
+      'import { session } from "../../auth/utils/session.js";\nexport const sessionPage = session;\n',
+  };
+
+  assert.deepEqual(await lint(context, files, { plugins }), [
+    "client/src/features/notes/black-box-tests/session-page-object.ts: architecture(feature-boundaries)",
+  ]);
+  assert.deepEqual(
+    (await lint(context, files)).filter((problem) =>
+      problem.endsWith("architecture(feature-boundaries)"),
+    ),
+    [
+      "client/src/features/notes/black-box-tests/notes-page-object.ts: architecture(feature-boundaries)",
+      "client/src/features/notes/black-box-tests/session-page-object.ts: architecture(feature-boundaries)",
+    ],
+  );
+});
+
 test("keeps the boundaries when a project lists each feature as shared", async (context) => {
   const plugins = await pluginsWithProjectFile(
     context,
@@ -164,6 +196,7 @@ test("stops lint when the project file has a key or a value that it cannot read"
     ['{ "vendors": [] }', /unknown key "vendors"/],
     ['{ "roles": "workers" }', /"roles" must be a list of names/],
     ['{ "roles": [1] }', /"roles" must be a list of names/],
+    ['{ "sharedRoles": "black-box-tests" }', /"sharedRoles" must be a list/],
     ['{ "rolesByFeature": ["rides"] }', /"rolesByFeature" must map/],
     ['{ "rolesByFeature": { "rides": "tiles" } }', /"rolesByFeature" must map/],
     ["{ roles", /JSON/],

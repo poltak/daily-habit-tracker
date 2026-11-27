@@ -84,6 +84,12 @@ export const featureBoundaries: Rule<ArchitectureOptions> = {
     }
 
     const shared = options.sharedFeatures ?? [];
+    // A file of a shared role, such as a test that follows a workflow across
+    // features, may import the same role of each feature.
+    const sharedRoles = [
+      ...(options.sharedRoles ?? []),
+      ...projectOptions.sharedRoles,
+    ];
     const feature = file.feature;
     return importVisitors((node, source) => {
       const target = importedFile(context, source);
@@ -91,10 +97,7 @@ export const featureBoundaries: Rule<ArchitectureOptions> = {
         !target?.feature ||
         target.workspace !== file.workspace ||
         target.feature === file.feature ||
-        // Black box tests follow a workflow across features, so they may use
-        // the page objects of every feature.
-        (target.role === file.role &&
-          (options.sharedRoles ?? []).includes(file.role))
+        (target.role === file.role && sharedRoles.includes(file.role))
       ) {
         return;
       }

@@ -17,6 +17,7 @@ const LISTS = [
   "removedNames",
   "roles",
   "sharedFeatures",
+  "sharedRoles",
   "srcRootFiles",
 ];
 
@@ -41,6 +42,11 @@ export interface ProjectOptions {
   roles: string[];
   rolesByFeature: Record<string, string[]>;
   sharedFeatures: string[];
+  /**
+   * Role directories whose files may import the same role of each feature,
+   * such as old black box tests that share page objects.
+   */
+  sharedRoles: string[];
   srcRootFiles: string[];
 }
 
@@ -104,6 +110,7 @@ function read(): ProjectOptions {
     roles: [],
     rolesByFeature: {},
     sharedFeatures: [],
+    sharedRoles: [],
     srcRootFiles: [],
     ...options,
   };
