@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import test from "node:test";
 
 const workflow = readFileSync(
@@ -7,8 +7,14 @@ const workflow = readFileSync(
   "utf8",
 );
 const blackBoxWorkflow = readFileSync(
-  new URL("../.github/workflows/black-box.yml", import.meta.url),
+  new URL("../.github/workflows/black-box-suite.yml", import.meta.url),
   "utf8",
+);
+// The project owns the schedule. It can change the schedule or delete the
+// file, so the test reads the file only when it exists.
+const scheduleFile = new URL(
+  "../.github/workflows/black-box-schedule.yml",
+  import.meta.url,
 );
 const coverageWorkflow = readFileSync(
   new URL("../.github/workflows/black-box-coverage.yml", import.meta.url),
@@ -48,10 +54,15 @@ test("draft events run source-head browser evidence without a plan or dispatch",
   );
 });
 
-test("scheduled black box suite runs on Railway read-only and notifies from GitHub runner", () => {
-  assert.match(blackBoxWorkflow, /schedule:\n +-\s+cron:/);
-  assert.match(blackBoxWorkflow, /workflow_dispatch:/);
-  assert.match(blackBoxWorkflow, /permissions:\n  contents: read/);
+test("the black box suite runs on Railway read-only and notifies from GitHub runner", () => {
+  assert.match(
+    blackBoxWorkflow,
+    /on:\n  workflow_call:\n    inputs:\n      scenario:/,
+  );
+  assert.match(
+    blackBoxWorkflow,
+    /concurrency:\n  group: black-box-\$\{\{ github\.ref \}\}\n  cancel-in-progress: false/,
+  );
   assert.doesNotMatch(
     blackBoxWorkflow,
     /pull_request_target|secrets\.|run:.*\$\{\{ inputs\./,
@@ -61,7 +72,11 @@ test("scheduled black box suite runs on Railway read-only and notifies from GitH
     suite,
     /vars\.BLACK_BOX_RUNNER \|\| vars\.CI_RUNNER \|\| 'ubuntu-latest'/,
   );
+  assert.match(suite, /permissions:\n      contents: read/);
   assert.doesNotMatch(suite, /\w+: write/);
+  assert.match(suite, /BLACK_BOX_SCENARIO: \$\{\{ inputs\.scenario \}\}/);
+  assert.match(suite, /pnpm install --frozen-lockfile/);
+  assert.match(suite, /ref: \$\{\{ github\.sha \}\}/);
   assert.match(suite, /pnpm run test:e2e/);
   assert.match(suite, /pnpm run test:e2e:install/);
   assert.match(suite, /E2E_WORKERS: ["']1["']/);
@@ -78,12 +93,38 @@ test("scheduled black box suite runs on Railway read-only and notifies from GitH
 
   const notify = job(blackBoxWorkflow, "notify");
   assert.match(notify, /runs-on: ubuntu-latest/);
-  assert.match(notify, /issues: write/);
+  assert.match(
+    notify,
+    /permissions:\n      contents: read\n      issues: write/,
+  );
+  assert.match(
+    notify,
+    /if: \$\{\{ always\(\) && github\.ref == 'refs\/heads\/main' && \(inputs\.scenario \|\| ''\) == '' \}\}/,
+  );
   assert.match(
     notify,
     /BLACK_BOX_REPORT_PATH: testing\/e2e\/\.artifacts\/web\/summary\.md/,
   );
   assert.match(notify, /node scripts\/black-box-failure-issue\.ts/);
+});
+
+test("the project's black box schedule calls the suite with the permissions of its notify job", (t) => {
+  if (!existsSync(scheduleFile)) {
+    t.skip("The project has no black box schedule.");
+    return;
+  }
+  const schedule = readFileSync(scheduleFile, "utf8");
+  const caller = job(schedule, "black-box");
+  assert.match(caller, /uses: \.\/\.github\/workflows\/black-box-suite\.yml/);
+  assert.match(
+    caller,
+    /permissions:\n      contents: read\n      issues: write/,
+  );
+  assert.match(caller, /scenario: \$\{\{ inputs\.scenario \|\| '' \}\}/);
+  // The suite has the concurrency group. The same group in the caller would
+  // make the run wait for itself.
+  assert.doesNotMatch(schedule, /concurrency:/);
+  assert.doesNotMatch(schedule, /pull_request_target|secrets\./);
 });
 
 test("black box coverage comment workflow separates read-only analysis from GitHub-hosted publishing", () => {

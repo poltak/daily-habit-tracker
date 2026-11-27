@@ -32,6 +32,7 @@
     "client/src/features/core/tests/errors-retry.test.ts"
   ],
   "projectOwned": [
+    ".github/workflows/black-box-schedule.yml",
     "testing/e2e/black-box-coverage.json",
     "testing/e2e/fixtures.ts",
     "testing/e2e/page-objects/",
@@ -107,7 +108,7 @@
     ".codex/hooks.json",
     ".github/workflows/agent-review.yml",
     ".github/workflows/black-box-coverage.yml",
-    ".github/workflows/black-box.yml",
+    ".github/workflows/black-box-suite.yml",
     ".github/workflows/ci.yml",
     ".github/workflows/e2e-proof.yml",
     ".github/workflows/template-owned-files.yml",

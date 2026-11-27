@@ -1,23 +1,19 @@
 name: Black box suite
 
-# Runs the full E2E black box suite on a daily schedule (00:00 UTC = 07:00
-# UTC+7 / 01:00-02:00 Central Europe) and on manual dispatch.
+# The full E2E black box suite, as a workflow that another workflow calls. The
+# template owns this file. The project owns `black-box-schedule.yml`, which
+# calls it and sets when it runs.
 # The test job uses the Railway runner (BLACK_BOX_RUNNER, or CI_RUNNER by
-# default) with read-only permissions and no secret tokens; only the follow-up
-# notify job gets `issues: write`, and it stays on GitHub's hosted runner.
+# default) with read-only permissions and no secret tokens. Only the notify
+# job gets `issues: write`, and it stays on GitHub's hosted runner.
 on:
-  schedule:
-    - cron: "0 0 * * *"
-  workflow_dispatch:
+  workflow_call:
     inputs:
       scenario:
         description: Optional single scenario file under testing/e2e/scenarios/
         required: false
         default: ""
         type: string
-
-permissions:
-  contents: read
 
 concurrency:
   group: black-box-${{ github.ref }}
@@ -28,11 +24,13 @@ jobs:
     name: Black box suite (${{ github.sha }})
     runs-on: ${{ vars.BLACK_BOX_RUNNER || vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 30
+    permissions:
+      contents: read
     env:
       E2E_SOURCE_SHA: ${{ github.sha }}
       E2E_RUN_ID: ${{ github.run_id }}-${{ github.run_attempt }}
       E2E_WORKERS: "1"
-      BLACK_BOX_SCENARIO: ${{ inputs.scenario || '' }}
+      BLACK_BOX_SCENARIO: ${{ inputs.scenario }}
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
