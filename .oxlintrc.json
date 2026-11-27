@@ -56,7 +56,6 @@
       "error",
       {
         "sharedFeatures": ["core", "api"],
-        "sharedRoles": ["black-box-tests"],
         "compositionFiles": [
           "features/core/live/index.ts",
           "features/core/tests/index.ts",
@@ -158,7 +157,7 @@
           "utils",
           "scripts",
           "workers",
-          "black-box-tests"
+          "screens"
         ],
         "rolesByFeature": {
           "core": [
@@ -291,7 +290,7 @@
     "testing/black-box-tests": [
       "error",
       {
-        "fixtureFile": "features/core/black-box-tests/black-box-test.ts",
+        "fixtureFile": "features/core/tests/browser/browser-test.ts",
         "screensFile": "features/core/tests/browser/screens.ts",
         "exemptFiles": ["features/core/tests/browser/"]
       }
@@ -377,7 +376,6 @@
         "client/src/**/*.test.tsx",
         "client/src/features/core/tests/full-application.ts",
         "client/src/features/core/tests/global-setup.ts",
-        "client/src/features/core/black-box-tests/black-box-test.ts",
         "client/src/features/core/tests/browser/*.ts"
       ],
       "rules": {

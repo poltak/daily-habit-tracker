@@ -1,6 +1,6 @@
 /**
- * Lint rules for the UI Logic integration tests and the black box tests
- * described in docs/agents/testing.md. They use the standard ESLint rule API,
+ * Lint rules for the UI Logic integration tests, the black box tests, and the
+ * screen captures described in docs/agents/testing.md. They use the standard ESLint rule API,
  * like the architecture and stack plugins.
  */
 import {
@@ -34,7 +34,8 @@ const TEST_DOUBLES = [
 const TEST_FUNCTIONS = ["it", "test", "describe"];
 
 const BLACK_BOX_DOC = "See docs/agents/testing.md (Black box tests)";
-const BLACK_BOX_ROLE = "black-box-tests";
+const SCREENS_DOC = "See docs/agents/ui-screens.md";
+const SCREENS_ROLE = "screens";
 const ACCESSIBLE_LOCATOR_METHODS = [
   "getByRole",
   "getByLabel",
@@ -97,25 +98,12 @@ function e2eKind(
 const GLOBAL_FETCH_HOSTS = new Set(["globalThis", "window", "self"]);
 
 /**
- * A `*.spec.ts` file is a black box test, unless the options exempt it. A
- * `*-page-object.ts` file is a page object. A `*.screens.ts` file takes the
- * screenshots of the UI review. It checks nothing, so it may seed rows through
- * the API, but only with the screens helper.
+ * A `*.screens.ts` file takes the screenshots of the UI review. It checks
+ * nothing, so it may seed rows through the API, but only with the screens
+ * helper.
  */
-function blackBoxKind(
-  file: FileDescription,
-): "test" | "screens" | "pageObject" | null {
-  if (/\.spec\.[cm]?[jt]sx?$/.test(file.file)) {
-    return "test";
-  }
-  if (/\.screens\.[cm]?[jt]sx?$/.test(file.file)) {
-    return "screens";
-  }
-  if (file.base.endsWith("-page-object")) {
-    return "pageObject";
-  }
-  return null;
-}
+const isScreensFile = (file: FileDescription) =>
+  /\.screens\.[cm]?[jt]sx?$/.test(file.file);
 
 /** UI Logic and its LogicPlugins live in a feature's `ui/` directory. */
 function isUiLogic(file: FileDescription | null): file is FileDescription {
@@ -264,25 +252,25 @@ const blackBoxTests: Rule<TestingOptions> = {
     type: "problem",
     docs: {
       description:
-        "Black box actions and outcomes use the client; unrelated prerequisites may use trusted APIs.",
+        "Black box scenarios in testing/e2e/ use only the client, and screen captures live in screens/ and use the browser test fixture.",
     },
     schema: [{ type: "object" }],
     messages: {
       location:
-        "Black box tests and page objects live in a feature's black-box-tests/ directory. " +
-        BLACK_BOX_DOC +
+        "A screens file (*.screens.ts) lives in a feature's screens/ directory. " +
+        SCREENS_DOC +
         ".",
       folder:
-        "A black-box-tests/ directory holds only black box tests (*.spec.ts), page objects (*-page-object.ts), and screens (*.screens.ts). Put another test beside the file that it tests. " +
-        BLACK_BOX_DOC +
+        "A screens/ directory holds only screens files (*.screens.ts). Put another file in the directory of its role. " +
+        SCREENS_DOC +
         ".",
       fixture:
-        "A black box test must take `test` from {{fixture}}, so that each test gets its own backend. " +
-        BLACK_BOX_DOC +
+        "A screens file must take `test` from {{fixture}}, so that each capture gets its own backend. " +
+        SCREENS_DOC +
         ".",
       import:
-        "A black box test or page object must not import '{{source}}'. Use the black box fixture, shared locators, or server/testing for trusted prerequisite setup. " +
-        BLACK_BOX_DOC +
+        "A screens file must not import '{{source}}'. Use the browser test fixture and the screens helper. " +
+        SCREENS_DOC +
         ".",
       check:
         "A page object does not check. The test checks with `expect`, and a step that must wait uses `waitFor()`. " +
@@ -423,6 +411,9 @@ const blackBoxTests: Rule<TestingOptions> = {
       };
     }
 
+    // Outside testing/e2e/, the rule checks only the screen captures. A
+    // project can keep old Playwright specs and page objects in a feature's
+    // black-box-tests/ directory, and the rule leaves them alone.
     const file = describeFile(filename);
     const fixture = options.fixtureFile ?? "";
     const screensHelper = options.screensFile ?? "";
@@ -433,9 +424,8 @@ const blackBoxTests: Rule<TestingOptions> = {
     ) {
       return {};
     }
-    const kind = blackBoxKind(file);
-    if (!kind) {
-      return file.role === BLACK_BOX_ROLE
+    if (!isScreensFile(file)) {
+      return file.role === SCREENS_ROLE
         ? {
             Program(node) {
               context.report({ node, messageId: "folder" });
@@ -448,18 +438,15 @@ const blackBoxTests: Rule<TestingOptions> = {
     let reportedFixture = false;
     return {
       Program(node) {
-        if (file.role !== BLACK_BOX_ROLE) {
+        if (file.role !== SCREENS_ROLE) {
           context.report({ node, messageId: "location" });
         }
       },
       ...importVisitors((node, source, names) => {
         if (source === "@playwright/test") {
-          if (kind !== "pageObject" && (names ?? []).includes("test")) {
+          if ((names ?? []).includes("test")) {
             context.report({ node, messageId: "fixture", data: { fixture } });
             reportedFixture = true;
-          }
-          if (kind === "pageObject" && (names ?? []).includes("expect")) {
-            context.report({ node, messageId: "check" });
           }
           return;
         }
@@ -471,17 +458,7 @@ const blackBoxTests: Rule<TestingOptions> = {
           }
           return;
         }
-        if (described && blackBoxKind(described) === "pageObject") {
-          return;
-        }
-        if (kind === "test" && source === "server/testing") {
-          return;
-        }
-        if (
-          kind === "screens" &&
-          described &&
-          isListed(described, [screensHelper])
-        ) {
+        if (described && isListed(described, [screensHelper])) {
           return;
         }
         context.report({ node, messageId: "import", data: { source } });
@@ -501,7 +478,7 @@ const blackBoxTests: Rule<TestingOptions> = {
         }
       },
       "Program:exit"(node) {
-        if (kind !== "pageObject" && !usesFixture && !reportedFixture) {
+        if (!usesFixture && !reportedFixture) {
           context.report({ node, messageId: "fixture", data: { fixture } });
         }
       },

@@ -1,5 +1,5 @@
 import { expect } from "@playwright/test";
-import { test } from "../../black-box-tests/black-box-test.js";
+import { test } from "./browser-test.js";
 import { serveCossCssPage } from "./coss-css-page.js";
 
 test.use({ authenticated: false });

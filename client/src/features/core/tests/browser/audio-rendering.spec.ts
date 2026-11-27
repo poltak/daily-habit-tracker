@@ -1,5 +1,5 @@
 import { expect } from "@playwright/test";
-import { test } from "../../black-box-tests/black-box-test.js";
+import { test } from "./browser-test.js";
 
 test("live audio sleeps when paused or off screen and limits reduced-motion paints", async ({
   page,

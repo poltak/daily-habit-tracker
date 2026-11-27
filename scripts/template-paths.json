@@ -28,6 +28,7 @@
     ".agents/skills/remove-example/",
     ".claude/skills/remove-example",
     "client/src/features/core/black-box-tests/errors*",
+    "client/src/features/core/screens/errors.screens.ts",
     "client/src/features/core/tests/errors-retry.test.ts"
   ],
   "projectOwned": [
@@ -320,6 +321,10 @@
     "docs/agents/recipes/route-classes.md",
     "docs/agents/ui-screens.md",
     "client/src/features/component-library/",
+    "client/src/features/core/tests/browser/component-library.spec.ts",
+    "client/src/features/core/tests/browser/component-library-page-object.ts",
+    "client/src/features/core/tests/browser/containers.spec.ts",
+    "client/src/features/core/tests/browser/sortable-list.spec.ts",
     "client/src/features/core/logic/",
     "client/src/features/core/ui/frontend-app-context.tsx",
     "client/src/features/core/ui/global-logic*",

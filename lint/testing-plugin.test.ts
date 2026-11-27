@@ -98,40 +98,28 @@ test("keeps UI Logic tests on the full application fixture", async (context) => 
   ]);
 });
 
-test("allows accessible client locators and API setup while keeping the black box fixture", async (context) => {
+test("checks only the screen captures outside testing/e2e/, and leaves old Playwright specs alone", async (context) => {
   const fixture =
-    'import { test } from "../../core/black-box-tests/black-box-test.js";\n';
+    'import { test } from "../../core/tests/browser/browser-test.js";\n';
   const problems = await lint(context, {
-    "client/src/features/core/black-box-tests/black-box-test.ts":
+    "client/src/features/core/tests/browser/browser-test.ts":
       "export const test = () => undefined;\n",
-    "client/src/features/auth/black-box-tests/sign-in-page-object.ts":
-      'import type { Page } from "@playwright/test";\nexport const signInPage = (page: Page) => page.getByRole("heading");\n',
-    "client/src/features/notes/black-box-tests/notes-page-object.ts":
-      'import type { Page } from "@playwright/test";\nexport const notesPage = (page: Page) => ({\n  note: (title: string) => page.getByRole("listitem").filter({ hasText: title }),\n  open: () => page.getByRole("heading", { name: "Edit note" }).waitFor(),\n});\n',
-    // A workflow can cross features, so a test may use the page objects of
-    // another feature.
-    "client/src/features/notes/black-box-tests/notes.spec.ts":
-      'import { expect } from "@playwright/test";\n' +
-      fixture +
-      'import { signInPage } from "../../auth/black-box-tests/sign-in-page-object.js";\nimport { notesPage } from "./notes-page-object.js";\nexport const check = (page: never) => [test, signInPage(page), expect(notesPage(page).note("A"))];\n',
-    "client/src/features/markup/black-box-tests/markup-page-object.ts":
-      'import { expect, type Page } from "@playwright/test";\nexport const find = (page: Page) => [expect, page.locator(".note"), page.getByTestId("note")];\n',
+    "client/src/features/notes/screens/notes.screens.ts":
+      fixture + "export const run = [test];\n",
+    // A project can keep its old specs and page objects. The rule does not
+    // read them, so they can use markup, routes, and fixed waits.
     "client/src/features/finds/black-box-tests/finds.spec.ts":
-      fixture +
-      'export const steps = (page: never) => [test, page.getByRole("button"), page.route("**", () => undefined), page.waitForTimeout(100)];\n',
-    "client/src/features/calls/black-box-tests/calls.spec.ts":
-      fixture +
-      'import { createTestBackend } from "server/testing";\n' +
-      "export const setupBackend = createTestBackend;\n" +
-      'export const seed = (page: never) => [test, page.request.post("/api/notes")];\nexport const run = async ({ request }: never) => request;\n',
-    "client/src/features/plain/black-box-tests/plain.spec.ts":
-      'import { test } from "@playwright/test";\nimport { PlainLogic } from "../ui/plain-logic.js";\nexport const uses = [test, PlainLogic];\n',
+      'import { test } from "@playwright/test";\nexport const steps = (page: never) => [test, page.locator(".note"), page.route("**", () => undefined), page.waitForTimeout(100)];\n',
+    "client/src/features/markup/black-box-tests/markup-page-object.ts":
+      'import { expect, type Page } from "@playwright/test";\nexport const find = (page: Page) => [expect, page.locator(".note")];\n',
     "client/src/features/placed/ui/placed-page-object.ts":
       "export const placed = true;\n",
-    "client/src/features/mixed/black-box-tests/helpers.ts":
+    "client/src/features/mixed/screens/helpers.ts":
       "export const helper = true;\n",
-    "client/src/features/mixed/black-box-tests/mixed.test.ts":
-      "export const unit = true;\n",
+    "client/src/features/moved/ui/moved.screens.ts":
+      fixture + "export const run = [test];\n",
+    "client/src/features/plain/screens/plain.screens.ts":
+      'import { test } from "@playwright/test";\nimport { PlainLogic } from "../ui/plain-logic.js";\nexport const uses = [test, PlainLogic];\n',
     // The build checks may answer a request themselves, so they are exempt.
     "client/src/features/core/tests/browser/built-app.spec.ts":
       'import { test } from "@playwright/test";\nexport const answer = (page: never) => [test, page.route("**", () => undefined)];\n',
@@ -139,18 +127,15 @@ test("allows accessible client locators and API setup while keeping the black bo
       'import { test } from "@playwright/test";\nexport const answer = (page: never) => [test, page.route("**", () => undefined)];\n',
   });
 
-  assert.deepEqual(problems, [
-    "client/src/features/finds/black-box-tests/finds.spec.ts: testing(black-box-tests)",
-    "client/src/features/finds/black-box-tests/finds.spec.ts: testing(black-box-tests)",
-    "client/src/features/markup/black-box-tests/markup-page-object.ts: testing(black-box-tests)",
-    "client/src/features/markup/black-box-tests/markup-page-object.ts: testing(black-box-tests)",
-    "client/src/features/markup/black-box-tests/markup-page-object.ts: testing(black-box-tests)",
-    "client/src/features/mixed/black-box-tests/helpers.ts: testing(black-box-tests)",
-    "client/src/features/mixed/black-box-tests/mixed.test.ts: testing(black-box-tests)",
-    "client/src/features/placed/ui/placed-page-object.ts: testing(black-box-tests)",
-    "client/src/features/plain/black-box-tests/plain.spec.ts: testing(black-box-tests)",
-    "client/src/features/plain/black-box-tests/plain.spec.ts: testing(black-box-tests)",
-  ]);
+  assert.deepEqual(
+    problems.filter((problem) => problem.endsWith("testing(black-box-tests)")),
+    [
+      "client/src/features/mixed/screens/helpers.ts: testing(black-box-tests)",
+      "client/src/features/moved/ui/moved.screens.ts: testing(black-box-tests)",
+      "client/src/features/plain/screens/plain.screens.ts: testing(black-box-tests)",
+      "client/src/features/plain/screens/plain.screens.ts: testing(black-box-tests)",
+    ],
+  );
 });
 
 const spec = (body: string) =>
