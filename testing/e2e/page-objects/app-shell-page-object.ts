@@ -14,7 +14,6 @@ export class AppShellPageObject {
     await this.#app.open("/");
   }
 
-  /** Opens an address as a link from outside the app does. */
   async openAddress(address: string): Promise<void> {
     await this.#app.open(address);
   }

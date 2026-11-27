@@ -1,7 +1,6 @@
 import type { WebApp } from "@e2e-dev/web";
 import type { Locator, Screen } from "e2e";
 
-/** The notes list, its add form, and the edit page of one note. */
 export class NotesPageObject {
   readonly #app: WebApp;
   readonly #screen: Screen;
@@ -126,7 +125,6 @@ export class NotesPageObject {
     await this.heading.waitFor();
   }
 
-  /** The top edge of an element, in pixels from the top of the window. */
   async topOf(target: Locator): Promise<number | null> {
     const box = await target.boundingBox();
     return box?.y ?? null;

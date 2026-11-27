@@ -161,10 +161,8 @@ export async function signInAsOwner(
 
 const API_REQUESTS = "**/api/**";
 
-/**
- * Makes each API request fail as a lost connection does, until `goOnline`.
- * The page and its assets stay loaded, as they do when a network drops.
- */
+// Aborting only API requests leaves the page and its assets loaded, as a lost
+// connection does.
 export async function goOffline(browser: Browser): Promise<void> {
   await browser.route(API_REQUESTS, (route) => route.abort());
 }
@@ -173,10 +171,6 @@ export async function goOnline(browser: Browser): Promise<void> {
   await browser.unroute(API_REQUESTS);
 }
 
-/**
- * Holds the next dismissal of a tracked error, and then fails it with a
- * server error. The returned function releases the held request.
- */
 export async function holdFailedErrorDismissal(
   browser: Browser,
 ): Promise<() => void> {

@@ -17,7 +17,6 @@ beforeEach(async ({ app, browser }) => {
   await signInAsOwner(app, browser);
 });
 
-/** Makes one request fail without a connection, and shows its toast. */
 async function failRequestOffline({
   app,
   browser,

@@ -84,8 +84,6 @@ export const featureBoundaries: Rule<ArchitectureOptions> = {
     }
 
     const shared = options.sharedFeatures ?? [];
-    // A file of a shared role, such as a test that follows a workflow across
-    // features, may import the same role of each feature.
     const sharedRoles = [
       ...(options.sharedRoles ?? []),
       ...projectOptions.sharedRoles,

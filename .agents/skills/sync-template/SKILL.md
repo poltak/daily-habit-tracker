@@ -104,10 +104,33 @@ The checker rejects the old layout. It does not load arbitrary registry paths.
 
 When a template commit removes `client/src/features/*/black-box-tests/`, or
 `check:black-box-coverage` stops on a `"legacy"` entry, ask the person if the
-project keeps its old Playwright specs for a time. Then follow
-[old black box tests of a project](../../../docs/agents/sync.md#old-black-box-tests-of-a-project).
-A project that keeps no old spec removes each `"legacy"` entry, or marks it
-`"unstable"` with a beads issue.
+project keeps its old Playwright specs for a time. A project that keeps no old
+spec removes each `"legacy"` entry from `testing/e2e/black-box-coverage.json`
+or marks it `"unstable"` with a beads issue.
+
+When the person keeps old Playwright specs:
+
+1. Ask the person to take the old directories over before `apply` reaches the
+   template commit that removed them:
+   ```sh
+   pnpm run template:sync own "client/src/features/*/black-box-tests/**" -- "<reason>"
+   ```
+   The sync keeps the old files and adds the moved files at their new paths.
+2. Delete the old copies of the moved files: each `*.screens.ts` file and
+   `client/src/features/component-library/black-box-tests/`. Update each kept
+   spec to import `test` from `core/tests/browser/browser-test.ts`, add any
+   needed project fixture such as `failDismissal` to `browser-test.ts`, and
+   delete `core/black-box-tests/black-box-test.ts`.
+3. Ask the person to add `"roles": ["black-box-tests"]` and
+   `"sharedRoles": ["black-box-tests"]` to `lint.project.json`.
+4. Remove each `"legacy"` entry from `testing/e2e/black-box-coverage.json` or
+   mark it `"unstable"` with a beads issue.
+5. Keep `client/playwright.config.ts` rooted at `src/features` so
+   `pnpm run test:browser` continues to run the old specs alongside the build
+   checks.
+
+See [old black box tests of a project](../../../docs/agents/sync.md#old-black-box-tests-of-a-project)
+for the system facts behind these steps.
 
 ## Resolve a conflict
 

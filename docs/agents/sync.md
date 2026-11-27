@@ -272,48 +272,34 @@ first.
 ### Old black box tests of a project
 
 The template removed its Playwright black box specs from
-`client/src/features/*/black-box-tests/`, with the `legacy` status of
+`client/src/features/*/black-box-tests/` and the `legacy` status of
 `testing/e2e/black-box-coverage.json`. Its black box tests are now only in
-`testing/e2e/scenarios/`. The template moved the other files of those
-directories: the fixture to `client/src/features/core/tests/browser/browser-test.ts`,
-each `*.screens.ts` file to its feature's `screens/`, and the component
-library specs to `core/tests/browser/`.
+`testing/e2e/scenarios/`. The template moved the Playwright fixture to
+`client/src/features/core/tests/browser/browser-test.ts`, each `*.screens.ts`
+file to its feature's `screens/`, and the component library specs to
+`core/tests/browser/`.
 
-A project that migrated its own specs takes these changes as they are. A
-project that keeps its old specs for a time does these steps:
+A project that keeps its old Playwright specs for a time runs them outside the
+template's black box coverage check:
 
-1. Ask the person to take the old directories over, before `apply` reaches
-   the template commit that removed them:
-   `pnpm run template:sync own "client/src/features/*/black-box-tests/**" -- "<reason>"`.
-   The sync then keeps the old files, and adds the moved files at their new
-   paths.
-2. Delete the old copies of the moved files: each `*.screens.ts` file and
-   `client/src/features/component-library/black-box-tests/`. Change each old
-   spec to take `test` from `core/tests/browser/browser-test.ts`, and delete
-   the old `core/black-box-tests/black-box-test.ts`. The old fixture imports
-   `server/testing`, and lint allows that import only in
-   `core/tests/browser/`. `browser-test.ts` is starter code, so the project
-   can add a fixture that its specs need, such as `failDismissal`.
-3. Ask the person to add `"roles": ["black-box-tests"]` and
-   `"sharedRoles": ["black-box-tests"]` to `lint.project.json`. The template
-   does not allow the directory, and its page objects import across features.
-   The `testing/black-box-tests` rule does not read a spec or page object
-   outside `testing/e2e/`, so no other lint change is necessary. A project
-   that wants stricter rules for them adds a second oxlint run, as
-   [Lint rules of a project](#lint-rules-of-a-project) says.
-4. Remove each `"legacy"` workflow from the manifest, or mark it `"unstable"`
-   with a beads issue. `check:black-box-coverage` stops on a `legacy` entry,
-   and it reads no spec. Old specs therefore give 0% coverage, and the
-   feature shows as missing until it has scenarios.
-5. `pnpm run test:browser` still runs each `*.spec.ts` under
-   `client/src/features/`, so the old specs run with the build checks.
+- `pnpm run test:browser` still runs every `*.spec.ts` under
+  `client/src/features/`.
+- `check:black-box-coverage` ignores `black-box-tests/` directories and stops
+  on `"legacy"` manifest entries, so old specs count for 0% coverage.
+- `testing/black-box-tests` checks only `testing/e2e/` and `screens/`, so it
+  ignores old specs and page objects once `lint.project.json` lists
+  `"black-box-tests"` in `roles` and `sharedRoles`.
+- `browser-test.ts` is starter code, and lint allows `server/testing` imports
+  only in `core/tests/browser/`.
+
+The `sync-template` skill gives the sync procedure for projects that keep old
+Playwright specs.
 
 The project owns `.github/workflows/black-box-schedule.yml`, which calls the
-template's `black-box-suite.yml`. Change its `cron` line to run the suite at
-another time, or delete the file to stop the scheduled runs. Keep the
-`permissions` of its job, because the suite's `notify` job needs
-`issues: write`. Do not add a `concurrency` group to it, because the suite
-has one.
+template's `black-box-suite.yml`. The schedule file can change its `cron` line
+or be deleted to stop scheduled runs. Its job needs `contents: read` and
+`issues: write` for the suite's `notify` job, and no `concurrency` group
+because the suite declares one.
 
 ### Rename of the workspace roots
 

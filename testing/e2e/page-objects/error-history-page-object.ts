@@ -1,6 +1,5 @@
 import type { Locator, Screen } from "e2e";
 
-/** The error history dialog, its toasts, and its count in the sidebar. */
 export class ErrorHistoryPageObject {
   readonly #screen: Screen;
 
