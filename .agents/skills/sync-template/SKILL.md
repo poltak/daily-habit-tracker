@@ -100,6 +100,15 @@ format. Move their source from
 root `registry.json` and `core/ui/registry/`. Run `pnpm run check:registry`.
 The checker rejects the old layout. It does not load arbitrary registry paths.
 
+## Old black box tests
+
+When a template commit removes `client/src/features/*/black-box-tests/`, or
+`check:black-box-coverage` stops on a `"legacy"` entry, ask the person if the
+project keeps its old Playwright specs for a time. Then follow
+[old black box tests of a project](../../../docs/agents/sync.md#old-black-box-tests-of-a-project).
+A project that keeps no old spec removes each `"legacy"` entry, or marks it
+`"unstable"` with a beads issue.
+
 ## Resolve a conflict
 
 `apply` names the template commit and the files. `git show <commit>` shows

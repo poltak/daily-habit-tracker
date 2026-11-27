@@ -16,7 +16,9 @@ evidence. Use `pnpm run pr:ready evidence` to check that evidence. Pending
 evidence is not a failure to repair with a local browser run. When `pr:ready`
 or the sticky PR comment warns about missing or `unstable` black box coverage
 or an open `black-box-failure` issue on `main`, surface that warning to the
-user without blocking the PR.
+user without blocking the PR. When `check:black-box-coverage` stops on a `"legacy"`
+entry, the project still has an entry that the template removed. Tell the
+user, and follow the `sync-template` skill.
 
 Run `pnpm run pr:ship` (or `swamp workflow run pr-ship`) in the PR's checkout.
 It stops at the first failure, and its last message says what to do. It runs

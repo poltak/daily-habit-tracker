@@ -85,8 +85,9 @@ feature must be added to.
     pnpm run check
     ```
     Pull request CI runs the browser build checks and live-start check on
-    Railway. The full black box suite runs on a daily schedule in
-    `.github/workflows/black-box.yml`. Do not require a full local browser run.
+    Railway. The full black box suite runs on the schedule of
+    `.github/workflows/black-box-schedule.yml`. Do not require a full local
+    browser run.
 
 ## Gotchas
 

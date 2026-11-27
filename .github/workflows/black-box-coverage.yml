@@ -3,7 +3,7 @@ name: Black box coverage
 # Analyzes PR black box coverage using scripts from the trusted base branch
 # with read-only permissions, then posts or updates one sticky PR alert from
 # GitHub's hosted runner. Never executes PR-head code with write permissions.
-# Missing, unstable, or legacy items never fail CI; only an invalid manifest fails.
+# Missing or unstable items never fail CI; only an invalid manifest fails.
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]

@@ -22,10 +22,20 @@ The policy is in [testing](../testing.md). These decisions explain the boundarie
   coverage is tracked by named workflow in the project-owned manifest
   `testing/e2e/black-box-coverage.json` rather than enforced as a hard CI
   failure on unstable work. `check:black-box-coverage` fails only on an
-  invalid manifest or broken scenario path, while missing features, `unstable`
-  workflows, and remaining legacy Playwright specs emit prominent CI warnings
-  and sticky PR alerts so coverage gaps and legacy migrations stay visible
-  without slowing rapid iteration.
+  invalid manifest or broken scenario path, while missing features and
+  `unstable` workflows emit prominent CI warnings and sticky PR alerts so
+  coverage gaps stay visible without slowing rapid iteration.
+- The template removed its old Playwright black box specs, their mutation
+  script, and the `legacy` status of the manifest. Each workflow that they
+  covered now has a scenario in `testing/e2e/scenarios/`. Two suites of the
+  same workflows doubled the upkeep, and a `legacy` entry counted a spec that
+  a rewrite could break as coverage. A project can keep its own old specs
+  outside the manifest. They then count for nothing in the coverage.
+- The template owns the suite (`black-box-suite.yml`, a reusable workflow),
+  and each project owns its schedule (`black-box-schedule.yml`). A project can
+  change when the suite runs, or stop the scheduled runs, without a change to
+  a file from the template. The template runs the suite two days a week to
+  limit its CI minutes, and `start-project` gives a new project a daily run.
 - File pairing and numeric code-coverage quotas for unit and integration tests
   reward execution without useful assertions. Keep Vitest coverage reports as
   diagnostic information. Preserve existing useful tests, but require no unit
@@ -75,11 +85,12 @@ The policy is in [testing](../testing.md). These decisions explain the boundarie
   cross-origin cookies, route loading, and error boundaries.
 - Recurring browser execution is CI-first on Railway. Pull requests run the
   fast specialized browser build checks and live-start check. The full black
-  box suite runs on a daily schedule and manual dispatch in
-  `.github/workflows/black-box.yml` on Railway (read-only), with a GitHub
+  box suite runs on the project's schedule and on manual dispatch in
+  `.github/workflows/black-box-suite.yml` on Railway (read-only), with a GitHub
   runner follow-up job that opens or updates one tracking issue (with an agent
   fix prompt) on failure and closes it on recovery. This keeps PRs fast and
-  limits CI compute cost while catching full-suite drift within a day.
+  limits CI compute cost while catching full-suite drift within a day in a
+  project.
   Local browser debugging stays optional, not a development, PR, or sync
   prerequisite. Draft publication and mechanical finalization precede
   current-head remote browser proof. A later source commit invalidates earlier

@@ -92,30 +92,30 @@ needs one:
 
 ## Where to start reading the code
 
-| To understand                                          | Start at                                                                                                  |
-| ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------- |
-| How the backend is assembled                           | `server/src/features/core/compose-app.ts`, `…/core/types.ts`                                              |
-| Live and test backend setup                            | `server/src/features/core/live/`, `…/core/tests/`                                                         |
-| Backend routes and startup                             | `server/src/features/core/server/`                                                                        |
-| Errors and request validation                          | `server/src/features/core/errors/`, `…/core/handlers/`                                                    |
-| How the frontend is assembled                          | `client/src/main.tsx`, `client/src/features/core/`                                                        |
-| Stock coss parts and the theme                         | `client/src/features/core/ui/coss/`, `…/core/ui/theme.css`, `…/component-library/`                        |
-| Pages and routing                                      | `client/src/features/core/ui/routes.tsx`                                                                  |
-| Calling the backend                                    | `client/src/features/api/client/`                                                                         |
-| Logic and events                                       | `common/src/features/core/`                                                                               |
-| Logging and Core Services                              | `common/src/features/core/services/`, `client/src/features/core/services/`                                |
-| Request log and request IDs                            | `server/src/features/core/handlers/`, `…/core/server/`                                                    |
-| A complete backend feature                             | `server/src/features/health/`                                                                             |
-| The architecture lint rules and their options          | `lint/`, `.oxlintrc.json`, `lint.project.json`                                                            |
-| How a project takes template changes                   | `scripts/sync-template.ts`, `workflows/`                                                                  |
-| What stops an edit of a file from the template         | `.agents/hooks/guard-template-owned-files.ts`, `scripts/check-template-owned-files.ts`                    |
-| What runs a project's own agent hooks                  | `.agents/hooks/run-project-hooks.ts`, `docs/agents/project-hooks.md`                                      |
-| What tells an agent that a command was slow            | `.agents/hooks/warn-slow-commands.ts`                                                                     |
-| The test fixture                                       | `client/src/features/core/tests/full-application.ts`                                                      |
-| The build checks in a real browser                     | `client/src/features/core/tests/browser/built-app.spec.ts`                                                |
-| The E2E black box fixtures, page objects, and manifest | `testing/e2e/fixtures.ts`, `testing/e2e/page-objects/`, `testing/e2e/black-box-coverage.json`             |
-| Legacy black box fixture and specs                     | `client/src/features/core/black-box-tests/black-box-test.ts`, `client/src/features/auth/black-box-tests/` |
-| The eval harness and the model service                 | `server/src/features/core/evals/`, `…/core/scripts/eval-command.ts`, `…/ai/services/`                     |
+| To understand                                          | Start at                                                                                           |
+| ------------------------------------------------------ | -------------------------------------------------------------------------------------------------- |
+| How the backend is assembled                           | `server/src/features/core/compose-app.ts`, `…/core/types.ts`                                       |
+| Live and test backend setup                            | `server/src/features/core/live/`, `…/core/tests/`                                                  |
+| Backend routes and startup                             | `server/src/features/core/server/`                                                                 |
+| Errors and request validation                          | `server/src/features/core/errors/`, `…/core/handlers/`                                             |
+| How the frontend is assembled                          | `client/src/main.tsx`, `client/src/features/core/`                                                 |
+| Stock coss parts and the theme                         | `client/src/features/core/ui/coss/`, `…/core/ui/theme.css`, `…/component-library/`                 |
+| Pages and routing                                      | `client/src/features/core/ui/routes.tsx`                                                           |
+| Calling the backend                                    | `client/src/features/api/client/`                                                                  |
+| Logic and events                                       | `common/src/features/core/`                                                                        |
+| Logging and Core Services                              | `common/src/features/core/services/`, `client/src/features/core/services/`                         |
+| Request log and request IDs                            | `server/src/features/core/handlers/`, `…/core/server/`                                             |
+| A complete backend feature                             | `server/src/features/health/`                                                                      |
+| The architecture lint rules and their options          | `lint/`, `.oxlintrc.json`, `lint.project.json`                                                     |
+| How a project takes template changes                   | `scripts/sync-template.ts`, `workflows/`                                                           |
+| What stops an edit of a file from the template         | `.agents/hooks/guard-template-owned-files.ts`, `scripts/check-template-owned-files.ts`             |
+| What runs a project's own agent hooks                  | `.agents/hooks/run-project-hooks.ts`, `docs/agents/project-hooks.md`                               |
+| What tells an agent that a command was slow            | `.agents/hooks/warn-slow-commands.ts`                                                              |
+| The test fixture                                       | `client/src/features/core/tests/full-application.ts`                                               |
+| The build checks in a real browser                     | `client/src/features/core/tests/browser/built-app.spec.ts`                                         |
+| The E2E black box fixtures, page objects, and manifest | `testing/e2e/fixtures.ts`, `testing/e2e/page-objects/`, `testing/e2e/black-box-coverage.json`      |
+| The Playwright fixture of the build checks and screens | `client/src/features/core/tests/browser/browser-test.ts`, `client/src/features/<feature>/screens/` |
+| The eval harness and the model service                 | `server/src/features/core/evals/`, `…/core/scripts/eval-command.ts`, `…/ai/services/`              |
 
 ### The model feature
 

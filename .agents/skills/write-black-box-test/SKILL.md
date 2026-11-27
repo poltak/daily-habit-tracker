@@ -9,9 +9,10 @@ Read `docs/agents/testing.md` ("Black box tests") before you start. Black box
 tests are decoupled from internal code so a project can be refactored or
 rewritten against the suite. New workflows live in `testing/e2e/scenarios/`,
 their shared page objects live in `testing/e2e/page-objects/`, and prerequisite
-setup lives in `testing/e2e/fixtures.ts`. Preserve useful legacy Playwright
-cases and specialized build checks without duplicating them. The root
-`e2e.config.ts` forwards to `testing/e2e/e2e.config.ts`.
+setup lives in `testing/e2e/fixtures.ts`. Keep the specialized Playwright
+build checks in `client/src/features/core/tests/browser/`, and do not repeat
+their cases in a scenario. The root `e2e.config.ts` forwards to
+`testing/e2e/e2e.config.ts`.
 
 ## Define the user-visible specification
 
@@ -59,6 +60,9 @@ functional bug fix.
    Wait for an observable condition, never `waitForTimeout`. Keep actions and
    assertions deterministic, with no hardcoded calendar dates unless the clock
    is fixed.
+   The E2E engine does not read the value of a password field, so check the
+   outcome of the next step instead. For a lost connection, use `goOffline()`
+   and `goOnline()` from `testing/e2e/fixtures.ts`.
 3. Update `testing/e2e/black-box-coverage.json` under the feature's `workflows`
    object to mark each covered workflow `covered` with its
    `testing/e2e/scenarios/*.e2e.ts` file paths, and close any beads issue that
@@ -80,6 +84,6 @@ pnpm run test:e2e:mutate testing/e2e/scenarios/<workflow>.e2e.ts --find '.toCont
 
 For a functional bug fix that needs remote historical and mutation proof,
 publish the branch and dispatch `e2e-proof.yml` as `docs/agents/ci.md`
-("Focused regression proof") describes. The default recurring full suite runs
-daily at 00:00 UTC and on manual dispatch in `.github/workflows/black-box.yml`
-on Railway.
+("Focused regression proof") describes. The recurring full suite runs on
+Railway on the schedule of `.github/workflows/black-box-schedule.yml`, and on
+manual dispatch.

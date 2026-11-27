@@ -5,7 +5,8 @@ name: CI
 #
 # Drafts run browser build checks and live-start verification before readiness.
 # The other checks also run when the person marks the pull request ready.
-# The full E2E black box suite runs on a daily schedule in black-box.yml.
+# The full E2E black box suite is in black-box-suite.yml, and the project's
+# black-box-schedule.yml runs it on a schedule.
 on:
   push:
     branches: [main]

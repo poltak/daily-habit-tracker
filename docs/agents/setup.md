@@ -341,7 +341,7 @@ and retention rules. The logger keeps diagnostic output separate.
 | `pnpm --filter client dev`            | Start only the frontend dev server.                 |
 | `pnpm --filter client test`           | Run the frontend unit and application projects.     |
 | `pnpm run test:feature <path>`        | Build, then run the app tests in one path.          |
-| `pnpm run test:browser`               | Run the Playwright build checks and legacy specs.   |
+| `pnpm run test:browser`               | Run the Playwright build checks.                    |
 | `pnpm run test:browser:install`       | Download the browser for Playwright tests, once.    |
 | `pnpm run test:e2e`                   | Run the black box scenario suite with `@e2e-dev`.   |
 | `pnpm run test:e2e:install`           | Download the browser for E2E black box tests, once. |

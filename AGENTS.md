@@ -79,9 +79,9 @@ Read and follow @docs/agents/project/rules.md and @docs/agents/project/reversals
   so it stays visible in coverage warnings, and do not ask again while that
   issue stays open.
 - When `pnpm run check`, `pnpm run pr:ready`, or a pull request report warns
-  about missing or `unstable` black box coverage, remaining legacy Playwright
-  black box specs, or an open `black-box-failure` issue on `main`, tell the
-  person directly in your reply without blocking their task.
+  about missing or `unstable` black box coverage, or an open
+  `black-box-failure` issue on `main`, tell the person directly in your reply
+  without blocking their task.
 - A request to fix a functional bug includes a focused regression without a
   second testing opt-in. Reproduce the failure, add or update the check, fix
   the cause, and verify the affected case. Report blocked reproduction.
@@ -134,8 +134,10 @@ Read and follow @docs/agents/project/rules.md and @docs/agents/project/reversals
 - Run `pnpm run build` after changes to compiled code or package exports.
 - Recurring browser and E2E execution defaults to Railway CI. Pull requests
   run the specialized Playwright build checks and live-start check. The full
-  black box suite in `testing/e2e/scenarios/` runs daily at 00:00 UTC in
-  `.github/workflows/black-box.yml` and on manual dispatch. Local `pnpm run test:e2e`
+  black box suite in `testing/e2e/scenarios/` is in
+  `.github/workflows/black-box-suite.yml`. The project's
+  `.github/workflows/black-box-schedule.yml` runs it on a schedule (each day at
+  00:00 UTC in a new project) and on manual dispatch. Local `pnpm run test:e2e`
   runs (one scenario or the full suite) are available whenever someone wants
   to run them, but are not required for PR preparation or template sync.
 - Check `git status` before and after edits. Preserve changes unrelated to the task.

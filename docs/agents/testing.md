@@ -245,15 +245,16 @@ not require a full local browser run, though anyone can run `pnpm run test:e2e`
 locally (one scenario or the full suite) whenever useful.
 
 `pnpm run test:e2e` runs scenarios in `testing/e2e/scenarios/` through
-`@e2e-dev/web` and optional `@e2e-dev/mobile`. The full suite runs daily at
-00:00 UTC and on manual dispatch in `.github/workflows/black-box.yml`.
+`@e2e-dev/web` and optional `@e2e-dev/mobile`. The project's
+`black-box-schedule.yml` runs the full suite of `black-box-suite.yml` on a
+schedule (daily at 00:00 UTC in a new project) and on manual dispatch.
 `pnpm run test:e2e:proof` and `pnpm run test:e2e:mutate` run through the
 [focused CI workflow](ci.md#focused-regression-proof). The root `e2e.config.ts`
 forwards to `testing/e2e/e2e.config.ts`.
 
-`pnpm run test:browser` runs specialized Playwright build checks and legacy
-cases; PR CI runs `test:browser` and `test:live-start` before readiness. New
-product workflows belong in `testing/e2e/scenarios/`.
+`pnpm run test:browser` runs the Playwright build checks. PR CI
+runs `test:browser` and `test:live-start` before readiness. Product workflows
+belong in `testing/e2e/scenarios/`.
 
 ### Build checks
 
@@ -277,21 +278,21 @@ unstable or unsigned workflows marked `unstable` so they stay in warnings.
 to one of:
 
 - `workflows`: named workflows, each `covered` (existing
-  `testing/e2e/scenarios/*.e2e.ts` list), `legacy` (existing
-  `client/src/features/<feature>/black-box-tests/*.spec.ts` list awaiting
-  migration), or `unstable` (`issue` beads ID and optional `note`).
+  `testing/e2e/scenarios/*.e2e.ts` list) or `unstable` (`issue` beads ID and
+  optional `note`).
 - `status: "unstable"` with `issue` (whole feature still changing).
 - `status: "not-applicable"` with `reason` (internal UI folders such as `core`
   or `component-library`).
 
 `pnpm run check:black-box-coverage` runs in `pnpm run check` and CI. Invalid
-JSON, unknown fields, missing feature folders, or nonexistent scenario paths
-fail the check. Missing features, `unstable` items, and legacy Playwright
-`black-box-tests/*.spec.ts` files never fail CI; they emit warnings, a step
-summary, and a sticky PR comment (`.github/workflows/black-box-coverage.yml`:
-red `[!CAUTION]` for missing features, orange `[!WARNING]` for `unstable` or
-legacy items). Agents must report these warnings and open `black-box-failure`
-issues to the person.
+JSON, unknown fields, missing feature folders, nonexistent scenario paths, or
+a `legacy` status fail the check. Missing features and `unstable`
+items never fail CI; they emit warnings, a step summary, and a sticky PR
+comment (`.github/workflows/black-box-coverage.yml`: red `[!CAUTION]` for
+missing features, orange `[!WARNING]` for `unstable` items). Agents
+report these warnings and open `black-box-failure` issues to the person.
+[Sync](sync.md#old-black-box-tests-of-a-project) says how a project keeps
+old Playwright specs, which the check ignores.
 
 ### What each stable workflow covers
 
@@ -323,8 +324,8 @@ Leave timing races and redundant permutations to integration or unit tests.
   elements disappeared, wait for observable conditions instead of fixed delays,
   and keep business logic and persistence real.
 
-Legacy Playwright cases take `test` from
-`client/src/features/core/black-box-tests/black-box-test.ts` (`authenticated`
+Build checks and screen captures take `test` from
+`client/src/features/core/tests/browser/browser-test.ts` (`authenticated`
 defaults to true; `accountMode` selects `singleOwner` or `openSignUp`).
 
 ## The live start check
@@ -345,8 +346,8 @@ via `pnpm run check:black-box-coverage`.
   no test doubles or concurrent app tests.
 - `testing/black-box-tests`: black box boundaries in `testing/e2e/` (no app or
   server imports, no raw locators in scenarios, no `expect` in page objects,
-  no markup selectors, no `fetch()`, no fixed waits) and legacy
-  `black-box-tests/`. Build checks are exempt.
+  no markup selectors, no `fetch()`, no fixed waits), and screen captures in
+  `screens/`. Build checks are exempt.
 - `testing/no-fixed-date-in-expect`: clock-derived dates or a fixed clock in
   `*.spec.ts`, `*.api-spec.ts`, and `*.e2e.ts`.
 

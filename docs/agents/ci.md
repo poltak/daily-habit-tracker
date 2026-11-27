@@ -23,8 +23,8 @@ or a token that can write, must stay on GitHub's runners. Do not give
 `vars.CI_RUNNER` to a job that gets one. The model jobs and the verdict job
 of the agent review, the "Template-owned files" check, the
 `black-box-coverage.yml` PR comment job, and the `notify` job of
-`black-box.yml` stay on GitHub's runners for that reason. The `plan` job of
-the agent review and the `black-box` test job of `black-box.yml` get only
+`black-box-suite.yml` stay on GitHub's runners for that reason. The `plan` job
+of the agent review and the `black-box` test job of `black-box-suite.yml` get only
 tokens that read and no secrets, so they use `vars.CI_RUNNER`.
 
 ## Decisions
@@ -63,14 +63,21 @@ tokens that read and no secrets, so they use `vars.CI_RUNNER`.
   runs on `vars.CI_RUNNER` (falling back to `ubuntu-latest`) with trusted base
   scripts, and its `comment` job runs on GitHub's `ubuntu-latest` runner with
   `pull-requests: write` to post or update one sticky alert comment whenever
-  `testing/e2e/black-box-coverage.json` has missing features (red `[!CAUTION]`),
-  `unstable` workflows, or legacy Playwright black box specs awaiting migration
-  (orange `[!WARNING]`). These warnings never fail CI; only an invalid manifest
-  fails it.
-- The full E2E black box suite runs daily at 00:00 UTC (07:00 UTC+7 and
-  01:00-02:00 Central Europe, outside both workdays) and on manual
-  `workflow_dispatch` in `black-box.yml`. It uses `vars.BLACK_BOX_RUNNER` when
-  set, or falls back to `vars.CI_RUNNER` (Railway) and then `ubuntu-latest`.
+  `testing/e2e/black-box-coverage.json` has missing features (red `[!CAUTION]`)
+  or `unstable` workflows (orange `[!WARNING]`). These warnings never fail CI;
+  only an invalid manifest fails it.
+- The full E2E black box suite is the reusable workflow `black-box-suite.yml`,
+  which the template owns. The project owns `black-box-schedule.yml`, which
+  calls the suite on a schedule and on manual `workflow_dispatch`, with an
+  optional `scenario`. A new project runs it each day at 00:00 UTC (07:00
+  UTC+7 and 01:00-02:00 Central Europe, outside both workdays). The template
+  runs it at the same time on Mondays and Thursdays only, to use fewer CI
+  minutes. A project changes the `cron` line, or deletes the file to stop the
+  scheduled runs. The caller gives `contents: read` and `issues: write`,
+  because a called workflow gets no more permissions than its caller. The
+  concurrency group is in the suite only. The same group in the caller makes
+  the run wait for itself. The suite uses `vars.BLACK_BOX_RUNNER` when set,
+  or falls back to `vars.CI_RUNNER` (Railway) and then `ubuntu-latest`.
   When a scheduled run on `main` fails, the `notify` job (on `ubuntu-latest`
   with `issues: write`) opens or updates one tracking GitHub issue labeled
   `black-box-failure` with run artifacts and a pasteable agent fix prompt.
@@ -114,7 +121,7 @@ compatibility name for `evidence`, not a local browser run. Only an explicit
 adds a commit, publish that new draft head before asking for readiness again.
 
 `pnpm run test:e2e` runs the full black box scenario suite with the official
-runner in `black-box.yml`. That job uses one worker, a run-specific temporary
+runner in `black-box-suite.yml`. That job uses one worker, a run-specific temporary
 directory, and a process-group cleanup trap for cancellation. It uploads
 `testing/e2e/.artifacts/`, including the report, execution metadata, and
 `ci-revision.json`, even after failure. Artifact names contain the source SHA,
@@ -123,7 +130,8 @@ temporary files and the local evidence after upload.
 
 The browser job retains `pnpm run test:browser --forbid-only` for specialized
 Playwright build checks and `test:live-start`. `test:browser:install` installs
-the legacy browser; `test:e2e:install` installs the official runner's browser.
+the Playwright browser; `test:e2e:install` installs the official runner's
+browser.
 Each job installs only its own engine. Suitable regression work can also use
 `test:e2e:proof` and assertion mutation. A missing assertion or a base that
 cannot start is blocked proof, never a successful regression proof. A generic
