@@ -287,8 +287,10 @@ template's black box coverage check:
 - `check:black-box-coverage` ignores `black-box-tests/` directories and stops
   on `"legacy"` manifest entries, so old specs count for 0% coverage.
 - `testing/black-box-tests` checks only `testing/e2e/` and `screens/`, so it
-  ignores old specs and page objects once `lint.project.json` lists
-  `"black-box-tests"` in `roles` and `sharedRoles`.
+  ignores old specs and page objects automatically. Listing
+  `"black-box-tests"` in `roles` and `sharedRoles` of `lint.project.json`
+  satisfies `architecture/file-layout` and `architecture/feature-boundaries`
+  for those old directories and cross-feature page objects.
 - `browser-test.ts` is starter code, and lint allows `server/testing` imports
   only in `core/tests/browser/`.
 
