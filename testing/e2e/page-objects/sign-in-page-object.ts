@@ -23,12 +23,33 @@ export class SignInPageObject {
     return this.#screen.getByRole("heading", { name: /^Sign in to / });
   }
 
+  get requestToast(): Locator {
+    return this.#screen.getByRole("dialog", {
+      name: "The request did not complete",
+      exact: true,
+    });
+  }
+
+  fieldMessage(message: string): Locator {
+    return this.#screen.getByText(message, { exact: true });
+  }
+
   get emailField(): Locator {
     return this.#screen.getByLabel("Email");
   }
 
   get passwordField(): Locator {
     return this.#screen.getByLabel("Password");
+  }
+
+  /** The page shows this link only when a visitor can make an account. */
+  get signUpLink(): Locator {
+    return this.#screen.getByRole("link", { name: "Sign up", exact: true });
+  }
+
+  async openSignUp(): Promise<void> {
+    await this.signUpLink.click();
+    await this.heading.waitFor({ state: "hidden" });
   }
 
   get message(): Locator {
