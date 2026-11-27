@@ -1,6 +1,7 @@
 // The fixture of the lint rule tests: each test file imports it.
 import { execFileSync } from "node:child_process";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { rmSync } from "node:fs";
+import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import type { TestContext } from "node:test";
@@ -9,6 +10,26 @@ import { fileURLToPath } from "node:url";
 export const lintDirectory = path.dirname(fileURLToPath(import.meta.url));
 export const repoRoot = path.resolve(lintDirectory, "..");
 export const oxlint = path.join(repoRoot, "node_modules/.bin/oxlint");
+
+let isolatedPlugins: Promise<string> | undefined;
+
+// Plugins read `../lint.project.json` relative to their own directory. Copying
+// `lint/` into a temp directory with no project file keeps template rule tests
+// from reading a downstream project's `lint.project.json`.
+function defaultPlugins(): Promise<string> {
+  if (!isolatedPlugins) {
+    isolatedPlugins = (async () => {
+      const directory = await mkdtemp(path.join(os.tmpdir(), "lint-default-"));
+      process.once("exit", () => {
+        rmSync(directory, { recursive: true, force: true });
+      });
+      const copy = path.join(directory, "lint");
+      await cp(lintDirectory, copy, { recursive: true });
+      return copy;
+    })();
+  }
+  return isolatedPlugins;
+}
 
 interface OxlintConfig {
   rules: Record<string, unknown>;
@@ -49,8 +70,9 @@ async function projectRules() {
 export async function lint(
   context: TestContext,
   files: Record<string, string>,
-  { plugins = lintDirectory }: { plugins?: string } = {},
+  { plugins }: { plugins?: string } = {},
 ): Promise<string[]> {
+  const pluginDirectory = plugins ?? (await defaultPlugins());
   const directory = await mkdtemp(path.join(os.tmpdir(), "lint-rules-"));
   context.after(() => rm(directory, { recursive: true, force: true }));
 
@@ -66,9 +88,9 @@ export async function lint(
       plugins: ["typescript"],
       categories: {},
       jsPlugins: [
-        path.join(plugins, "architecture-plugin.ts"),
-        path.join(plugins, "stack-plugin.ts"),
-        path.join(plugins, "testing-plugin.ts"),
+        path.join(pluginDirectory, "architecture-plugin.ts"),
+        path.join(pluginDirectory, "stack-plugin.ts"),
+        path.join(pluginDirectory, "testing-plugin.ts"),
       ],
       ...(await projectRules()),
     }),

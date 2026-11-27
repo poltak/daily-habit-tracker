@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { cp, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import type { TestContext } from "node:test";
-import { lint, lintDirectory, oxlint } from "./lint-fixture.ts";
+import { pathToFileURL } from "node:url";
+import { lint, lintDirectory, oxlint, repoRoot } from "./lint-fixture.ts";
 import { coreFiles, feature, type OxlintOutput } from "./lint-test-helpers.ts";
 
 test("runs a project's stricter rule in a second run, with no default rule", async (context) => {
@@ -158,6 +159,47 @@ test("lets a file of a project's shared role import the same role of another fea
     [
       "client/src/features/notes/black-box-tests/notes-page-object.ts: architecture(feature-boundaries)",
       "client/src/features/notes/black-box-tests/session-page-object.ts: architecture(feature-boundaries)",
+    ],
+  );
+});
+
+test("ignores the repository's lint.project.json during default lint fixture runs", async (context) => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), "lint-repo-"));
+  context.after(() => rm(directory, { recursive: true, force: true }));
+  await cp(lintDirectory, path.join(directory, "lint"), { recursive: true });
+  await cp(
+    path.join(repoRoot, ".oxlintrc.json"),
+    path.join(directory, ".oxlintrc.json"),
+  );
+  await symlink(
+    path.join(repoRoot, "node_modules"),
+    path.join(directory, "node_modules"),
+    "dir",
+  );
+  await writeFile(
+    path.join(directory, "lint.project.json"),
+    JSON.stringify({
+      roles: ["black-box-tests"],
+      sharedRoles: ["black-box-tests"],
+    }),
+  );
+
+  const fixture = (await import(
+    pathToFileURL(path.join(directory, "lint/lint-fixture.ts")).href
+  )) as typeof import("./lint-fixture.ts");
+  const problems = await fixture.lint(context, {
+    "client/src/features/auth/black-box-tests/sign-in-page-object.ts":
+      "export const signInPage = 1;\n",
+    "client/src/features/notes/black-box-tests/notes-page-object.ts":
+      'import { signInPage } from "../../auth/black-box-tests/sign-in-page-object.js";\nexport const notesPage = signInPage;\n',
+  });
+
+  assert.deepEqual(
+    problems.filter((problem) =>
+      problem.endsWith("architecture(feature-boundaries)"),
+    ),
+    [
+      "client/src/features/notes/black-box-tests/notes-page-object.ts: architecture(feature-boundaries)",
     ],
   );
 });
