@@ -30,6 +30,7 @@ minimumReleaseAge: 4320
 
 # csstype 3.2.4 changes `CSSProperties` so that the types of framer-motion
 # (`MotionStyle`) fail to compile (TS2320). Remove this pin when a release of
-# motion works with the latest csstype.
+# motion works with the latest csstype, together with the csstype rule in
+# renovate.json that stops Renovate from changing this pin.
 overrides:
-  csstype: 3.2.4
+  csstype: 3.2.3

@@ -19,6 +19,11 @@ import { fileURLToPath } from "node:url";
 import { vendorRegistries } from "./vendor-registry.ts";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
+// One test runs the installed shadcn CLI against this fixture, so the fixture
+// pin must follow the root package.json, or each shadcn update fails it.
+const shadcnPin: string = JSON.parse(
+  await readFile(path.join(root, "package.json"), "utf8"),
+).devDependencies.shadcn;
 const shadcnLicense = `MIT License
 
 Copyright (c) 2023 shadcn
@@ -97,7 +102,7 @@ async function fixture(
   const files: Record<string, string> = {
     "package.json": JSON.stringify({
       type: "module",
-      devDependencies: { shadcn: "4.23.0" },
+      devDependencies: { shadcn: shadcnPin },
     }),
     "client/package.json": '{"dependencies":{"react":"19.0.0"}}',
     "client/components.json": JSON.stringify({
@@ -113,8 +118,11 @@ async function fixture(
     "scripts/coss-components.project.json": "[]",
     "scripts/vendor-components.json": "[]",
     "scripts/vendor-components.project.json": "[]",
-    "node_modules/shadcn/package.json":
-      '{"version":"4.23.0","type":"module","main":"dist/index.js"}',
+    "node_modules/shadcn/package.json": JSON.stringify({
+      version: shadcnPin,
+      type: "module",
+      main: "dist/index.js",
+    }),
     "licenses.mjs": `
       const original = globalThis.fetch;
       globalThis.fetch = (url, options) => {
