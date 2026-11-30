@@ -50,9 +50,11 @@ It runs these steps: a merge of `origin/main`, the local review,
 passes, it pushes the branch, marks the PR ready, and prints the PR URL. It
 stops at the first failure, and its last message says what to do.
 
-Its review reads only the commits after the last local review, and checks the
-open findings, as CI does after its first review. It also checks the rules
-about the PR description, which a review with no PR skips.
+Its review checks the rules about the PR description, which a review with no
+PR skips, and checks the open findings. When the head has new commits after
+the last local review, it reads only those commits, as CI does after its
+first review. When the head is the one that `pr:ready draft` reviewed, it
+reads all the changes again.
 
 - Failure of the `review`, `merge`, or `check` step: handle it as in the local
   loop. A fix or a merge makes a new head, and the new head needs new
