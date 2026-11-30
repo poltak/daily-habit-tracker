@@ -8,43 +8,65 @@ description: Monitor a pull request through review and CI. Use when the user ask
 Many repos have AI review bots. They're helpful, even if they are not always
 right.
 
-## Local checks, then remote evidence
+## Local loop first
 
-Run `pnpm run pr:ready draft` for local checks. Publish the finalized head as
-a draft when authorized, then collect its Railway browser and live-start
+Each push to a pull request starts CI on paid runners. A draft push starts
+the browser and live-start jobs, and a push to a ready pull request starts
+the full checks and the agent review again. CI is expensive, so find the
+problems on this computer first. Push only a head that passed every local
+check, and push as few times as possible. A loop on CI costs one CI run for
+each round. A local loop costs no CI.
+
+Run `pnpm run pr:ready draft` in the PR's checkout. It merges `origin/main`,
+runs the local agent review (`pnpm run review:local`) and `pnpm run check`,
+and stops at the first failure. It pushes nothing.
+
+- Findings of the local review: verify each one against the source. Fix the
+  real ones, commit, and run it again. When a finding is wrong, or its
+  resolution permits approval and you think the text is right, stop and ask
+  the user. CI would fail on the same finding.
+- A failed merge or check: fix, commit, and run it again.
+- The local review did not finish: run it again one time. If it fails again,
+  stop and report the output. Do not push to get a review from CI.
+
+Do not push while you loop. When it passes, publish that head as a draft one
+time, when authorized. CI then collects the Railway browser and live-start
 evidence. Use `pnpm run pr:ready evidence` to check that evidence. Pending
-evidence is not a failure to repair with a local browser run. When `pr:ready`
-or the sticky PR comment warns about missing or `unstable` black box coverage
-or an open `black-box-failure` issue on `main`, surface that warning to the
-user without blocking the PR. When `check:black-box-coverage` stops on a `"legacy"`
-entry, the project still has an entry that the template removed. Tell the
-user, and follow the `sync-template` skill.
+evidence is not a failure to repair with a local browser run. A fix after a
+failure on CI goes through the local loop again before the next push.
+
+When `pr:ready` or the sticky PR comment warns about missing or `unstable`
+black box coverage or an open `black-box-failure` issue on `main`, surface
+that warning to the user without blocking the PR. When
+`check:black-box-coverage` stops on a `"legacy"` entry, the project still has
+an entry that the template removed. Tell the user, and follow the
+`sync-template` skill.
+
+## Ship
 
 Run `pnpm run pr:ship` (or `swamp workflow run pr-ship`) in the PR's checkout.
-It stops at the first failure, and its last message says what to do. It runs
-these steps: a merge of `origin/main`, the local review, `pnpm run check`,
-current-head remote evidence, and a report. If the merge changes the head,
-publish that new draft revision before continuing. When each step passes, it pushes the branch,
-marks the PR ready, and prints the PR URL.
+It runs these steps: a merge of `origin/main`, the local review,
+`pnpm run check`, current-head remote evidence, and a report. When each step
+passes, it pushes the branch, marks the PR ready, and prints the PR URL. It
+stops at the first failure, and its last message says what to do.
 
-- Failure of the `review` step: verify each open finding against the source.
-  Fix the real ones, commit, and run `pnpm run pr:ship` again. The next local
-  review reads only the new commits and checks the open findings, as CI does
-  after its first review. When a finding is wrong, or its resolution
-  permits approval and you think the text is right, stop and ask the user. CI
-  would fail on the same finding.
-- Failure of `merge` or `check`: fix, commit, and run it again.
+Its review reads only the commits after the last local review, and checks the
+open findings, as CI does after its first review. It also checks the rules
+about the PR description, which a review with no PR skips.
+
+- Failure of the `review`, `merge`, or `check` step: handle it as in the local
+  loop. A fix or a merge makes a new head, and the new head needs new
+  evidence. Loop on `pnpm run pr:ready draft` until it passes, then publish
+  that head one time.
 - Pending `evidence`: wait for the published head's CI. Failed evidence needs
   a fix and a new published draft revision. Stale evidence needs the current
   finalized head, not reuse of an earlier pass.
-- Failure because the local review did not finish: run it again one time. If
-  it fails again, stop and report the output.
 - "Remote browser evidence pending: publish an open draft pull request first.":
   publish a draft PR when authorized, then run it again after CI supplies
   evidence.
 - The command ends with the PR URL: the PR is pushed and ready. Continue with
-  the sections below, on GitHub. When CI finds something, fix it, and run
-  `pnpm run pr:ship` again before you push.
+  the sections below, on GitHub. When CI finds something, fix it, and run the
+  local loop again before you push.
 
 Keep the PR a draft until the person authorizes readiness. A draft push starts
 secret-free evidence jobs, not an agent review or an implicit ready transition.
@@ -162,5 +184,5 @@ head. Merge only when the user explicitly requested it;
 otherwise report that the PR is ready. Right before a merge, run `git fetch` and
 check the PR again. Never merge when it is BEHIND or DIRTY, or when base commits
 that landed after the last green run touch this PR's files. Run
-`pnpm run pr:ship` again, which merges `origin/main` and pushes only after the
-local checks pass, and wait for green again.
+`pnpm run pr:ready draft` again, which merges `origin/main`, push only after it
+passes, and wait for green again.

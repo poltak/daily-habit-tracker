@@ -1,5 +1,6 @@
 # Run it after publishing the final draft head. For local draft preparation,
-# use `pnpm run pr:ready draft`, which does not require remote evidence.
+# use `pnpm run pr:ready draft`, which runs the local review and the checks
+# and does not require remote evidence.
 #
 #   swamp workflow run pr-ready
 #

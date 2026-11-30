@@ -63,7 +63,7 @@ function setup(t: TestContext) {
   mkdirSync(bin);
   writeFileSync(
     path.join(bin, "pnpm"),
-    '#!/bin/sh\nprintf "%s\\n" "$*" >> "$CALLS"\n[ "$*" = "run check" ] && [ -n "$FAIL_CHECK" ] && exit 1\nexit 0\n',
+    '#!/bin/sh\nprintf "%s\\n" "$*" >> "$CALLS"\n[ "$*" = "run review:local" ] && exit "${REVIEW_STATUS:-0}"\n[ "$*" = "run check" ] && [ -n "$FAIL_CHECK" ] && exit 1\nexit 0\n',
   );
   chmodSync(path.join(bin, "pnpm"), 0o755);
   writeFileSync(
@@ -186,16 +186,33 @@ test("draft preparation reports local checks without requiring remote evidence",
   const x = setup(t);
   x.commit(x.root, "server/change", "x");
   assert.equal(x.run("draft").status, 0);
+  assert.equal(x.record().checks.review.status, "passed");
   assert.equal(x.record().checks.check.status, "passed");
   const result = x.run("report-local");
   assert.equal(result.status, 0, result.output);
   assert.match(result.output, /Checks at [a-f0-9]{12}/);
+  assert.match(result.output, /review:local`: passed/);
   assert.match(result.output, /verification: pending/);
-  assert.equal(readFileSync(x.calls, "utf8"), "run check\n");
+  assert.equal(readFileSync(x.calls, "utf8"), "run review:local\nrun check\n");
   assert.throws(() => readFileSync(x.ghCalls), { code: "ENOENT" });
   assert.equal(x.run("report").status, 1);
   x.commit(x.root, "server/change", "y");
   assert.equal(x.run("report").status, 1);
+});
+test("draft stops at local review findings before the checks", (t) => {
+  const x = setup(t);
+  const result = x.run("draft", { REVIEW_STATUS: "1" });
+  assert.equal(result.status, 1);
+  assert.match(result.output, /open findings/);
+  assert.equal(readFileSync(x.calls, "utf8"), "run review:local\n");
+  assert.equal(x.record().checks.review, null);
+});
+test("report-local needs a local review of the head", (t) => {
+  const x = setup(t);
+  assert.equal(x.run("check").status, 0);
+  const result = x.run("report-local");
+  assert.equal(result.status, 1);
+  assert.match(result.output, /Run the review step first/);
 });
 test("consumes named source-head evidence on a draft without confusing the merge SHA", (context) => {
   const fixture = setup(context);

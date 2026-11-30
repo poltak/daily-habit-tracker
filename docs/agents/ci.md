@@ -91,8 +91,11 @@ tokens that read and no secrets, so they use `vars.CI_RUNNER`.
 ## Draft publication and readiness
 
 Use `pnpm run pr:ready draft` for local preparation, or `report-local` after
-the merge and check steps. These commands permit draft publication without
-remote evidence. They do not make a pull request ready. `pnpm run check`
+the merge, review, and check steps. `draft` runs the local agent review
+(`pnpm run review:local`) before `pnpm run check`, so that review findings
+come before the first push. Each push starts CI on paid runners, so a branch
+loops on `draft` until it passes and is then pushed one time. These commands
+permit draft publication without remote evidence. They do not make a pull request ready. `pnpm run check`
 runs non-product checks (including `check:black-box-coverage`), not the
 complete app suite.
 

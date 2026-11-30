@@ -1,4 +1,6 @@
-// `draft` runs merge, check, and report-local without requiring publication.
+// `draft` runs merge, review, check, and report-local without requiring
+// publication. The local review runs before the first push, because each push
+// to a pull request starts CI, and CI costs money.
 // `all` and `ship-all` require remote evidence for the already published HEAD.
 // Only `ship` marks a draft ready, after explicit authority from the person.
 import { spawnSync } from "node:child_process";
@@ -238,9 +240,11 @@ function localRecord() {
   return value;
 }
 function reportLocal() {
-  localRecord();
+  if (!localRecord().checks.review) {
+    fail("Run the review step first. It has no pass for this commit.");
+  }
   console.log(
-    `Checks at ${head().slice(0, 12)}, after a merge of origin/main (${command("rev-parse", "origin/main").stdout.slice(0, 12)}):\n- \`pnpm run check\`: passed${blackBoxCoverageLine()}\n- Remote browser verification: pending. Publish this head as a draft, then run \`pnpm run pr:ready evidence\`. This report does not authorize readiness.`,
+    `Checks at ${head().slice(0, 12)}, after a merge of origin/main (${command("rev-parse", "origin/main").stdout.slice(0, 12)}):\n- \`pnpm run review:local\`: passed\n- \`pnpm run check\`: passed${blackBoxCoverageLine()}\n- Remote browser verification: pending. Publish this head as a draft, then run \`pnpm run pr:ready evidence\`. This report does not authorize readiness.`,
   );
 }
 function report() {
@@ -369,7 +373,8 @@ const steps: Record<string, () => void> = { merge, check, evidence, report };
 const others: Record<string, () => void> = {
   browser: evidence,
   "report-local": reportLocal,
-  draft: () => [merge, check, reportLocal].forEach((runStep) => runStep()),
+  draft: () =>
+    [merge, review, check, reportLocal].forEach((runStep) => runStep()),
   review,
   ship,
   "ship-all": () =>
