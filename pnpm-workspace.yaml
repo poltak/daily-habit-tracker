@@ -22,7 +22,7 @@ allowBuilds:
 
 engineStrict: true
 
-# 3 days, in minutes. Keep it equal to `minimumReleaseAge` in renovate.json.
+# 3 days, in minutes. Keep it equal to `minimumReleaseAge` in the template's renovate.json.
 # Renovate cannot apply its rule to indirect dependencies, so pnpm applies
 # this one to each package. An install fails when a version in the lockfile
 # is less than 3 days old.
@@ -30,7 +30,7 @@ minimumReleaseAge: 4320
 
 # csstype 3.2.4 changes `CSSProperties` so that the types of framer-motion
 # (`MotionStyle`) fail to compile (TS2320). Remove this pin when a release of
-# motion works with the latest csstype, together with the csstype rule in
-# renovate.json that stops Renovate from changing this pin.
+# motion works with the latest csstype, together with the csstype rule in the
+# template's renovate.json that stops Renovate from changing this pin.
 overrides:
   csstype: 3.2.3
