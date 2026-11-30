@@ -32,4 +32,4 @@ minimumReleaseAge: 4320
 # (`MotionStyle`) fail to compile (TS2320). Remove this pin when a release of
 # motion works with the latest csstype.
 overrides:
-  csstype: 3.2.3
+  csstype: 3.2.4
