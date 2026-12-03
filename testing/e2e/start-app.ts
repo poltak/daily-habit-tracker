@@ -5,6 +5,7 @@ import {
 } from "node:http";
 import { readFile, stat } from "node:fs/promises";
 import path from "node:path";
+import type { Duplex } from "node:stream";
 import * as project from "./project.ts";
 
 interface ResetApplicationOptions {
@@ -13,6 +14,12 @@ interface ResetApplicationOptions {
 
 interface E2EApplication {
   fetch(request: Request): Promise<Response>;
+  /**
+   * Take an HTTP upgrade, such as a WebSocket, on any path. Without it, the
+   * harness refuses each upgrade. A reset and the shutdown destroy the
+   * upgraded sockets before they close the application that took them.
+   */
+  upgrade?(request: IncomingMessage, socket: Duplex, head: Buffer): void;
   close(): Promise<void>;
 }
 
@@ -64,6 +71,7 @@ let resetQueue = Promise.resolve();
 let pendingReset: Promise<void> | null = null;
 let activeRequests = 0;
 let drainWaiters: (() => void)[] = [];
+const upgradedSockets = new Set<Duplex>();
 
 const contentTypes: Record<string, string> = {
   ".html": "text/html; charset=utf-8",
@@ -140,6 +148,9 @@ async function resetApplication(
     const next = await factory.create(options);
     const previous = application;
     application = next;
+    // An open WebSocket of the last test belongs to the previous
+    // application, and its close can wait for the socket.
+    destroyUpgradedSockets();
     await previous.close();
   } finally {
     if (pendingReset === gate) {
@@ -156,6 +167,40 @@ async function enqueueReset(options: ResetApplicationOptions): Promise<void> {
     .then(() => resetApplication(options));
   resetQueue = current;
   await current;
+}
+
+function destroyUpgradedSockets(): void {
+  for (const socket of upgradedSockets) {
+    socket.destroy();
+  }
+  upgradedSockets.clear();
+}
+
+async function upgrade(
+  request: IncomingMessage,
+  socket: Duplex,
+  head: Buffer,
+): Promise<void> {
+  for (;;) {
+    const wait = pendingReset;
+    if (!wait) {
+      break;
+    }
+    await wait;
+  }
+  if (closing || socket.destroyed) {
+    socket.destroy();
+    return;
+  }
+  if (!application.upgrade) {
+    socket.end(
+      "HTTP/1.1 501 Not Implemented\r\nconnection: close\r\ncontent-length: 0\r\n\r\n",
+    );
+    return;
+  }
+  upgradedSockets.add(socket);
+  socket.once("close", () => upgradedSockets.delete(socket));
+  application.upgrade(request, socket, head);
 }
 
 async function respond(request: IncomingMessage, response: ServerResponse) {
@@ -236,6 +281,7 @@ async function respond(request: IncomingMessage, response: ServerResponse) {
   response.end(await readFile(file));
 }
 
+let closing = false;
 const server = createServer((request, response) => {
   void respond(request, response).catch((error: unknown) => {
     console.error(error);
@@ -243,6 +289,13 @@ const server = createServer((request, response) => {
       response.statusCode = 500;
     }
     response.end("E2E app request failed");
+  });
+});
+server.on("upgrade", (request, socket, head) => {
+  socket.on("error", () => socket.destroy());
+  void upgrade(request, socket, head).catch((error: unknown) => {
+    console.error(error);
+    socket.destroy();
   });
 });
 try {
@@ -254,7 +307,6 @@ try {
   await application.close();
   throw error;
 }
-let closing = false;
 async function close() {
   if (closing) {
     return;
@@ -264,6 +316,8 @@ async function close() {
     await new Promise<void>((resolve, reject) => {
       server.close((error) => (error ? reject(error) : resolve()));
       server.closeAllConnections();
+      // `closeAllConnections` leaves out the sockets after an upgrade.
+      destroyUpgradedSockets();
     });
   } finally {
     await resetQueue.catch(() => undefined);

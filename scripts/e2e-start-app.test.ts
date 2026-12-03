@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { createServer } from "node:net";
+import { connect, createServer, type Socket } from "node:net";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -109,4 +109,125 @@ export async function createApplication() {
   const recovered = await fetch(`${url}/__e2e/reset`, { method: "POST" });
   assert.equal(recovered.status, 204);
   assert.equal(await (await fetch(`${url}/health`)).text(), "instance-3");
+});
+
+interface UpgradedSocket {
+  socket: Socket;
+  /** The text that came after the status line and the headers. */
+  response: string;
+  received(): Promise<string>;
+  closed: Promise<void>;
+}
+
+async function openUpgrade(
+  url: string,
+  requestPath: string,
+): Promise<UpgradedSocket> {
+  const { hostname, port } = new URL(url);
+  const socket = connect(Number(port), hostname);
+  const closed = new Promise<void>((resolve) => socket.once("close", resolve));
+  let text = "";
+  let waiting: (() => void) | null = null;
+  socket.setEncoding("utf8");
+  socket.on("data", (chunk: string) => {
+    text += chunk;
+    waiting?.();
+  });
+  const next = async (until: (current: string) => boolean): Promise<void> => {
+    while (!until(text)) {
+      if (socket.destroyed) {
+        throw new Error(`The socket closed after: ${JSON.stringify(text)}`);
+      }
+      await Promise.race([
+        new Promise<void>((resolve) => {
+          waiting = resolve;
+        }),
+        closed,
+      ]);
+    }
+  };
+  socket.write(
+    `GET ${requestPath} HTTP/1.1\r\nhost: ${hostname}:${port}\r\nconnection: Upgrade\r\nupgrade: echo\r\n\r\n`,
+  );
+  await next((current) => current.includes("\r\n\r\n"));
+  const end = text.indexOf("\r\n\r\n") + 4;
+  const response = text.slice(0, end);
+  text = text.slice(end);
+  return {
+    socket,
+    response,
+    async received() {
+      await next((current) => current.length > 0);
+      const value = text;
+      text = "";
+      return value;
+    },
+    closed,
+  };
+}
+
+const ECHO_PROJECT = `let count = 0;
+export async function createApplicationFactory() {
+  return {
+    async create() {
+      count += 1;
+      const instance = count;
+      return {
+        async fetch() {
+          return new Response("instance-" + instance);
+        },
+        upgrade(request, socket, head) {
+          socket.write(
+            "HTTP/1.1 101 Switching Protocols\\r\\nconnection: Upgrade\\r\\nupgrade: echo\\r\\n\\r\\n",
+          );
+          socket.write("instance-" + instance + " " + request.url + head.toString());
+          socket.on("data", (data) => socket.write(data));
+        },
+        async close() {},
+      };
+    },
+  };
+}
+`;
+
+test("passes an upgrade to the application, and a reset closes its socket", async (t) => {
+  const { url } = await startFixtureServer(t, ECHO_PROJECT);
+
+  const first = await openUpgrade(url, "/api/stream");
+  assert.match(first.response, /^HTTP\/1\.1 101 /);
+  assert.equal(await first.received(), "instance-1 /api/stream");
+  first.socket.write("ping");
+  assert.equal(await first.received(), "ping");
+
+  const reset = await fetch(`${url}/__e2e/reset`, { method: "POST" });
+  assert.equal(reset.status, 204);
+  await first.closed;
+
+  const second = await openUpgrade(url, "/other");
+  assert.equal(await second.received(), "instance-2 /other");
+  second.socket.destroy();
+});
+
+test("refuses an upgrade when the application takes none", async (t) => {
+  const { url } = await startFixtureServer(
+    t,
+    `export async function createApplicationFactory() {
+  return {
+    async create() {
+      return {
+        async fetch() {
+          return new Response("ok");
+        },
+        async close() {},
+      };
+    },
+  };
+}
+`,
+  );
+
+  const refused = await openUpgrade(url, "/api/stream");
+  assert.match(refused.response, /^HTTP\/1\.1 501 /);
+  await refused.closed;
+  assert.equal(await (await fetch(`${url}/health`)).text(), "ok");
 });
