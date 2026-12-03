@@ -152,6 +152,7 @@
     "server/src/features/core/tests/api.ts",
     "server/src/features/core/tests/browser-transport.ts",
     "client/src/features/core/tests/full-application.ts",
+    "client/src/features/core/tests/test-backend-server.test.ts",
     "client/src/features/core/tests/global-setup.ts",
     "client/src/features/core/tests/browser/screen-steps.ts",
     "client/src/features/core/tests/browser/screen-capture.spec.ts",

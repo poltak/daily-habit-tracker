@@ -1,7 +1,9 @@
 import { randomBytes } from "node:crypto";
+import type { Duplex } from "node:stream";
 import { serve, type ServerType } from "@hono/node-server";
 import { createHttpApp } from "../server/http-app.js";
 import {
+  attachTestServer,
   createApp,
   createDatabase,
   createDatabaseSnapshot,
@@ -228,9 +230,27 @@ export async function startTestBackendServer({
     await backend.close();
     throw error;
   }
+  // `closeAllConnections` leaves out the sockets after an upgrade, and a
+  // polite close of a WebSocket waits for the browser.
+  const upgraded = new Set<Duplex>();
+  server.on("upgrade", (_request, socket: Duplex) => {
+    upgraded.add(socket);
+    socket.once("close", () => upgraded.delete(socket));
+  });
+  // The project starts on the server what its production server starts, such
+  // as a handler of WebSocket upgrades.
+  const detach = attachTestServer({
+    server,
+    fetch: backend.httpApp.fetch,
+    app: backend.app,
+  });
 
   return {
     close: async () => {
+      detach();
+      for (const socket of upgraded) {
+        socket.destroy();
+      }
       await new Promise<void>((resolve) => {
         server.close(() => resolve());
         // A browser keeps its connections open, and `close` waits for them.

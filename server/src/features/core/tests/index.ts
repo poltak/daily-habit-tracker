@@ -1,3 +1,4 @@
+import type { ServerType } from "@hono/node-server";
 import { MemoryLoggerService } from "@app/common/features/core/services/memory-logger-service";
 import { sessionCookie } from "../../auth/handlers/session-cookies.js";
 import { SimpleWebAuthnService } from "../../auth/services/simple-webauthn-service.js";
@@ -105,6 +106,20 @@ export interface TestOwnerCredentials {
 export interface TestOwner {
   /** The key pair of the owner's passkey, for the software authenticator. */
   passkey: SoftPasskeyData;
+}
+
+/**
+ * `startTestBackendServer` gives its listening server here, so that a test in
+ * a real browser has what `server/start.ts` adds to the production server,
+ * such as a handler of WebSocket upgrades. It gives the function that closes
+ * what it added. The template adds nothing.
+ */
+export function attachTestServer(_server: {
+  server: ServerType;
+  fetch: (request: Request) => Response | Promise<Response>;
+  app: TestApp;
+}): () => void {
+  return () => {};
 }
 
 export function createApp({
