@@ -27,6 +27,8 @@ it("closes a socket that an upgrade left open", async () => {
     trustedOrigins: [],
   });
   const socket = connect(port, HOST);
+  // A project may answer the upgrade. A paused socket never sees its end.
+  socket.resume();
   const closed = new Promise<void>((resolve) => socket.once("close", resolve));
   await new Promise<void>((resolve) => socket.once("connect", resolve));
   socket.write(
