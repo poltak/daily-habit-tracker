@@ -140,18 +140,18 @@ PGlite database. A project supplies its own database implementation.
 
 The owner starts signed in unless `authenticated: false`. The snapshot includes
 that session and its sign-in rate-limit row. To test a global plugin action,
-initialize `global` and invoke the action. A consuming Logic takes
+initialize `global` and call it. A consuming Logic takes
 `global.plugins.<name>.reader`, not another Logic instance.
 
-The backend defaults to `accountMode: "singleOwner"`. Use `"openSignUp"` for
-behavior that depends on visitors creating accounts. `backendOptions` passes
-project-specific inputs accepted by the backend's test composition root.
-Do not use it to inject fake internal application behavior.
+The backend defaults to `accountMode: "singleOwner"`. Use `"openSignUp"` when
+visitors must create accounts. `backendOptions` passes
+project inputs to the backend's test composition root, never fake
+behavior.
 
 App fixtures register cleanup with `onTestFinished`, so Logic stops before the
 backend closes. Backend-only callers of `createTestBackend` register
 `onTestFinished(() => backend.close())` themselves. A restarted backend shares
-its original database and is closed by that fixture.
+its database and closes with that fixture.
 
 ### The project's side of the fixture
 
@@ -167,6 +167,7 @@ gets the database, account setup, and test app from the project's
 | `migrateTestDatabase({ app })`                 | Apply the schema.                        |
 | `createTestOwner({ app, credentials })`        | Create the owner through trusted Logic.  |
 | `signInTestOwner({ app, owner, credentials })` | Obtain the owner's session cookies.      |
+| `attachTestServer({ server, fetch, app })`     | Start upgrade handlers; return a stop.   |
 
 `createApp` accepts `db`, `authBaseUrl`, `trustedOrigins`, `accountMode`,
 `twoFactor`, and `secret`. `twoFactor` is `off` by default; a test of the

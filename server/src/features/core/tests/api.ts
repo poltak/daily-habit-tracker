@@ -247,18 +247,36 @@ export async function startTestBackendServer({
 
   return {
     close: async () => {
-      detach();
+      // Each step runs when an earlier one fails, so no port, socket, or
+      // database stays open. The first error is thrown at the end.
+      const errors: unknown[] = [];
+      try {
+        detach();
+      } catch (error) {
+        errors.push(error);
+      }
       for (const socket of upgraded) {
         socket.destroy();
       }
-      await new Promise<void>((resolve) => {
-        server.close(() => resolve());
-        // A browser keeps its connections open, and `close` waits for them.
-        if ("closeAllConnections" in server) {
-          server.closeAllConnections();
-        }
-      });
-      await backend.close();
+      try {
+        await new Promise<void>((resolve) => {
+          server.close(() => resolve());
+          // A browser keeps its connections open, and `close` waits for them.
+          if ("closeAllConnections" in server) {
+            server.closeAllConnections();
+          }
+        });
+      } catch (error) {
+        errors.push(error);
+      }
+      try {
+        await backend.close();
+      } catch (error) {
+        errors.push(error);
+      }
+      if (errors.length > 0) {
+        throw errors[0];
+      }
     },
   };
 }

@@ -1,6 +1,6 @@
 import { connect, createServer } from "node:net";
 import { createDatabaseTemplate, startTestBackendServer } from "server/testing";
-import { expect, it } from "vitest";
+import { expect, it, onTestFinished } from "vitest";
 import { TEST_OWNER_CREDENTIALS } from "./test-owner.js";
 
 const HOST = "127.0.0.1";
@@ -26,7 +26,16 @@ it("closes a socket that an upgrade left open", async () => {
     port,
     trustedOrigins: [],
   });
+  let serverClosed = false;
+  onTestFinished(async () => {
+    if (!serverClosed) {
+      await server.close();
+    }
+  });
   const socket = connect(port, HOST);
+  onTestFinished(() => {
+    socket.destroy();
+  });
   // A project may answer the upgrade. A paused socket never sees its end.
   socket.resume();
   const closed = new Promise<void>((resolve) => socket.once("close", resolve));
@@ -37,6 +46,7 @@ it("closes a socket that an upgrade left open", async () => {
   // The server reads the upgrade before it answers a later request.
   await fetch(`http://${HOST}:${port}/health`);
 
+  serverClosed = true;
   await server.close();
   await closed;
 

@@ -113,7 +113,7 @@ export async function createApplication() {
 
 interface UpgradedSocket {
   socket: Socket;
-  /** The text that came after the status line and the headers. */
+  /** The status line and the headers of the answer to the upgrade. */
   response: string;
   received(): Promise<string>;
   closed: Promise<void>;
