@@ -128,13 +128,16 @@ When the person keeps old Playwright specs:
 5. Ask the person where the old specs run:
    - In `pnpm run test:browser`, on each pull request: keep
      `client/playwright.config.ts` rooted at `src/features`.
-   - On the schedule only: add a config such as
-     `client/playwright.legacy.config.ts` with `testMatch` on
-     `**/black-box-tests/**/*.spec.ts`, add `**/black-box-tests/**` to
-     `testIgnore` of `client/playwright.config.ts`, and add a job that runs
-     the new config to `.github/workflows/black-box-schedule.yml`, which the
-     project owns. `check:types` checks the new config, because
+   - On the schedule only: set `testDir` of `client/playwright.config.ts` to
+     `src/features/core/tests/browser`. Add a config such as
+     `client/playwright.legacy.config.ts` that spreads the base config, with
+     `testDir: "src/features"`, `testMatch: "**/black-box-tests/*.spec.ts"`,
+     and its own `outputDir`. Add a `test:browser:legacy` script for it, and
+     a job that runs the script to `.github/workflows/black-box-schedule.yml`,
+     which the project owns. `check:types` checks the new config, because
      `client/tsconfig.json` includes `playwright.*.config.ts`.
+   - A project that already made this choice keeps its own `testDir` when a
+     sync gives a conflict in `client/playwright.config.ts`.
 
 See [old black box tests of a project](../../../docs/agents/sync.md#old-black-box-tests-of-a-project)
 for the system facts behind these steps.

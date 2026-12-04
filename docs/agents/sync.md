@@ -282,14 +282,17 @@ file to its feature's `screens/`, and the component library specs to
 A project that keeps its old Playwright specs for a time runs them outside the
 template's black box coverage check:
 
-- `pnpm run test:browser` runs every `*.spec.ts` under
-  `client/src/features/`, so it runs the old specs on each pull request. A
-  project can instead move them to a config of its own, such as
-  `client/playwright.legacy.config.ts`, and run that config in its
-  `.github/workflows/black-box-schedule.yml`. Then `test:browser` ignores
-  `black-box-tests/`, and the old specs run only on the schedule.
-  `client/tsconfig.json` includes `playwright.*.config.ts`, so `check:types`
-  checks such a config.
+- The template's `client/playwright.config.ts` has `testDir:
+"src/features"`, so `pnpm run test:browser` runs the old specs on each
+  pull request. A project can instead run them outside the CI of a pull
+  request. It narrows `testDir` to `src/features/core/tests/browser`, so
+  that `test:browser` runs only the build checks. A config of its own, such
+  as `client/playwright.legacy.config.ts` with a `test:browser:legacy`
+  script, runs the old specs, and a job of its
+  `.github/workflows/black-box-schedule.yml` runs that script. A sync then
+  gives a conflict in `client/playwright.config.ts`. Keep the project's
+  `testDir`. `client/tsconfig.json` includes `playwright.*.config.ts`, so
+  `check:types` checks such a config.
 - `check:black-box-coverage` ignores `black-box-tests/` directories and stops
   on `"legacy"` manifest entries, so old specs count for 0% coverage.
 - `testing/black-box-tests` checks only `testing/e2e/` and `screens/`, so it
