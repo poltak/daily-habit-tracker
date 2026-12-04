@@ -15,7 +15,8 @@
     "src/**/*.tsx",
     "vite.config.ts",
     "playwright.config.ts",
-    "playwright.screens.config.ts"
+    // Also a project's own configs, such as a config for its old specs.
+    "playwright.*.config.ts"
   ],
   // An editor reads the source of these projects, not their build output, so
   // it shows correct types before any build. `tsc` still reads the output.
