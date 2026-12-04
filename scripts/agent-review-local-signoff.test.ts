@@ -5,6 +5,7 @@ import test from "node:test";
 import {
   COMMENTS,
   LINE_COMMENTS,
+  OVERRIDE,
   PULL,
   REPOSITORY,
   SUMMARY_POST,
@@ -21,7 +22,11 @@ import {
   unpack,
   type Repo,
 } from "./agent-review-fixtures.ts";
-import { localPassBody, pullTextHash } from "./agent-review-local-pass.ts";
+import {
+  localPassBody,
+  pullTextHash,
+  type LocalApproval,
+} from "./agent-review-local-pass.ts";
 
 const TITLE = "Add the plan";
 const BODY = "The plan of the work.";
@@ -36,6 +41,14 @@ const signOff = (
     base = repo.base,
     text = pullTextHash({ title: TITLE, body: BODY }),
     updated = "2026-12-01T10:00:00Z",
+    approved,
+  }: {
+    login?: string;
+    head?: string;
+    base?: string;
+    text?: string;
+    updated?: string;
+    approved?: LocalApproval[];
   } = {},
 ) => ({
   id: 5,
@@ -43,7 +56,7 @@ const signOff = (
   html_url: URL,
   created_at: "2026-12-01T10:00:00Z",
   updated_at: updated,
-  body: localPassBody({ head, base, text }),
+  body: localPassBody({ head, base, text, approved }),
 });
 
 test("plan trusts only an unedited sign-off of a maintainer for this head, merge base, and text", async (context) => {
@@ -157,5 +170,80 @@ test("verdict of a sign-off runs only the checks of the scripts", async (context
   );
   assert.ok(
     !clean.calls.some(({ call }) => call === "claude" || call === "codex"),
+  );
+});
+
+test("a sign-off carries maintainer approvals for permitted rules and ignores fix-required ones", async (context) => {
+  const repo = await repository(context);
+  const newDocApproval: LocalApproval = {
+    rule: "new-document",
+    file: "docs/agents/plan.md",
+    line: 1,
+    quote: "# The plan",
+    explanation: "The pull request adds a document in docs/agents/.",
+  };
+  const decisionApproval: LocalApproval = {
+    rule: "decision-change",
+    file: "docs/agents/plan.md",
+    line: 3,
+    quote: OVERRIDE,
+    explanation: "Changes a recorded decision.",
+  };
+  const forbiddenApproval: LocalApproval = {
+    rule: "override",
+    file: "docs/agents/plan.md",
+    line: 3,
+    quote: OVERRIDE,
+    explanation: "Overrides setup.md.",
+  };
+  const approved = [newDocApproval, decisionApproval, forbiddenApproval];
+
+  const planned = (
+    await run({
+      repo,
+      command: "plan",
+      action: "ready_for_review",
+      title: TITLE,
+      body: BODY,
+      answers: {
+        [`GET ${COMMENTS}`]: [signOff(repo, { approved })],
+        [`GET ${LINE_COMMENTS}`]: [],
+        [`GET repos/${REPOSITORY}/compare/${repo.base}...${repo.head}?per_page=1`]:
+          { merge_base_commit: { sha: repo.base } },
+      },
+    })
+  ).outputs;
+  assert.equal(planned.mode, "local");
+  assert.deepEqual(unpack(planned.local), {
+    login: "Owner",
+    url: URL,
+    approved,
+  });
+
+  const verdict = await run({
+    repo,
+    command: "verdict",
+    action: "ready_for_review",
+    head: repo.head,
+    answers: { [`GET ${PULL}`]: { head: { sha: repo.head } } },
+    env: {
+      MODE: "local",
+      LOCAL_SIGN_OFF: planned.local,
+      CLAUDE_JOB: SKIPPED,
+      CODEX_JOB: SKIPPED,
+    },
+  });
+  assert.equal(verdict.status, 0, verdict.output);
+  const { body } = payloadOf(
+    at(verdict.calls.filter(({ call }) => call === SUMMARY_POST)).input,
+  );
+  assert.match(body, /blockers=0/);
+  const stored = stateIn(body).issues;
+  assert.deepEqual(
+    stored.map(({ rule, status, acceptedBy }) => [rule, status, acceptedBy]),
+    [
+      ["new-document", "accepted", "Owner"],
+      ["decision-change", "accepted", "Owner"],
+    ],
   );
 });

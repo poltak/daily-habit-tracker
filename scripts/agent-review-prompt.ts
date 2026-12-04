@@ -10,6 +10,7 @@ import {
 } from "./agent-review-constants.ts";
 import { policies, projectRules } from "./agent-review-rules.ts";
 import { generatedChanges } from "./agent-review-generated.ts";
+import { syncedTemplateChanges } from "./agent-review-template.ts";
 import { count, kindOf, quoteBlock, rangeOf } from "./agent-review-shared.ts";
 import type {
   EarlierReview,
@@ -190,8 +191,14 @@ export function promptFor(
   console.log(
     `The models look for new problems in ${from === base ? "each change" : `the changes after ${scope.from}`}, because ${reason}.`,
   );
+  const skipped = [
+    generatedChanges(base, head),
+    syncedTemplateChanges({ base, head }),
+  ]
+    .filter(Boolean)
+    .join("\n\n");
   return readFileSync(path.join(root, PROMPT_FILE), "utf8")
-    .replace("{{GENERATED_FILES}}", () => generatedChanges(base, head))
+    .replace("{{GENERATED_FILES}}", () => skipped)
     .replace("{{PROJECT_RULES}}", () => projectRules())
     .replace("{{EARLIER_REVIEW}}", () => writeEarlierIssues(earlier))
     .replace(/\{\{SCOPE\}\}\n\n/, () =>

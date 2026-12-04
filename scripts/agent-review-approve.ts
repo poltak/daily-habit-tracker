@@ -1,6 +1,9 @@
-// `pnpm run review:approve [--pr <number>] <ID> ...` checks the boxes of agent
-// review findings with the `gh` login of this machine, and adds the label that
-// makes the verdict read the boxes. docs/agents/agent-review.md describes it.
+// `pnpm run review:approve [--local | --pr <number>] <ID> ...` approves agent
+// review findings with the `gh` login of this machine. With a CI review of the
+// head, it checks the boxes and adds the label that makes the verdict read
+// them. With a local review and no CI review of the head (or with `--local`),
+// it records the approval in the local review state.
+// docs/agents/agent-review.md describes it.
 
 import {
   BOT_LOGINS,
@@ -10,6 +13,11 @@ import {
   MARKER_FIELDS,
   MASTER_MARKER,
 } from "./agent-review-constants.ts";
+import {
+  localStateFile,
+  readLocalState,
+  writeLocalState,
+} from "./agent-review-local-state.ts";
 import { reviewComment } from "./agent-review-plan.ts";
 import { permitsApproval, reviewIssues } from "./agent-review-rules.ts";
 import {
@@ -21,9 +29,11 @@ import {
   repositoryName,
   stateOf,
 } from "./agent-review-shared.ts";
-import type { GithubComment } from "./agent-review-types.ts";
+import type { GithubComment, Issue } from "./agent-review-types.ts";
+import { isOpenFinding } from "./agent-review-view.ts";
 
-const USAGE = "Usage: pnpm run review:approve [--pr <number>] <ID> [<ID> ...]";
+const USAGE =
+  "Usage: pnpm run review:approve [--local | --pr <number>] <ID> [<ID> ...]";
 
 class Refusal extends Error {}
 
@@ -44,12 +54,19 @@ const boxLine = (id: string, mark: " " | "[ x]") =>
     "m",
   );
 
-function parseArguments(args: string[]): { pr?: number; ids: string[] } {
+function parseArguments(args: string[]): {
+  local: boolean;
+  pr?: number;
+  ids: string[];
+} {
   const ids: string[] = [];
   let pr: number | undefined;
+  let local = false;
   for (let index = 0; index < args.length; index++) {
     const argument = args[index] ?? "";
-    if (argument === "--pr") {
+    if (argument === "--local") {
+      local = true;
+    } else if (argument === "--pr") {
       const value = args[++index] ?? "";
       if (!/^[1-9]\d*$/.test(value)) {
         throw new Refusal(USAGE);
@@ -61,10 +78,23 @@ function parseArguments(args: string[]): { pr?: number; ids: string[] } {
       throw new Refusal(USAGE);
     }
   }
-  if (ids.length === 0) {
+  if (ids.length === 0 || (local && pr !== undefined)) {
     throw new Refusal(USAGE);
   }
-  return { ...(pr !== undefined && { pr }), ids: [...new Set(ids)] };
+  return { local, ...(pr !== undefined && { pr }), ids: [...new Set(ids)] };
+}
+
+function branchPull(
+  repository: string,
+): { number: number; head: { sha: string } } | undefined {
+  const branch = git("rev-parse", "--abbrev-ref", "HEAD");
+  if (branch === "HEAD") {
+    return undefined;
+  }
+  const owner = repository.split("/")[0] ?? "";
+  return readPages<{ number: number; head: { sha: string } }[]>(
+    `repos/${repository}/pulls?head=${owner}:${encodeURIComponent(branch)}&state=open`,
+  ).flat()[0];
 }
 
 function pullNumber({
@@ -77,12 +107,8 @@ function pullNumber({
   if (given !== undefined) {
     return given;
   }
-  const branch = git("rev-parse", "--abbrev-ref", "HEAD");
-  const owner = repository.split("/")[0] ?? "";
-  const [pull] = readPages<{ number: number }[]>(
-    `repos/${repository}/pulls?head=${owner}:${encodeURIComponent(branch)}&state=open`,
-  ).flat();
-  if (branch === "HEAD" || !pull) {
+  const pull = branchPull(repository);
+  if (!pull) {
     throw new Refusal(
       "No open pull request has this branch. Give the number with --pr.",
     );
@@ -90,7 +116,7 @@ function pullNumber({
   return pull.number;
 }
 
-function checkMaintainer(repository: string): void {
+function checkMaintainer(repository: string): string {
   const { login } = readOne<{ login: string }>("user");
   let list: string;
   try {
@@ -101,14 +127,15 @@ function checkMaintainer(repository: string): void {
     console.log(
       `warning: GitHub refused the read of TEMPLATE_MAINTAINERS, so the script cannot confirm that ${login} is a maintainer.`,
     );
-    return;
+    return login;
   }
   process.env.TEMPLATE_MAINTAINERS = list;
   if (!isMaintainer(login)) {
     throw new Refusal(
-      `${login} is not in TEMPLATE_MAINTAINERS, so the review would not count the box of this login.`,
+      `${login} is not in TEMPLATE_MAINTAINERS, so the review would not count the approval of this login.`,
     );
   }
+  return login;
 }
 
 /** The line comments of the bot, for an issue whose box the master lacks. */
@@ -120,11 +147,114 @@ function lineComments(repository: string, number: number): GithubComment[] {
     .filter((comment) => BOT_LOGINS.has(comment.user?.login));
 }
 
+function approveLocal({
+  repository,
+  ids,
+}: {
+  repository: string;
+  ids: string[];
+}): void {
+  const branch = git("rev-parse", "--abbrev-ref", "HEAD");
+  if (branch === "HEAD") {
+    throw new Refusal("The checkout has no branch. Switch to a branch first.");
+  }
+  const head = git("rev-parse", "HEAD");
+  const file = localStateFile(branch);
+  const state = readLocalState(file);
+  if (!state) {
+    throw new Refusal(
+      "No local review exists for this branch. Run pnpm run review:local first.",
+    );
+  }
+  if (state.head !== head) {
+    throw new Refusal(
+      "The local review of the head commit has not finished. Run pnpm run review:local first.",
+    );
+  }
+  const issues = new Map(
+    reviewIssues(state.issues).map((issue) => [issue.id, issue]),
+  );
+  const refusals: string[] = [];
+  const todo = ids.filter((id) => {
+    const issue = issues.get(id);
+    if (!issue) {
+      refusals.push(`${id} is not an issue of this review.`);
+    } else if (issue.status === "fixed") {
+      refusals.push(`${id} is already fixed.`);
+    } else if (!permitsApproval(issue)) {
+      refusals.push(`${id} has a rule that requires a fix.`);
+    } else {
+      return true;
+    }
+    return false;
+  });
+  if (refusals.length > 0) {
+    throw new Refusal(refusals.join("\n"));
+  }
+  const login = checkMaintainer(repository);
+  const latestReview = state.reviews.at(-1)?.number ?? 1;
+  const acceptedIds: string[] = [];
+  const nextIssues = state.issues.map((issue): Issue => {
+    if (!todo.includes(issue.id)) {
+      return issue;
+    }
+    if (issue.status === "accepted") {
+      console.log(`${issue.id} is accepted already.`);
+      return issue;
+    }
+    acceptedIds.push(issue.id);
+    return {
+      ...issue,
+      status: "accepted",
+      acceptedBy: login,
+      acceptedIn: latestReview,
+    };
+  });
+  if (acceptedIds.length > 0) {
+    writeLocalState(file, { ...state, issues: nextIssues });
+    console.log(`Accepted ${acceptedIds.join(", ")} in the local review.`);
+  }
+  if (!nextIssues.some(isOpenFinding)) {
+    console.log("No finding is open in the local review now.");
+  }
+}
+
+function shouldApproveLocally(repository: string): boolean {
+  const branch = git("rev-parse", "--abbrev-ref", "HEAD");
+  if (branch === "HEAD") {
+    return false;
+  }
+  const head = git("rev-parse", "HEAD");
+  const state = readLocalState(localStateFile(branch));
+  if (!state) {
+    return false;
+  }
+  const pull = branchPull(repository);
+  if (!pull) {
+    return true;
+  }
+  if (state.head !== head) {
+    return false;
+  }
+  if (pull.head.sha !== head) {
+    return true;
+  }
+  const master = reviewComment({ repository, number: pull.number });
+  return (
+    !master?.body.startsWith(MASTER_MARKER) ||
+    master.body.match(MARKER_FIELDS)?.[1] !== head
+  );
+}
+
 function approve(): void {
-  const { pr, ids } = parseArguments(
+  const { local, pr, ids } = parseArguments(
     process.argv.slice(2).filter((argument) => argument !== "--"),
   );
   const repository = repositoryName();
+  if (local || (pr === undefined && shouldApproveLocally(repository))) {
+    approveLocal({ repository, ids });
+    return;
+  }
   const number = pullNumber({ repository, given: pr });
   const pull = readOne<PullInfo>(`repos/${repository}/pulls/${number}`);
   const master = reviewComment({ repository, number });

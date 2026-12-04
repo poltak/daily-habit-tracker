@@ -10,7 +10,11 @@ import {
   quoteIsInFile,
   sameFinding,
 } from "./agent-review-findings.ts";
-import { factsOf, permitsApproval } from "./agent-review-rules.ts";
+import {
+  factsOf,
+  permitsApproval,
+  rulePermitsApproval,
+} from "./agent-review-rules.ts";
 import {
   callApi,
   errorMessage,
@@ -19,6 +23,7 @@ import {
   kindOf,
 } from "./agent-review-shared.ts";
 import type {
+  ApprovedFinding,
   Changes,
   Finding,
   GithubComment,
@@ -43,19 +48,23 @@ import type {
 export function followUp({
   issues,
   generated,
+  synced = new Set<string>(),
   findings,
   notes,
   models,
   accepted,
+  approvedFindings = [],
   review,
   head,
 }: {
   issues: Issue[];
   generated: Set<string>;
+  synced?: Set<string> | undefined;
   findings: Finding[];
   notes: Finding[];
   models: ModelResult[];
   accepted: Map<string, string | undefined>;
+  approvedFindings?: ApprovedFinding[] | undefined;
   review: number;
   head: string;
 }): { issues: Issue[]; changes: Changes } {
@@ -134,6 +143,9 @@ export function followUp({
     if (generated.has(issue.file) && !SENSITIVE_RULES.has(issue.rule)) {
       return fix("The file is generated, so the review skips it.");
     }
+    if (synced.has(issue.file) && !SENSITIVE_RULES.has(issue.rule)) {
+      return fix("The file came from a template sync, so the review skips it.");
+    }
     if (issue.models.includes("script") && !again) {
       return fix("The script does not report it now.");
     }
@@ -147,11 +159,17 @@ export function followUp({
     ) {
       return fix("Each model that checked it says that it is addressed.");
     }
-    if (permitsApproval(issue) && accepted.has(issue.id)) {
+    const matchedApproval = approvedFindings.find(
+      (approval) =>
+        approval.rule === issue.rule && sameFinding(issue, approval),
+    );
+    if (permitsApproval(issue) && (accepted.has(issue.id) || matchedApproval)) {
       const item: Issue = {
         ...now(),
         status: "accepted",
-        acceptedBy: accepted.get(issue.id),
+        acceptedBy: accepted.has(issue.id)
+          ? accepted.get(issue.id)
+          : matchedApproval?.login,
         acceptedIn: issue.status === "accepted" ? issue.acceptedIn : review,
       };
       if (issue.status !== "accepted") {
@@ -194,17 +212,40 @@ export function followUp({
         .map((issue) => Number(issue.id.slice(1))),
     );
   const numbers = { F: highest("F"), N: highest("N") };
+  const newlyAccepted: Issue[] = [];
   for (const { kind, ...item } of unmatched) {
     numbers[kind] += 1;
-    changes.added.push({
-      ...item,
-      id: `${kind}${numbers[kind]}`,
-      status: "open",
-      found: review,
-      head,
-    });
+    const id = `${kind}${numbers[kind]}`;
+    const matchedApproval =
+      kind === "F"
+        ? approvedFindings.find(
+            (approval) =>
+              approval.rule === item.rule && sameFinding(item, approval),
+          )
+        : undefined;
+    if (matchedApproval && rulePermitsApproval(item.rule)) {
+      const acceptedItem: Issue = {
+        ...item,
+        id,
+        status: "accepted",
+        found: review,
+        head,
+        acceptedBy: matchedApproval.login,
+        acceptedIn: review,
+      };
+      changes.accepted.push(acceptedItem);
+      newlyAccepted.push(acceptedItem);
+    } else {
+      changes.added.push({
+        ...item,
+        id,
+        status: "open",
+        found: review,
+        head,
+      });
+    }
   }
-  return { issues: [...next, ...changes.added], changes };
+  return { issues: [...next, ...changes.added, ...newlyAccepted], changes };
 }
 
 interface BoxChange {

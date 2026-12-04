@@ -11,11 +11,17 @@ each change to `lint.project.json` and `docs/agents/project/reversals.md`
 step.
 
 The review skips files that `.gitattributes` marks with `linguist-generated`.
-To mark a file or a path pattern, add `<path> linguist-generated` there.
-The models get the generated paths, and the verdict deletes their findings
-and notes, except a secret or personal data. A generated file can hold
-those too. The summary gives the count. A finding about their existence or
-production must name a non-generated file, such as the generator config.
+Add `<path> linguist-generated` there to mark a path. The models get the
+generated paths, and the verdict deletes their findings and notes, except a
+secret or personal data. Report problems with their existence or production
+in a non-generated file, such as the generator config.
+
+In a project made from the template, a sync pull request moves
+`template-version.json` to another template commit. For that pull request, the
+review skips changed files in `templateOwned` of `scripts/template-paths.json`
+(excluding `ownPaths`), except a secret or personal data. Those files already
+passed review in the template and the project cannot edit them. Project files
+in the same pull request still get the review.
 
 - The general rules are in
   [`.agents/review/prompt.md`](../../.agents/review/prompt.md), which comes
@@ -128,80 +134,64 @@ The check works as follows:
   can read its commit messages, so a rule can ask for a reason there. An edit
   of the title or the description does not start a review, so the models
   read the new text at the next push.
-- The job fails while a rule violation is open, and when a configured model
-  fails. A maintainer accepts a finding with its checkbox. Adding
-  `agent-review-accepted` makes the verdict read the boxes now, with no model
-  run. Only findings whose boxes a maintainer checked are accepted, and the
-  others stay open. The run removes the label, so a maintainer can add it
-  again after more box changes. The next review saves the acceptances.
-  Findings that require a fix and failed review jobs still fail the check.
-  Any person can add the label, because only the boxes of maintainers count.
-  A review without stored issue details must run again before the label can
-  read the boxes.
-- `pnpm run review:approve [--pr <number>] <IDs>` checks the boxes of those
-  findings with the login of `gh`, and adds the label. It refuses an ID that
-  is unknown, fixed, or requires a fix. It also refuses a review that has not
-  finished for the head, and a login that is not in `TEMPLATE_MAINTAINERS`.
-  It writes nothing when it refuses an ID.
-- A pull request with a comment of a review from before the master comment
-  gets a master comment at its next review. That review takes the open
-  findings of the newest old comment, and gives them the IDs `F1` and up. A
-  box that a maintainer checked in the old comment after its review does not
-  count.
-- Each pull request gets the review, also one that a maintainer opened. A
-  draft gets its review when its author marks it as ready. A dependency update
-  from Renovate or Dependabot gets no review.
-- The models, their versions, and their effort are in `env` at the top of
-  `.github/workflows/agent-review.yml`.
-- Each model runs on the subscription of a person, and not on an API key. The
-  reviews count against the usage limits of that subscription.
-- A model without its secret does not run. With no secret, the workflow reviews nothing and passes.
-- A repository that does not use the review sets the repository variable
-  `AGENT_REVIEW` to `off`, with
-  `gh variable set AGENT_REVIEW --body off`. Then no job of the workflow
-  starts, and the pull request gets no "Agent review" check. Without the
-  variable, each job runs and bills at least one minute, also with no secret.
+- The job fails while a rule violation is open, or when a configured model
+  fails. Adding `agent-review-accepted` makes the verdict read the maintainer
+  boxes now, with no model run, and removes the label so it can be added again
+  later. The next review saves those acceptances. Findings that require a fix
+  and failed review jobs still fail the check. Any person can add the label,
+  because only maintainer boxes count. A review without stored issue details
+  must run again before the label can read its boxes.
+- `pnpm run review:approve [--local | --pr <number>] <IDs>` approves findings
+  with the `gh` login. When the open pull request has a finished CI review of
+  the head (or `--pr` is given), it checks their boxes and adds the label.
+  With a local review of the head and no CI review of the head yet (or
+  `--local`), it saves the approval in the local review state. It refuses an
+  unknown, fixed, or fix-required ID, an unfinished review of the head, or a
+  login outside `TEMPLATE_MAINTAINERS`, and writes nothing on refusal.
+- A pull request with a pre-master review comment gets a master comment at its
+  next review, assigning IDs `F1` and up to the newest old comment's open
+  findings. Boxes checked in that old comment do not count.
+- Each pull request gets the review, including maintainer pull requests. A
+  draft gets its review when marked ready. Renovate and Dependabot pull
+  requests get no review.
+- The models, versions, and effort are in `env` in
+  `.github/workflows/agent-review.yml`. Each model runs on a person's
+  subscription, not an API key. A model without its secret does not run; with
+  no secret, the workflow reviews nothing and passes.
+- To disable the review, run `gh variable set AGENT_REVIEW --body off`. No job
+  starts and no minutes are billed. Without it, jobs run and bill at least one
+  minute even without secrets.
 
 ## Local review
 
-Each push to a pull request that is ready for review bills minutes on GitHub.
-`pnpm run review:local` runs the same review on your machine for the current
-branch, so that you or an agent can fix findings before the pull request is
-ready. It posts nothing to GitHub. CI stays the final check, and `pr:ship`
-can [sign off](#sign-off-of-a-local-review) a pass.
+`pnpm run review:local` runs the same review locally on the current branch so
+findings can be fixed before CI runs. It posts nothing to GitHub. CI stays the
+final check, and `pr:ship` can [sign off](#sign-off-of-a-local-review) a pass.
 
 The command:
 
-1. Stops with code 2 when the working tree has changes, because the review
-   reads the committed head. Commit first.
-2. Finds the open pull request of the branch with the REST API of GitHub. When
-   there is none, it uses `main` as the base and the subject of the last
-   commit as the title. It cannot check the rules about the description until
-   the pull request exists.
-3. Fetches the base branch, and runs Claude Code and Codex at the same time.
-   They get the prompt and the schema of CI, and the models and the efforts
-   of the `env:` block in `.github/workflows/agent-review.yml`. The scripts
-   that judge the answers are the scripts of CI.
-4. Prints each open finding and each open note, and each issue that this run
-   marked as fixed.
+1. Exits 2 when the working tree has changes. Commit first.
+2. Looks up the branch's open pull request via GitHub REST API. With none, it
+   uses `main` as base and the last commit subject as title, and cannot check
+   description rules yet.
+3. Fetches the base branch and runs Claude Code and Codex in parallel with the
+   prompt, schema, settings from `.github/workflows/agent-review.yml`, and
+   judging scripts of CI.
+4. Prints open findings, open notes, and issues marked fixed or accepted.
 
-The models use your own logins of Claude Code and Codex, and not the secrets
-of CI. Codex runs in your Codex home, with `--ignore-user-config`, so that
-your `config.toml` does not change the review. The command does not copy your
-login to another Codex home, because a refresh there would stop the refresh
-token of your own login.
+The models use your own Claude Code and Codex logins. Codex runs in your Codex
+home with `--ignore-user-config` so `config.toml` does not change the review,
+and without copying the login so a refresh does not invalidate your token.
 
-The command keeps the open issues and the commit that each model read in
-`agent-review-local/<branch>.json` in the Git directory of the checkout, with
-`/` in the branch name replaced by `__`. The second run gives the open issues
-to the models and reviews only the commits after the first run, as the master
-comment does in CI.
-
-The first run reads each change, and later runs read only the new commits and
-check the open findings, as CI does after its first review. A new merge base
-has the same rules as in CI.
-`pnpm run review:local --full` reads each change again, for a second read when
-a person wants one. Any other argument stops the command with code 2.
+The command stores open issues, accepted issues, and the reviewed commit in
+`agent-review-local/<branch>.json` inside the Git directory (`/` replaced by
+`__`). Later runs check only new commits and open issues, using the same merge
+base rules as CI. When an open pull request has a CI master comment, the local
+review also reads findings accepted by maintainers there. When the head, merge
+base, and pull request text match an earlier local review and no finding is
+open (for example after `review:approve`), `review:local` passes without
+running the models again. `pnpm run review:local --full` reads every change
+again. Any other argument exits 2.
 
 | Exit code | Meaning                                                        |
 | --------- | -------------------------------------------------------------- |
@@ -209,39 +199,34 @@ a person wants one. Any other argument stops the command with code 2.
 | 1         | At least one finding is open.                                  |
 | 2         | A model failed, the tree has changes, or a setting is missing. |
 
-The local review differs from CI in two ways:
-
-- The versions of your Claude Code and Codex can differ from the versions that
-  the workflow pins.
-- Your global instructions can still load, such as `$CODEX_HOME/AGENTS.md` for
-  Codex and the user instructions of Claude Code, and they can change a
-  result.
+Local review differs from CI in two ways: your installed Claude Code and Codex
+versions can differ from the pinned workflow versions, and your global user
+instructions (such as `$CODEX_HOME/AGENTS.md`) can still load.
 
 ## Sign-off of a local review
 
 When `review:local` passed at the head with an open pull request,
-`pnpm run pr:ship` posts a comment with the `gh` login before its push. So
-does `pnpm run pr:push`, which pushes a new head to a ready pull request with
-no remote evidence. The comment is
-`<!-- agent-review-local-pass head=<HEAD> base=<merge base> text=<hash> -->`.
-The hash is of the title and the description that the review read. There is
-no comment when the review ran before the pull request existed, or when the
-title or the description changed after it.
+`pnpm run pr:ship` posts a sign-off comment with the `gh` login before its
+push. `pnpm run pr:push` does the same for a ready pull request with no remote
+evidence. The marker is
+`<!-- agent-review-local-pass head=<HEAD> base=<merge base> text=<hash> -->`,
+plus `approved=<packed>` when a maintainer approved findings locally. The hash
+covers the reviewed title and description. No comment is posted if the review
+ran before the pull request existed or if the title or description changed.
 
-The plan of the workflow skips the models for the newest such comment when:
+The plan skips the models for the newest such comment when:
 
-- A login in `TEMPLATE_MAINTAINERS` posted it, and nobody edited it.
+- A login in `TEMPLATE_MAINTAINERS` posted it and nobody edited it.
 - Its head, merge base, and hash match the event.
-- The master comment has no open finding of a model. The local review does
-  not read the master comment.
+- The master comment has no open model finding that the sign-off does not
+  approve.
 
-Then the verdict runs only the checks of the scripts (`new-document`,
-`decision-change`, `plan-in-docs`), and passes when none is open. The
-master comment shows "Local review" as the model, and it stores the head as
-the commit that each model read.
-
-Only `pr:ship`, `pr:push`, and the Swamp workflow `pr-ship` post the comment.
-Never post it by hand.
+The verdict then runs only the script checks (`new-document`,
+`decision-change`, `plan-in-docs`), records any approved findings whose rules
+permit approval as accepted by the sign-off login in the master comment, and
+passes when none stays open. The master comment lists "Local review" as the
+model and stores the head as the reviewed commit. Only `pr:ship`, `pr:push`,
+and the Swamp workflow `pr-ship` post this comment. Never post it by hand.
 
 ## Settings that the review needs
 

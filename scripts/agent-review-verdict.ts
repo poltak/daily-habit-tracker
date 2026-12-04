@@ -10,7 +10,11 @@ import { judgeReview } from "./agent-review-judge.ts";
 import { lineComments, markLines } from "./agent-review-lines.ts";
 import { masterBody } from "./agent-review-master.ts";
 import { reviewComment } from "./agent-review-plan.ts";
-import { permitsApproval, reviewIssues } from "./agent-review-rules.ts";
+import {
+  permitsApproval,
+  reviewIssues,
+  rulePermitsApproval,
+} from "./agent-review-rules.ts";
 import {
   are,
   callApi,
@@ -26,6 +30,7 @@ import {
 } from "./agent-review-shared.ts";
 import { summaryBody } from "./agent-review-summary.ts";
 import type {
+  ApprovedFinding,
   EarlierReview,
   GithubComment,
   Issue,
@@ -70,11 +75,17 @@ const lineFailed = (error: unknown) =>
  * for the models of CI. They report nothing, so only the findings of the
  * scripts can be open.
  */
-const signedOff = ({ login, url }: LocalSignOff): ModelResult => ({
+const signedOff = ({
+  login,
+  url,
+  approved = [],
+}: LocalSignOff): ModelResult => ({
   name: "Local review",
   model: `[signed off by ${login}](${url})`,
   state: "ok",
-  findings: [],
+  findings: approved
+    .filter((item) => rulePermitsApproval(item.rule))
+    .map((item) => ({ ...item, models: ["Local review"] })),
   notes: [],
   statuses: [],
 });
@@ -142,6 +153,16 @@ function reviewVerdict(
     reviews: [],
   };
   const review = state.reviews.length + 1;
+  const approvedFindings: ApprovedFinding[] = signOff
+    ? (signOff.approved ?? [])
+        .filter((item) => rulePermitsApproval(item.rule))
+        .map((item) => ({
+          rule: item.rule,
+          file: item.file,
+          quote: item.quote,
+          login: signOff.login,
+        }))
+    : [];
   const { issues, changes, blockers, deleted, read, scope } = judgeReview({
     models,
     range,
@@ -153,6 +174,7 @@ function reviewVerdict(
       issues: state.issues,
       master,
     }),
+    approvedFindings,
     review,
     head,
     event,

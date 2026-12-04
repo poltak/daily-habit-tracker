@@ -180,11 +180,14 @@ Read and follow @docs/agents/project/rules.md and @docs/agents/project/reversals
   kind, such as "approve F1 and F3" or "accept all new documents". Before the
   owner decides, explain each finding: its rule, the quoted text, and what an
   approval means. After the approval, run `pnpm run review:approve <IDs>` with
-  the owner's GitHub login. It checks the boxes and adds the
-  `agent-review-accepted` label, so the check reads the boxes with no model
-  run. Do not edit the master comment by hand. Never check a box to report a
-  fix, and never for a finding that the owner did not approve. Reply on the
-  pull request with the IDs and where the owner gave the approval.
+  the owner's GitHub login. On a CI review of the head, it checks the boxes
+  and adds the `agent-review-accepted` label, so the check reads the boxes
+  with no model run. On a local review with no CI review of the head yet, it
+  saves the approval locally so `review:local`, `pr:ship`, and `pr:push` can
+  pass and carry the approval in the sign-off. Do not edit the master comment
+  by hand. Never check a box to report a fix, and never for a finding that the
+  owner did not approve. When approving on GitHub, reply on the pull request
+  with the IDs and where the owner gave the approval.
 
 ## Issue tracking
 

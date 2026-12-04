@@ -10,7 +10,9 @@ import { scopeOf } from "./agent-review-prompt.ts";
 import { ruleNames } from "./agent-review-rules.ts";
 import { scriptFindings } from "./agent-review-script-findings.ts";
 import { flatten } from "./agent-review-shared.ts";
+import { syncedTemplateFiles } from "./agent-review-template.ts";
 import type {
+  ApprovedFinding,
   Changes,
   Deleted,
   EarlierReview,
@@ -35,6 +37,7 @@ export function judgeReview({
   earlier,
   state,
   accepted,
+  approvedFindings = [],
   review,
   head,
   event,
@@ -44,6 +47,7 @@ export function judgeReview({
   earlier: EarlierReview | undefined;
   state: ReviewState;
   accepted: Map<string, string | undefined>;
+  approvedFindings?: ApprovedFinding[] | undefined;
   review: number;
   head: string;
   event: ReviewEvent;
@@ -63,22 +67,30 @@ export function judgeReview({
   const generated = generatedFiles(
     [...found, ...allNotes].map((finding) => finding.file),
   );
+  const synced = syncedTemplateFiles(range);
   const rules = ruleNames();
-  const deleted = { generated: 0, quote: 0, rule: 0 };
-  // A generated file can still hold a real secret or personal data, so the
-  // sensitive rules apply to it too.
-  const skipGenerated = (finding: {
+  const deleted = { generated: 0, synced: 0, quote: 0, rule: 0 };
+  // A generated or synced template file can still hold a real secret or
+  // personal data, so the sensitive rules apply to it too.
+  const keepFile = (finding: {
     file: string;
     rule?: string | undefined;
   }): boolean => {
-    if (generated.has(finding.file) && !SENSITIVE_RULES.has(finding.rule)) {
+    if (SENSITIVE_RULES.has(finding.rule)) {
+      return true;
+    }
+    if (generated.has(finding.file)) {
       deleted.generated += 1;
+      return false;
+    }
+    if (synced.has(finding.file)) {
+      deleted.synced += 1;
       return false;
     }
     return true;
   };
   const kept = found
-    .filter(skipGenerated)
+    .filter(keepFile)
     .map((finding) =>
       SENSITIVE_RULES.has(finding.rule)
         ? { ...finding, commit: commitWithQuote(finding, range) }
@@ -99,7 +111,7 @@ export function judgeReview({
       }
       return !reason;
     });
-  const checkedNotes = allNotes.filter(skipGenerated);
+  const checkedNotes = allNotes.filter(keepFile);
   const notes = checkedNotes.filter(quoteIsInFile);
   deleted.quote += checkedNotes.length - notes.length;
 
@@ -118,13 +130,22 @@ export function judgeReview({
       earlierGenerated.has(issue.file) &&
       !SENSITIVE_RULES.has(issue.rule),
   ).length;
+  deleted.synced += state.issues.filter(
+    (issue) =>
+      issue.status !== "fixed" &&
+      !earlierGenerated.has(issue.file) &&
+      synced.has(issue.file) &&
+      !SENSITIVE_RULES.has(issue.rule),
+  ).length;
   const { issues, changes } = followUp({
     issues: state.issues,
     generated: earlierGenerated,
+    synced,
     findings: mergeFindings(kept),
     notes: mergeFindings(notes),
     models,
     accepted,
+    approvedFindings,
     review,
     head,
   });

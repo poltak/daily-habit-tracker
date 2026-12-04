@@ -5,34 +5,53 @@
 // the models for that head. docs/agents/agent-review.md describes it.
 
 import { spawn } from "node:child_process";
-import {
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  writeFileSync,
-} from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { root } from "./agent-review-constants.ts";
+import {
+  MASTER_MARKER,
+  SENSITIVE_RULES,
+  root,
+} from "./agent-review-constants.ts";
+import { modelResult, sameFinding } from "./agent-review-findings.ts";
+import { acceptances } from "./agent-review-followup.ts";
+import { generatedFiles } from "./agent-review-generated.ts";
+import { judgeReview } from "./agent-review-judge.ts";
 import {
   pullTextHash,
   type LocalReviewResult,
 } from "./agent-review-local-pass.ts";
-import { modelResult } from "./agent-review-findings.ts";
-import { judgeReview } from "./agent-review-judge.ts";
-import { policies } from "./agent-review-rules.ts";
 import {
+  approvedOf,
+  localStateFile,
+  readLocalState,
+  writeLocalState,
+  type LocalState,
+} from "./agent-review-local-state.ts";
+import { reviewComment } from "./agent-review-plan.ts";
+import {
+  permitsApproval,
+  policies,
+  rulePermitsApproval,
+} from "./agent-review-rules.ts";
+import { scriptFindings } from "./agent-review-script-findings.ts";
+import {
+  count,
   git,
   kindOf,
   pack,
   rangeOf,
+  readOne,
   readPages,
   repositoryName,
+  stateOf,
 } from "./agent-review-shared.ts";
+import { syncedTemplateFiles } from "./agent-review-template.ts";
 import type {
+  ApprovedFinding,
   EarlierReview,
   Issue,
+  Range,
   ReviewEvent,
   ReviewRecord,
   ReviewState,
@@ -46,12 +65,6 @@ const MODEL_VARIABLES = [
   "CODEX_MODEL",
   "CODEX_EFFORT",
 ] as const;
-
-interface LocalState extends ReviewState {
-  head: string;
-  base?: string | undefined;
-  reviewed?: string | undefined;
-}
 
 interface PullInfo {
   number: number;
@@ -88,20 +101,6 @@ function workflowSettings(): Record<(typeof MODEL_VARIABLES)[number], string> {
     settings[name] = value;
   }
   return settings;
-}
-
-function stateFile(branch: string): string {
-  const directory = path.join(
-    git("rev-parse", "--absolute-git-dir"),
-    "agent-review-local",
-  );
-  return path.join(directory, `${branch.replaceAll("/", "__")}.json`);
-}
-
-function readState(file: string): LocalState | undefined {
-  return existsSync(file)
-    ? (JSON.parse(readFileSync(file, "utf8")) as LocalState)
-    : undefined;
 }
 
 function runModel({
@@ -162,6 +161,157 @@ function printIssue(issue: Issue): void {
   );
 }
 
+/**
+ * Reads maintainer approvals from the CI master comment of the pull request,
+ * so that an approval made on GitHub counts in the local review too.
+ */
+function ciApprovedFindings({
+  repository,
+  pull,
+}: {
+  repository: string;
+  pull: PullInfo | undefined;
+}): ApprovedFinding[] {
+  if (!pull) {
+    return [];
+  }
+  try {
+    const master = reviewComment({ repository, number: pull.number });
+    if (!master?.body.startsWith(MASTER_MARKER)) {
+      return [];
+    }
+    const ciState = stateOf(master.body);
+    if (!ciState) {
+      return [];
+    }
+    if (!process.env.TEMPLATE_MAINTAINERS) {
+      try {
+        process.env.TEMPLATE_MAINTAINERS = readOne<{ value: string }>(
+          `repos/${repository}/actions/variables/TEMPLATE_MAINTAINERS`,
+        ).value;
+      } catch {
+        // Stored acceptances in the master state still apply without the variable.
+      }
+    }
+    const ciAccepted = acceptances({
+      repository,
+      number: pull.number,
+      issues: ciState.issues,
+      master,
+    });
+    return ciState.issues
+      .filter(
+        (issue) =>
+          ciAccepted.has(issue.id) &&
+          issue.rule !== undefined &&
+          permitsApproval(issue),
+      )
+      .map((issue) => ({
+        rule: issue.rule!,
+        file: issue.file,
+        quote: issue.quote,
+        login: ciAccepted.get(issue.id),
+      }));
+  } catch {
+    return [];
+  }
+}
+
+function writePassResult({
+  head,
+  base,
+  pull,
+  text,
+  issues,
+}: {
+  head: string;
+  base: string;
+  pull: number | null;
+  text: string | null;
+  issues: Issue[];
+}): void {
+  const resultFile = process.env.AGENT_REVIEW_RESULT;
+  if (!resultFile) {
+    return;
+  }
+  const approved = approvedOf(issues);
+  const result: LocalReviewResult = {
+    head,
+    base,
+    pull,
+    text,
+    ...(approved.length > 0 && { approved }),
+  };
+  writeFileSync(resultFile, JSON.stringify(result));
+}
+
+function reusableIssues({
+  full,
+  saved,
+  head,
+  range,
+  pull,
+  text,
+  approvedFindings,
+}: {
+  full: boolean;
+  saved: LocalState | undefined;
+  head: string;
+  range: Range;
+  pull: number | null;
+  text: string | null;
+  approvedFindings: ApprovedFinding[];
+}): Issue[] | undefined {
+  if (
+    full ||
+    !saved ||
+    saved.reviewed !== head ||
+    saved.base !== range.base ||
+    saved.pull !== pull ||
+    saved.text !== text
+  ) {
+    return undefined;
+  }
+  const latestReview = saved.reviews.at(-1)?.number ?? 1;
+  const updated = saved.issues.map((issue): Issue => {
+    if (issue.status !== "open" || !permitsApproval(issue)) {
+      return issue;
+    }
+    const matched = approvedFindings.find(
+      (approval) =>
+        approval.rule === issue.rule && sameFinding(issue, approval),
+    );
+    return matched
+      ? {
+          ...issue,
+          status: "accepted",
+          acceptedBy: matched.login,
+          acceptedIn: latestReview,
+        }
+      : issue;
+  });
+  if (updated.some(isOpenFinding)) {
+    return undefined;
+  }
+  const scripts = scriptFindings(range);
+  const generated = generatedFiles(scripts.map((finding) => finding.file));
+  const synced = syncedTemplateFiles(range);
+  const activeScripts = scripts.filter(
+    (finding) =>
+      SENSITIVE_RULES.has(finding.rule) ||
+      (!generated.has(finding.file) && !synced.has(finding.file)),
+  );
+  const uncoveredScript = activeScripts.some(
+    (finding) =>
+      !rulePermitsApproval(finding.rule) ||
+      !approvedFindings.some(
+        (approval) =>
+          approval.rule === finding.rule && sameFinding(finding, approval),
+      ),
+  );
+  return uncoveredScript ? undefined : updated;
+}
+
 async function review(): Promise<number> {
   const args = process.argv.slice(2).filter((argument) => argument !== "--");
   if (args.length > 1 || (args[0] !== undefined && args[0] !== "--full")) {
@@ -195,24 +345,9 @@ async function review(): Promise<number> {
   git("fetch", "origin", baseRef);
   const baseSha = git("rev-parse", `origin/${baseRef}`);
   const head = git("rev-parse", "HEAD");
+  const currentPull = pull?.number ?? null;
+  const currentText = pull ? pullTextHash({ title, body }) : null;
 
-  const file = stateFile(branch);
-  const saved = readState(file);
-  const earlier: EarlierReview | undefined = saved && {
-    head: saved.head,
-    comment: 0,
-    master: false,
-    issues: saved.issues,
-    // Without `reviewed` and `base`, `scopeOf()` reads each change.
-    reviewed: full ? undefined : saved.reviewed,
-    base: full ? undefined : saved.base,
-  };
-  const settings = workflowSettings();
-  if (full) {
-    console.log("A full review, because --full was given.");
-  }
-
-  const directory = mkdtempSync(path.join(os.tmpdir(), "agent-review-local-"));
   const event: ReviewEvent = {
     action: "synchronize",
     repository: { full_name: repository },
@@ -227,6 +362,86 @@ async function review(): Promise<number> {
       head: { sha: head },
     },
   };
+  const range = rangeOf(event);
+  const file = localStateFile(branch);
+  const saved = readLocalState(file);
+  const localApproved: ApprovedFinding[] = (saved?.issues ?? [])
+    .filter(
+      (issue) =>
+        issue.status === "accepted" &&
+        issue.rule !== undefined &&
+        permitsApproval(issue),
+    )
+    .map((issue) => ({
+      rule: issue.rule!,
+      file: issue.file,
+      quote: issue.quote,
+      login: issue.acceptedBy,
+    }));
+  const ciApproved = ciApprovedFindings({ repository, pull });
+  const approvedFindings = [...localApproved, ...ciApproved];
+
+  const reused = reusableIssues({
+    full,
+    saved,
+    head,
+    range,
+    pull: currentPull,
+    text: currentText,
+    approvedFindings,
+  });
+  if (reused) {
+    if (reused !== saved?.issues) {
+      writeLocalState(file, { ...saved!, issues: reused });
+    }
+    const approved = approvedOf(reused);
+    console.log(
+      `The local review already checked ${head.slice(0, 7)}, and no finding is open${approved.length > 0 ? ` (${count(approved.length, "accepted finding")})` : ""}.`,
+    );
+    writePassResult({
+      head,
+      base: range.base,
+      pull: currentPull,
+      text: currentText,
+      issues: reused,
+    });
+    return 0;
+  }
+
+  const accepted = new Map<string, string | undefined>();
+  for (const issue of saved?.issues ?? []) {
+    if (issue.status === "accepted" && permitsApproval(issue)) {
+      accepted.set(issue.id, issue.acceptedBy);
+    } else if (permitsApproval(issue)) {
+      const matched = ciApproved.find(
+        (approval) =>
+          approval.rule === issue.rule && sameFinding(issue, approval),
+      );
+      if (matched) {
+        accepted.set(issue.id, matched.login);
+      }
+    }
+  }
+  const earlierIssues = (saved?.issues ?? []).map((issue): Issue =>
+    issue.status === "open" && accepted.has(issue.id)
+      ? { ...issue, status: "accepted", acceptedBy: accepted.get(issue.id) }
+      : issue,
+  );
+  const earlier: EarlierReview | undefined = saved && {
+    head: saved.head,
+    comment: 0,
+    master: false,
+    issues: earlierIssues,
+    // Without `reviewed` and `base`, `scopeOf()` reads each change.
+    reviewed: full ? undefined : saved.reviewed,
+    base: full ? undefined : saved.base,
+  };
+  const settings = workflowSettings();
+  if (full) {
+    console.log("A full review, because --full was given.");
+  }
+
+  const directory = mkdtempSync(path.join(os.tmpdir(), "agent-review-local-"));
   const eventFile = path.join(directory, "event.json");
   writeFileSync(eventFile, JSON.stringify(event));
   const environment: NodeJS.ProcessEnv = {
@@ -264,13 +479,13 @@ async function review(): Promise<number> {
     reviews: saved?.reviews ?? [],
   };
   const number = state.reviews.length + 1;
-  const range = rangeOf(event);
   const { issues, changes, blockers, read, scope } = judgeReview({
     models,
     range,
     earlier,
     state,
-    accepted: new Map(),
+    accepted,
+    approvedFindings,
     review: number,
     head,
     event,
@@ -288,11 +503,12 @@ async function review(): Promise<number> {
     head,
     base: read.base,
     reviewed: read.reviewed,
+    pull: failed.length === 0 ? currentPull : saved?.pull,
+    text: failed.length === 0 ? currentText : saved?.text,
     issues,
     reviews: [...state.reviews, record],
   };
-  mkdirSync(path.dirname(file), { recursive: true });
-  writeFileSync(file, JSON.stringify(next, null, 2));
+  writeLocalState(file, next);
 
   const openFindings = issues.filter(isOpenFinding);
   const openNotes = issues.filter(
@@ -307,6 +523,9 @@ async function review(): Promise<number> {
   for (const issue of changes.fixed) {
     console.log(`\n${issue.id} is fixed: ${issue.reason}`);
   }
+  for (const issue of changes.accepted) {
+    console.log(`\n${issue.id} is accepted by ${issue.acceptedBy}.`);
+  }
   console.log(
     `\n${openFindings.length} open findings, ${openNotes.length} open notes, ${changes.fixed.length} fixed issues. The models looked for new problems in ${scope.from === scope.base ? "each change" : `the changes after ${scope.from}`}.`,
   );
@@ -320,15 +539,14 @@ async function review(): Promise<number> {
   }
   // `pnpm run pr:ready` asks for the result. A sign-off needs a result of
   // each model, and the description that this run checked.
-  const resultFile = process.env.AGENT_REVIEW_RESULT;
-  if (resultFile && models.every((model) => model.state === "ok")) {
-    const result: LocalReviewResult = {
+  if (models.every((model) => model.state === "ok")) {
+    writePassResult({
       head,
       base: range.base,
-      pull: pull?.number ?? null,
-      text: pull ? pullTextHash({ title: pull.title, body: pull.body }) : null,
-    };
-    writeFileSync(resultFile, JSON.stringify(result));
+      pull: currentPull,
+      text: currentText,
+      issues,
+    });
   }
   return 0;
 }

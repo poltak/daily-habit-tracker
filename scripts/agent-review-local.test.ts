@@ -14,12 +14,16 @@ import path from "node:path";
 import test, { type TestContext } from "node:test";
 import { pullTextHash } from "./agent-review-local-pass.ts";
 import {
+  COMMENTS,
   OVERRIDE,
   REPOSITORY,
   argAfter,
+  bot,
   commitAll,
   finding,
   git,
+  issue,
+  masterComment,
   repoRoot,
   repository,
   type Call,
@@ -94,6 +98,7 @@ async function localReview({
   codex = { findings: [] },
   env = {},
   args = [],
+  answers = {},
 }: {
   repo: Setup;
   args?: string[];
@@ -101,11 +106,12 @@ async function localReview({
   claude?: Record<string, unknown>;
   codex?: Record<string, unknown>;
   env?: Record<string, string>;
+  answers?: Record<string, unknown>;
 }): Promise<Review> {
   const { directory } = repo;
   await writeFile(
     path.join(directory, "answers.json"),
-    JSON.stringify({ [PULLS]: pullAnswer(body) }),
+    JSON.stringify({ [PULLS]: pullAnswer(body), ...answers }),
   );
   await writeFile(path.join(directory, "calls.txt"), "");
   const result = spawnSync(
@@ -319,4 +325,78 @@ test("the local review writes its result for pr:ready only when it passes", asyn
     pull: 7,
     text: pullTextHash({ title: "Add the plan", body: "A reason." }),
   });
+});
+
+test("after local approval, review:local passes without calling models again and writes approved findings", async (context) => {
+  const repo = await localRepository(context);
+  const decisionFinding = finding({
+    rule: "decision-change",
+    quote: OVERRIDE,
+    explanation: "Changes a recorded decision.",
+  });
+  const first = await localReview({
+    repo,
+    claude: { findings: [decisionFinding] },
+  });
+  assert.equal(first.status, 1, first.output);
+
+  const statePath = path.join(
+    repo.directory,
+    ".git/agent-review-local/feature-test.json",
+  );
+  const saved = JSON.parse(await readFile(statePath, "utf8")) as {
+    issues: Record<string, unknown>[];
+  };
+  saved.issues[0] = {
+    ...saved.issues[0],
+    status: "accepted",
+    acceptedBy: "Owner",
+    acceptedIn: 1,
+  };
+  await writeFile(statePath, JSON.stringify(saved));
+
+  const resultFile = path.join(repo.directory, ".git/result.json");
+  const second = await localReview({
+    repo,
+    env: { AGENT_REVIEW_RESULT: resultFile },
+  });
+  assert.equal(second.status, 0, second.output);
+  assert.equal(modelCalls(second).length, 0);
+  assert.match(second.output, /already checked .*1 accepted finding/);
+  const written = JSON.parse(await readFile(resultFile, "utf8")) as {
+    approved: { rule: string; file: string; quote: string }[];
+  };
+  assert.equal(written.approved.length, 1);
+  assert.equal(written.approved[0]?.rule, "decision-change");
+  assert.equal(written.approved[0]?.file, "docs/agents/plan.md");
+});
+
+test("the local review counts findings accepted in the CI master comment", async (context) => {
+  const repo = await localRepository(context);
+  const decisionFinding = finding({
+    rule: "decision-change",
+    quote: OVERRIDE,
+    explanation: "Changes a recorded decision.",
+  });
+  const master = masterComment({
+    issues: [
+      issue("F9", {
+        rule: "decision-change",
+        file: "docs/agents/plan.md",
+        quote: OVERRIDE,
+        status: "accepted",
+        acceptedBy: "Owner",
+      }),
+    ],
+  });
+  const review = await localReview({
+    repo,
+    claude: { findings: [decisionFinding] },
+    answers: {
+      [`GET ${COMMENTS}`]: [bot(master.body, 99)],
+      "POST graphql": { data: {} },
+    },
+  });
+  assert.equal(review.status, 0, review.output);
+  assert.match(review.output, /F1 is accepted by Owner\./);
 });

@@ -66,6 +66,11 @@ export function modelLines({
     ...(deleted.generated > 0
       ? [`- Deleted: ${count(deleted.generated, "issue")} in generated files.`]
       : []),
+    ...(deleted.synced && deleted.synced > 0
+      ? [
+          `- Deleted: ${count(deleted.synced, "issue")} in synced template files.`,
+        ]
+      : []),
     ...(deleted.quote > 0
       ? [
           `- Deleted: ${count(deleted.quote, "issue")} whose ${deleted.quote === 1 ? "quote" : "quotes"} ${are(deleted.quote)} not in the named file.`,

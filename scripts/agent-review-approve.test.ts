@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import test, { type TestContext } from "node:test";
 import {
@@ -333,4 +333,145 @@ test("--pr uses that pull request with no branch lookup, and no ID prints the us
   const bad = await approve({ context, args: ["--pr", "x", "F1"] });
   assert.equal(bad.status, 2, bad.output);
   assert.match(bad.output, /Usage: /);
+
+  const both = await approve({
+    context,
+    args: ["--local", "--pr", "7", "F1"],
+  });
+  assert.equal(both.status, 2, both.output);
+  assert.match(both.output, /Usage: /);
+});
+
+async function approveLocal({
+  context,
+  args,
+  issues,
+  stateHead,
+  pulls = [],
+  login = "Owner",
+  variable = { value: "Owner, second-owner" },
+}: {
+  context: TestContext;
+  args: string[];
+  issues: IssueFixture[];
+  stateHead?: string;
+  pulls?: unknown[];
+  login?: string;
+  variable?: unknown;
+}): Promise<Result & { statePath: string }> {
+  const repo = await repository(context);
+  const { directory } = repo;
+  git(directory, "branch", "-M", "feature-test");
+  git(
+    directory,
+    "remote",
+    "add",
+    "origin",
+    `https://github.com/${REPOSITORY}.git`,
+  );
+  const statePath = path.join(
+    directory,
+    ".git/agent-review-local/feature-test.json",
+  );
+  await mkdir(path.dirname(statePath), { recursive: true });
+  await writeFile(
+    statePath,
+    JSON.stringify({
+      head: stateHead ?? repo.head,
+      base: repo.base,
+      reviewed: stateHead ?? repo.head,
+      issues,
+      reviews: [
+        {
+          number: 1,
+          head: stateHead ?? repo.head,
+          added: issues.length,
+          addressed: 0,
+          open: issues.length,
+        },
+      ],
+    }),
+  );
+  await writeFile(
+    path.join(directory, "answers.json"),
+    JSON.stringify({
+      [BRANCH_PULLS]: pulls,
+      [`GET ${COMMENTS}`]: [],
+      "GET user": { login },
+      [VARIABLE]: variable,
+    }),
+  );
+  await writeFile(path.join(directory, "calls.txt"), "");
+  const result = spawnSync(
+    process.execPath,
+    ["scripts/agent-review-approve.ts", ...args],
+    {
+      cwd: directory,
+      encoding: "utf8",
+      env: {
+        PATH: `${path.join(directory, "bin")}${path.delimiter}${process.env.PATH}`,
+        HOME: process.env.HOME,
+        FAKE_GH_ANSWERS: path.join(directory, "answers.json"),
+        FAKE_CALLS: path.join(directory, "calls.txt"),
+      },
+    },
+  );
+  const calls = (await readFile(path.join(directory, "calls.txt"), "utf8"))
+    .split("\n")
+    .filter(Boolean)
+    .map((line) => JSON.parse(line) as Call);
+  return {
+    status: result.status,
+    output: result.stdout + result.stderr,
+    calls,
+    statePath,
+  };
+}
+
+test("approving a local finding saves it in the local state with no GitHub write", async (context) => {
+  const result = await approveLocal({
+    context,
+    args: ["F1"],
+    issues: [permitted("F1", { rule: "decision-change" })],
+  });
+  assert.equal(result.status, 0, result.output);
+  assert.deepEqual(writes(result), []);
+  assert.match(result.output, /Accepted F1 in the local review\./);
+  assert.match(result.output, /No finding is open in the local review now\./);
+  const saved = JSON.parse(await readFile(result.statePath, "utf8")) as {
+    issues: { id: string; status: string; acceptedBy?: string }[];
+  };
+  assert.equal(saved.issues[0]?.status, "accepted");
+  assert.equal(saved.issues[0]?.acceptedBy, "Owner");
+});
+
+test("local approval refuses fix-required findings, stale heads, and non-maintainers", async (context) => {
+  const fixRequired = await approveLocal({
+    context,
+    args: ["--local", "F1"],
+    issues: [required("F1")],
+  });
+  assert.equal(fixRequired.status, 2, fixRequired.output);
+  assert.match(fixRequired.output, /F1 has a rule that requires a fix/);
+
+  const stale = await approveLocal({
+    context,
+    args: ["F1"],
+    issues: [permitted("F1")],
+    stateHead: "0".repeat(40),
+  });
+  assert.equal(stale.status, 2, stale.output);
+  assert.match(
+    stale.output,
+    /local review of the head commit has not finished/,
+  );
+
+  const stranger = await approveLocal({
+    context,
+    args: ["--local", "F1"],
+    issues: [permitted("F1")],
+    login: "stranger",
+  });
+  assert.equal(stranger.status, 2, stranger.output);
+  assert.match(stranger.output, /stranger is not in TEMPLATE_MAINTAINERS/);
 });

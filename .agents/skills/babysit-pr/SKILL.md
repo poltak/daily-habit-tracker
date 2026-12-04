@@ -24,7 +24,9 @@ and stops at the first failure. It pushes nothing.
 - Findings of the local review: verify each one against the source. Fix the
   real ones, commit, and run it again. When a finding is wrong, or its
   resolution permits approval and you think the text is right, stop and ask
-  the user. CI would fail on the same finding.
+  the user. CI would fail on the same finding. After the owner approves a
+  finding whose rule permits approval, run `pnpm run review:approve <IDs>` to
+  record the approval locally, then run the step again.
 - A failed merge or check: fix, commit, and run it again.
 - The local review did not finish: run it again one time. If it fails again,
   stop and report the output. Do not push to get a review from CI.

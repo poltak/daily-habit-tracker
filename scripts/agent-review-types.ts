@@ -1,3 +1,5 @@
+import type { LocalApproval } from "./agent-review-local-pass.ts";
+
 export interface PullRequest {
   number: number;
   title?: string | null | undefined;
@@ -120,6 +122,14 @@ export interface EarlierReview {
 export interface LocalSignOff {
   login: string;
   url: string;
+  approved?: LocalApproval[] | undefined;
+}
+
+export interface ApprovedFinding {
+  rule: string;
+  file: string;
+  quote: string;
+  login: string | undefined;
 }
 
 export interface Range {
@@ -145,6 +155,7 @@ export interface Changes {
 
 export interface Deleted {
   generated: number;
+  synced?: number | undefined;
   quote: number;
   rule: number;
 }

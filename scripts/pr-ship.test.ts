@@ -17,7 +17,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import type { TestContext } from "node:test";
-import { pullTextHash } from "./agent-review-local-pass.ts";
+import { localPassBody, pullTextHash } from "./agent-review-local-pass.ts";
 
 const env: NodeJS.ProcessEnv = {
   ...process.env,
@@ -93,7 +93,7 @@ function setup(t: TestContext) {
     `printf "%s\\n" "$*" >> "$CALLS"
 if [ "$*" = "run review:local" ]; then
   if [ "\${REVIEW_STATUS:-0}" = 0 ] && [ -n "$AGENT_REVIEW_RESULT" ]; then
-    printf '{"head":"%s","base":"%s","pull":%s,"text":%s}' "$(git rev-parse HEAD)" "$(git rev-parse origin/main)" "\${LOCAL_PULL:-null}" "\${LOCAL_TEXT:-null}" > "$AGENT_REVIEW_RESULT"
+    printf '{"head":"%s","base":"%s","pull":%s,"text":%s%s}' "$(git rev-parse HEAD)" "$(git rev-parse origin/main)" "\${LOCAL_PULL:-null}" "\${LOCAL_TEXT:-null}" "\${LOCAL_APPROVED:-}" > "$AGENT_REVIEW_RESULT"
   fi
   exit "\${REVIEW_STATUS:-0}"
 fi
@@ -399,4 +399,35 @@ test("push-all reuses the passes at HEAD and pushes", (t) => {
     git(x.origin, "rev-parse", "feature/trial"),
     git(x.root, "rev-parse", "HEAD"),
   );
+});
+test("ship carries local review approvals into the sign-off comment", (t) => {
+  const x = setup(t);
+  const approved = [
+    {
+      rule: "decision-change",
+      file: "docs/agents/ci.md",
+      line: 10,
+      quote: "New rule.",
+      explanation: "Changes CI rule.",
+    },
+  ];
+  assert.equal(
+    x.run("review", {
+      ...withPull,
+      LOCAL_APPROVED: `,"approved":${JSON.stringify(approved)}`,
+    }).status,
+    0,
+  );
+  assert.equal(x.run("check").status, 0);
+  const result = x.run("ship-all");
+  assert.equal(result.status, 0, result.output);
+  const head = git(x.root, "rev-parse", "HEAD");
+  const base = git(x.root, "rev-parse", "origin/main");
+  const expected = localPassBody({
+    head,
+    base,
+    text: pullTextHash({ title: TITLE, body: BODY }),
+    approved,
+  });
+  assert.ok(x.calls().includes(`-f body=${expected}`), x.calls());
 });

@@ -16,7 +16,8 @@ import {
   parseLocalPass,
   pullTextHash,
 } from "./agent-review-local-pass.ts";
-import { reviewIssues } from "./agent-review-rules.ts";
+import { sameFinding } from "./agent-review-findings.ts";
+import { permitsApproval, reviewIssues } from "./agent-review-rules.ts";
 import {
   count,
   isMaintainer,
@@ -142,7 +143,14 @@ function localSignOff(
     (issue) =>
       issue.status === "open" &&
       kindOf(issue) === "F" &&
-      !issue.models.includes("script"),
+      !issue.models.includes("script") &&
+      !(
+        permitsApproval(issue) &&
+        pass.approved?.some(
+          (approval) =>
+            approval.rule === issue.rule && sameFinding(issue, approval),
+        )
+      ),
   );
   if (open.length > 0) {
     return refuse(
@@ -153,7 +161,11 @@ function localSignOff(
   console.log(
     `${login} signed off the local review of ${pull.head.sha}, so the models do not run.`,
   );
-  return { login, url: comment.html_url ?? "" };
+  return {
+    login,
+    url: comment.html_url ?? "",
+    ...(pass.approved?.length && { approved: pass.approved }),
+  };
 }
 
 // One request with no pages. The answer also lists the commits and the

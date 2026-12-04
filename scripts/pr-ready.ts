@@ -14,6 +14,7 @@ import {
 import {
   localPassBody,
   pullTextHash,
+  type LocalApproval,
   type LocalReviewResult,
 } from "./agent-review-local-pass.ts";
 import { fail, git } from "./template-files.ts";
@@ -35,6 +36,7 @@ interface ReviewResult {
   pull?: number | null;
   text?: string | null;
   base?: string;
+  approved?: LocalApproval[];
 }
 
 interface CheckRecord {
@@ -353,6 +355,7 @@ function review() {
           pull: local.pull,
           text: local.text,
           base: local.base,
+          ...(local.approved?.length && { approved: local.approved }),
         }
       : { status: "passed" },
   );
@@ -554,7 +557,7 @@ function signOff({
       "POST",
       `repos/${owner}/${name}/issues/${pull.number}/comments`,
       "-f",
-      `body=${localPassBody({ head: head(), base: passed.base, text: passed.text })}`,
+      `body=${localPassBody({ head: head(), base: passed.base, text: passed.text, ...(passed.approved?.length && { approved: passed.approved }) })}`,
     ],
     { encoding: "utf8" },
   );
