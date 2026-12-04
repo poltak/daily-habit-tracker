@@ -94,7 +94,8 @@ The check works as follows:
   before it as outdated. If GitHub refuses that to the token of the workflow,
   the job logs a warning.
 - A maintainer accepts a finding only when its rule permits approval, with
-  its checkbox in the master comment or in its line comment. The next review
+  its checkbox in the master comment or in its line comment, or via a local
+  approval carried in a [local sign-off](#sign-off-of-a-local-review). The next review
   moves the issue to the addressed issues, and each later review keeps it accepted. To take the
   acceptance back, a maintainer clears the box, and the next review opens the
   issue again. GitHub keeps each version of a comment with the person who

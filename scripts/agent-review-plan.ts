@@ -95,13 +95,14 @@ const refuse = (reason: string): undefined => {
 };
 
 /**
- * The sign-off of `pnpm run pr:ship` for this head: a comment of a maintainer
- * that `review:local` passed at the head, on the same merge base, and with the
- * same title and description. Then the models do not run, and the verdict
- * runs only the checks of the scripts. An edited comment does not count,
- * because a person with write access can edit the comment of another person.
- * An open finding of a model in the master comment needs the models, because
- * the local review did not read the master comment.
+ * The sign-off of `pnpm run pr:ship` or `pnpm run pr:push` for this head: a
+ * comment of a maintainer that `review:local` passed at the head, on the same
+ * merge base, and with the same title and description. Then the models do not
+ * run, and the verdict runs only the checks of the scripts (and records any
+ * permitted approvals carried in the sign-off). An edited comment does not
+ * count, because a person with write access can edit the comment of another
+ * person. An open finding of a model in the master comment that the sign-off
+ * does not approve still needs the models.
  */
 function localSignOff(
   event: ReviewEvent,

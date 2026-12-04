@@ -162,27 +162,30 @@ function printIssue(issue: Issue): void {
 }
 
 /**
- * Reads maintainer approvals from the CI master comment of the pull request,
- * so that an approval made on GitHub counts in the local review too.
+ * Reads maintainer approvals and cleared boxes from the CI master comment of
+ * the pull request, so that changes made on GitHub count in the local review.
  */
-function ciApprovedFindings({
+function ciApprovalState({
   repository,
   pull,
 }: {
   repository: string;
   pull: PullInfo | undefined;
-}): ApprovedFinding[] {
+}): {
+  accepted: ApprovedFinding[];
+  cleared: { rule: string; file: string; quote: string }[];
+} {
   if (!pull) {
-    return [];
+    return { accepted: [], cleared: [] };
   }
   try {
     const master = reviewComment({ repository, number: pull.number });
     if (!master?.body.startsWith(MASTER_MARKER)) {
-      return [];
+      return { accepted: [], cleared: [] };
     }
     const ciState = stateOf(master.body);
     if (!ciState) {
-      return [];
+      return { accepted: [], cleared: [] };
     }
     if (!process.env.TEMPLATE_MAINTAINERS) {
       try {
@@ -199,7 +202,7 @@ function ciApprovedFindings({
       issues: ciState.issues,
       master,
     });
-    return ciState.issues
+    const accepted = ciState.issues
       .filter(
         (issue) =>
           ciAccepted.has(issue.id) &&
@@ -212,8 +215,21 @@ function ciApprovedFindings({
         quote: issue.quote,
         login: ciAccepted.get(issue.id),
       }));
+    const cleared = ciState.issues
+      .filter(
+        (issue) =>
+          issue.status === "accepted" &&
+          !ciAccepted.has(issue.id) &&
+          issue.rule !== undefined,
+      )
+      .map((issue) => ({
+        rule: issue.rule!,
+        file: issue.file,
+        quote: issue.quote,
+      }));
+    return { accepted, cleared };
   } catch {
-    return [];
+    return { accepted: [], cleared: [] };
   }
 }
 
@@ -365,7 +381,28 @@ async function review(): Promise<number> {
   const range = rangeOf(event);
   const file = localStateFile(branch);
   const saved = readLocalState(file);
-  const localApproved: ApprovedFinding[] = (saved?.issues ?? [])
+  const { accepted: ciApproved, cleared: ciCleared } = ciApprovalState({
+    repository,
+    pull,
+  });
+  const isClearedInCi = (issue: Issue): boolean =>
+    ciCleared.some(
+      (cleared) => cleared.rule === issue.rule && sameFinding(issue, cleared),
+    );
+  const effectiveSaved = saved && {
+    ...saved,
+    issues: saved.issues.map((issue): Issue =>
+      issue.status === "accepted" && isClearedInCi(issue)
+        ? {
+            ...issue,
+            status: "open",
+            acceptedBy: undefined,
+            acceptedIn: undefined,
+          }
+        : issue,
+    ),
+  };
+  const localApproved: ApprovedFinding[] = (effectiveSaved?.issues ?? [])
     .filter(
       (issue) =>
         issue.status === "accepted" &&
@@ -378,12 +415,11 @@ async function review(): Promise<number> {
       quote: issue.quote,
       login: issue.acceptedBy,
     }));
-  const ciApproved = ciApprovedFindings({ repository, pull });
   const approvedFindings = [...localApproved, ...ciApproved];
 
   const reused = reusableIssues({
     full,
-    saved,
+    saved: effectiveSaved,
     head,
     range,
     pull: currentPull,
@@ -392,7 +428,7 @@ async function review(): Promise<number> {
   });
   if (reused) {
     if (reused !== saved?.issues) {
-      writeLocalState(file, { ...saved!, issues: reused });
+      writeLocalState(file, { ...effectiveSaved!, issues: reused });
     }
     const approved = approvedOf(reused);
     console.log(
@@ -409,7 +445,7 @@ async function review(): Promise<number> {
   }
 
   const accepted = new Map<string, string | undefined>();
-  for (const issue of saved?.issues ?? []) {
+  for (const issue of effectiveSaved?.issues ?? []) {
     if (issue.status === "accepted" && permitsApproval(issue)) {
       accepted.set(issue.id, issue.acceptedBy);
     } else if (permitsApproval(issue)) {
@@ -422,19 +458,19 @@ async function review(): Promise<number> {
       }
     }
   }
-  const earlierIssues = (saved?.issues ?? []).map((issue): Issue =>
+  const earlierIssues = (effectiveSaved?.issues ?? []).map((issue): Issue =>
     issue.status === "open" && accepted.has(issue.id)
       ? { ...issue, status: "accepted", acceptedBy: accepted.get(issue.id) }
       : issue,
   );
-  const earlier: EarlierReview | undefined = saved && {
-    head: saved.head,
+  const earlier: EarlierReview | undefined = effectiveSaved && {
+    head: effectiveSaved.head,
     comment: 0,
     master: false,
     issues: earlierIssues,
     // Without `reviewed` and `base`, `scopeOf()` reads each change.
-    reviewed: full ? undefined : saved.reviewed,
-    base: full ? undefined : saved.base,
+    reviewed: full ? undefined : effectiveSaved.reviewed,
+    base: full ? undefined : effectiveSaved.base,
   };
   const settings = workflowSettings();
   if (full) {

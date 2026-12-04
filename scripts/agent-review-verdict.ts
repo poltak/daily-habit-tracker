@@ -72,8 +72,9 @@ const lineFailed = (error: unknown) =>
 
 /**
  * After a maintainer's sign-off of `review:local`, the local models stand in
- * for the models of CI. They report nothing, so only the findings of the
- * scripts can be open.
+ * for the models of CI. They report only the permitted findings that the
+ * maintainer approved locally, so only unapproved findings of the scripts can
+ * stay open.
  */
 const signedOff = ({
   login,
