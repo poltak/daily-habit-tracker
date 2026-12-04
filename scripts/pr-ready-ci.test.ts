@@ -85,7 +85,6 @@ test("draft events run source-head browser evidence without a dispatch, and skip
   const key = "key: browser-passed-${{ github.event.pull_request.head.sha }}";
   assert.ok(plan.includes(key));
   assert.ok(block.includes(key));
-  // The save comes after the last check of the job.
   assert.ok(
     block.indexOf("actions/cache/save") >
       block.indexOf("pnpm run test:live-start"),
