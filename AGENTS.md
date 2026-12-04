@@ -132,14 +132,12 @@ Read and follow @docs/agents/project/rules.md and @docs/agents/project/reversals
   starts CI and the agent review, so a failure that CI finds costs a second
   review.
 - Run `pnpm run build` after changes to compiled code or package exports.
-- Recurring browser and E2E execution defaults to Railway CI. Pull requests
-  run the specialized Playwright build checks and live-start check. The full
-  black box suite in `testing/e2e/scenarios/` is in
-  `.github/workflows/black-box-suite.yml`. The project's
-  `.github/workflows/black-box-schedule.yml` runs it on a schedule (each day at
+- The full black box suite in `testing/e2e/scenarios/` runs in
+  `.github/workflows/black-box-suite.yml`, called by the project's
+  `.github/workflows/black-box-schedule.yml` on a schedule (each day at
   00:00 UTC in a new project) and on manual dispatch. Local `pnpm run test:e2e`
   runs (one scenario or the full suite) are available whenever someone wants
-  to run them, but are not required for PR preparation or template sync.
+  to run them, and are not required for PR preparation or template sync.
 - Check `git status` before and after edits. Preserve changes unrelated to the task.
 - Open a pull request only when the person asks for one. Open it ready for
   review unless the person asks for a draft. Push to `main` only when the
@@ -150,18 +148,22 @@ Read and follow @docs/agents/project/rules.md and @docs/agents/project/reversals
   request with local agent-review sign-off (so CI skips its models), open a
   draft pull request first (which triggers no CI) and run `pnpm run pr:ship`.
 - `pnpm run pr:ship` merges `origin/main`, runs `review:local` (with the pull
-  request's title and description) and `pnpm run check`, posts the local review
-  sign-off, pushes `HEAD`, and marks a draft pull request ready in one pass.
-  CI then runs `Checks`, `Script tests` (unless cached), `Tests` shards (unless
-  cached), and `Browser tests and live start` together. `pr:ship` does not run
-  `review:local` and `pnpm run check` again when they passed at the same head
-  with the same pull request title and description for the review.
+  request's title and description), and runs the local CI checks that mirror
+  `ci.yml` (`ci:checks` or `ci:checks:fast`, `test:app` unless only Markdown
+  outside `client`, `server`, and `common` changed, `test:browser --forbid-only`,
+  `test:live-start`, and an optional `ci:local:project` script). It then posts
+  the local review sign-off, pushes `HEAD`, and marks a draft pull request ready
+  in one pass. CI still runs `Checks`, `Script tests` (unless cached), `Tests`
+  shards (unless cached), and `Browser tests and live start` on the ready pull
+  request as the merge gate. `pr:ship` does not run `review:local` or the local
+  CI checks again when they passed at the same head (with the same pull request
+  title and description for the review).
 - `pnpm run pr:ready evidence` remains available to read the CI browser check
-  status of a published ready pull request, without replacing CI with a local
-  browser run.
+  status of a published ready pull request, without replacing CI as the merge
+  gate.
 - To push a new commit to a pull request that is ready, run
   `pnpm run pr:push`, not `git push`. It runs the merge, the review, and the
-  check, posts the sign-off, and then pushes.
+  local CI checks, posts the sign-off, and then pushes.
 - Only `pnpm run pr:ship`, `pnpm run pr:push`, or the Swamp workflow
   `pr-ship` posts the sign-off of the local review, after `review:local`
   passed at the head.

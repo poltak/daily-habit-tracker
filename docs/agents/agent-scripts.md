@@ -5,7 +5,8 @@ Swamp workflow in `workflows/` runs the script. The skill keeps the steps
 that need judgment. [Setup](setup.md#swamp) explains Swamp.
 
 [Testing](testing.md) owns risk selection, regressions, setup, and proof.
-Script wrappers do not add coverage quotas or local browser prerequisites.
+Script wrappers do not add coverage quotas or require the full E2E black box
+suite locally.
 
 ## The workflows
 
@@ -19,28 +20,33 @@ Script wrappers do not add coverage quotas or local browser prerequisites.
 | `ui-screens`    | `pnpm run ui:screens`                    | Explicit visual inspection           |
 | `check-coss`    | `pnpm run check:coss`                    | A checkout with component changes    |
 
-An agent without Swamp can run the same commands. Keep recurring browser and
+An agent without Swamp can run the same commands. Keep full E2E black box and
 native execution in Railway CI, not in a local workflow wrapper.
 
 ## Local checks and shipping
 
-`pnpm run check` uses `ci:checks` for the default local checks. It does not
-run the full product suite. Explicit app test commands remain available for
-focused regressions and CI fast checks, without mandatory coverage collection.
-Diagnostic coverage reports do not gate a change.
+`pnpm run check` uses `ci:checks` for the default quick checks during
+development and template sync. It does not run the app test suite, browser
+build checks, or live-start check. Explicit app test commands remain available
+for focused regressions, without mandatory coverage collection. Diagnostic
+coverage reports do not gate a change.
 
-Draft pull requests run no CI. Complete the applicable local checks and
-mechanical finalization before shipping a ready pull request.
+Draft pull requests run no CI. Complete the local CI loop and mechanical
+finalization before shipping a ready pull request.
 
-`pr:ship` merges `origin/main`, runs `review:local` and `pnpm run check`
-(reusing a pass of either at the same head, and for review the same pull
-request title and description), surfaces non-blocking warnings for black box
-coverage gaps or open scheduled `black-box-failure` issues, posts the sign-off
-of the local review so CI skips its models for that head, pushes `HEAD`, and
-marks a draft pull request ready so CI runs checks, tests, and browser
-verification together in one pass. `pr:push` does the same for a new head on a
-pull request that is already ready. Neither command substitutes a local browser
-run for CI browser verification.
+`pr:ship` merges `origin/main`, runs `review:local`, and runs the local CI
+checks that mirror `ci.yml` (`ci:checks` or `ci:checks:fast`, `test:app`
+unless only Markdown outside `client`, `server`, and `common` changed,
+`test:browser --forbid-only`, `test:live-start`, and an optional
+`ci:local:project` script in `package.json`), reusing a pass of review or
+checks at the same head (and for review the same pull request title and
+description). It then surfaces non-blocking warnings for black box coverage
+gaps or open scheduled `black-box-failure` issues, posts the sign-off of the
+local review so CI skips its models for that head, pushes `HEAD`, and marks a
+draft pull request ready so CI runs checks, tests, and browser verification
+together in one pass. `pr:push` does the same for a new head on a pull request
+that is already ready. Neither command replaces CI browser verification as the
+merge gate.
 
 `pr:ready evidence` remains available to read the CI browser proof of a
 published ready pull request. Pending evidence stays pending; missing, failed,
@@ -68,9 +74,10 @@ Startup, setup, assertion, and device failures remain distinct. An unavailable
 capture or an empty required selection cannot count as a pass.
 
 Optional `test:e2e:mobile` uses a configured `DeviceProvider` and the actual
-app/device. A viewport is not native proof. Specialized Playwright build
-checks remain in `test:browser` and run recurrently in CI. Local browser
-execution is for explicit debugging, not development, PR, or sync gating.
+app/device. A viewport is not native proof. Specialized Playwright build checks
+remain in `test:browser`, run locally in the `pr:ready` loop, and run in CI on
+ready pull requests. Full `test:e2e` execution stays optional locally and runs
+on a schedule in CI.
 
 ## Other choices
 

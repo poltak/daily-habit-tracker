@@ -54,6 +54,7 @@ function setup(t: TestContext) {
   mkdirSync(path.join(root, "scripts"));
   for (const file of [
     "pr-ready.ts",
+    "pr-ready-checks.ts",
     "agent-review-local-pass.ts",
     "template-files.ts",
     "check-black-box-coverage.ts",
@@ -65,7 +66,7 @@ function setup(t: TestContext) {
   mkdirSync(bin);
   writeFileSync(
     path.join(bin, "pnpm"),
-    '#!/bin/sh\nprintf "%s\\n" "$*" >> "$CALLS"\n[ "$*" = "run review:local" ] && exit "${REVIEW_STATUS:-0}"\n[ "$*" = "run check" ] && [ -n "$FAIL_CHECK" ] && exit 1\nexit 0\n',
+    '#!/bin/sh\nprintf "%s\\n" "$*" >> "$CALLS"\n[ "$*" = "run review:local" ] && exit "${REVIEW_STATUS:-0}"\n[ -n "$FAIL_CMD" ] && [ "$*" = "$FAIL_CMD" ] && exit 1\ncase "$*" in "run ci:checks"|"run ci:checks:fast") [ -n "$FAIL_CHECK" ] && exit 1;; esac\nexit 0\n',
   );
   chmodSync(path.join(bin, "pnpm"), 0o755);
   writeFileSync(
@@ -194,8 +195,15 @@ test("draft preparation reports local checks without requiring remote evidence",
   assert.equal(result.status, 0, result.output);
   assert.match(result.output, /Checks at [a-f0-9]{12}/);
   assert.match(result.output, /review:local`: passed/);
+  assert.match(result.output, /ci:checks`: passed/);
+  assert.match(result.output, /test:app`: passed/);
+  assert.match(result.output, /test:browser --forbid-only`: passed/);
+  assert.match(result.output, /test:live-start`: passed/);
   assert.match(result.output, /Ready to ship with `pnpm run pr:ship`/);
-  assert.equal(readFileSync(x.calls, "utf8"), "run review:local\nrun check\n");
+  assert.equal(
+    readFileSync(x.calls, "utf8"),
+    "run review:local\nrun ci:checks\nrun test:app\nrun test:browser --forbid-only\nrun test:live-start\n",
+  );
   assert.throws(() => readFileSync(x.ghCalls), { code: "ENOENT" });
   assert.equal(x.run("report").status, 1);
   x.commit(x.root, "server/change", "y");
@@ -228,7 +236,10 @@ test("consumes named source-head evidence on a draft without confusing the merge
   );
   assert.equal(fixture.record().checks.evidence.runId, 11);
   assert.equal(fixture.run("report").status, 0);
-  assert.equal(readFileSync(fixture.calls, "utf8"), "run check\n");
+  assert.equal(
+    readFileSync(fixture.calls, "utf8"),
+    "run ci:checks\nrun test:app\nrun test:browser --forbid-only\nrun test:live-start\n",
+  );
   assert.ok(
     readFileSync(fixture.ghCalls, "utf8")
       .split("\n")
@@ -351,7 +362,54 @@ test("all stops at a failed check", (t) => {
   const x = setup(t);
   x.commit(x.root, "client/src/features/core/ui/routes.tsx", "change");
   assert.equal(x.run("all", { FAIL_CHECK: "1" }).status, 1);
-  assert.equal(readFileSync(x.calls, "utf8"), "run check\n");
+  assert.equal(readFileSync(x.calls, "utf8"), "run ci:checks\n");
+});
+test("check mirrors CI skip rules for app-only and docs-only branches and runs optional project checks", (t) => {
+  const x = setup(t);
+  // Push the setup commit to origin/main so branch diffs measure only the change.
+  x.git(x.root, "push", "origin", "HEAD:refs/heads/main");
+  x.git(x.root, "fetch", "origin", "main");
+
+  x.commit(
+    x.root,
+    "client/src/features/demo/page.tsx",
+    "export const x = 1;\n",
+  );
+  assert.equal(x.run("check").status, 0);
+  assert.equal(
+    readFileSync(x.calls, "utf8"),
+    "run ci:checks:fast\nrun test:app\nrun test:browser --forbid-only\nrun test:live-start\n",
+  );
+
+  // A failure in a later CI step stops the check and clears the saved pass.
+  const failedBrowser = x.run("check", {
+    FAIL_CMD: "run test:browser --forbid-only",
+  });
+  assert.equal(failedBrowser.status, 1);
+  assert.equal(x.record().checks.check, null);
+
+  // Docs-only branch skips test:app, keeps ci:checks (for doc tests), and runs browser checks.
+  x.git(x.root, "reset", "--hard", "origin/main");
+  writeFileSync(x.calls, "");
+  x.commit(x.root, "docs/agents/note.md", "# Note\n");
+  assert.equal(x.run("check").status, 0);
+  assert.equal(
+    readFileSync(x.calls, "utf8"),
+    "run ci:checks\nrun test:browser --forbid-only\nrun test:live-start\n",
+  );
+
+  // Optional project script runs after the template CI checks.
+  writeFileSync(x.calls, "");
+  x.commit(
+    x.root,
+    "package.json",
+    JSON.stringify({ scripts: { "ci:local:project": "echo ok" } }) + "\n",
+  );
+  assert.equal(x.run("check").status, 0);
+  assert.equal(
+    readFileSync(x.calls, "utf8"),
+    "run ci:checks\nrun test:app\nrun test:browser --forbid-only\nrun test:live-start\nrun ci:local:project\n",
+  );
 });
 test("surfaces open scheduled black box failure issues without blocking evidence", (t) => {
   const x = setup(t);

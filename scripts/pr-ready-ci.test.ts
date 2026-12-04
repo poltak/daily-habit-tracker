@@ -11,6 +11,7 @@ import {
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
+import { needsAppTests, needsScriptTests } from "./pr-ready-checks.ts";
 
 const workflow = readFileSync(
   new URL("../.github/workflows/ci.yml", import.meta.url),
@@ -393,4 +394,58 @@ jq -r "$4" "$file"
     }),
     "conclusion=unknown",
   );
+});
+
+const awkMatches = (expr: string, file: string) => {
+  const result = spawnSync("awk", ["-F", "\t", expr], {
+    input: `100644 ${"0".repeat(40)} 0\t${file}\n`,
+    encoding: "utf8",
+  });
+  assert.equal(result.status, 0, result.stderr);
+  return result.stdout.trim().length > 0;
+};
+
+test("local CI check filters match the awk filters in ci.yml", () => {
+  const plan = job(workflow, "plan");
+  const appAwk = plan.match(
+    /files=\$\(git ls-files --stage \| awk -F '\\t' '([^']+)'/,
+  )?.[1];
+  const scriptsAwk = plan.match(
+    /scripts=\$\(git ls-files --stage \| awk -F '\\t' '([^']+)'/,
+  )?.[1];
+  assert.ok(appAwk, "Missing app cache filter in ci.yml");
+  assert.ok(scriptsAwk, "Missing script cache filter in ci.yml");
+
+  const samples = [
+    "README.md",
+    "docs/agents/ci.md",
+    "client/README.md",
+    "server/README.md",
+    "common/README.md",
+    "client/src/features/demo/ui/page.tsx",
+    "server/src/features/demo/logic/demo-logic.ts",
+    "common/src/features/demo/types.ts",
+    "testing/e2e/scenarios/demo.e2e.ts",
+    "testing/e2e/page-objects/demo-page.ts",
+    "testing/e2e/mobile/demo.e2e.ts",
+    "testing/e2e/black-box-coverage.json",
+    "client/src/features/core/ui/coss/button.tsx",
+    "client/src/features/core/ui/coss.css",
+    "client/src/features/core/tests/full-application.ts",
+    "server/src/features/core/server/http-app.ts",
+    "scripts/pr-ready.ts",
+    "package.json",
+  ];
+  for (const file of samples) {
+    assert.equal(
+      needsAppTests([file]),
+      awkMatches(appAwk, file),
+      `needsAppTests mismatch for ${file}`,
+    );
+    assert.equal(
+      needsScriptTests([file]),
+      awkMatches(scriptsAwk, file),
+      `needsScriptTests mismatch for ${file}`,
+    );
+  }
 });

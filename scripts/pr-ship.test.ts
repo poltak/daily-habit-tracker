@@ -73,6 +73,7 @@ function setup(t: TestContext) {
   mkdirSync(path.join(root, "scripts"));
   for (const file of [
     "pr-ready.ts",
+    "pr-ready-checks.ts",
     "agent-review-local-pass.ts",
     "template-files.ts",
     "check-black-box-coverage.ts",
@@ -97,7 +98,7 @@ if [ "$*" = "run review:local" ]; then
   fi
   exit "\${REVIEW_STATUS:-0}"
 fi
-[ "$*" = "run check" ] && [ -n "$FAIL_CHECK" ] && exit 1
+case "$*" in "run ci:checks"|"run ci:checks:fast") [ -n "$FAIL_CHECK" ] && exit 1;; esac
 exit 0
 `,
   );
@@ -245,7 +246,7 @@ test("ship-all stops at the first failing step", (t) => {
   assert.equal(result.status, 1);
   assert.deepEqual(x.calls().match(/^run .*$/gm), [
     "run review:local",
-    "run check",
+    "run ci:checks",
   ]);
 });
 test("ship-all runs each step and ships without requiring prior remote browser evidence", (t) => {
@@ -270,7 +271,7 @@ test("ship-all skips the review and the check that passed at HEAD, and signs off
       .split("\n")
       .filter((line) => line.startsWith("run "))
       .join(","),
-    "run review:local,run check",
+    "run review:local,run ci:checks,run test:app,run test:browser --forbid-only,run test:live-start",
   );
   const head = git(x.root, "rev-parse", "HEAD");
   const base = git(x.root, "rev-parse", "origin/main");
@@ -293,7 +294,10 @@ test("ship-all reviews again when the review had no pull request or another desc
   assert.equal(x.record().checks.review.pull, null);
   assert.equal(x.run("check").status, 0);
   assert.equal(x.run("ship-all", withPull).status, 0);
-  assert.match(x.calls(), /run review:local\nrun check\nrun review:local\n/);
+  assert.match(
+    x.calls(),
+    /run review:local\nrun ci:checks\nrun test:app\nrun test:browser --forbid-only\nrun test:live-start\nrun review:local\n/,
+  );
   assert.equal(x.record().checks.review.pull, 7);
 
   const edited = setup(t);
@@ -321,7 +325,7 @@ test("ship-all runs the check again after a new commit", (t) => {
   git(x.root, "add", ".");
   git(x.root, "commit", "-m", "Change");
   assert.equal(x.run("ship-all", withPull).status, 0);
-  assert.equal(x.calls().match(/^run check$/gm)?.length, 2, x.calls());
+  assert.equal(x.calls().match(/^run ci:checks$/gm)?.length, 2, x.calls());
   assert.equal(x.calls().match(/^run review:local$/gm)?.length, 2);
 });
 test("the Swamp workflow pr-ship skips a review and a check that passed at HEAD", (t) => {
@@ -342,7 +346,10 @@ test("the Swamp workflow pr-ship skips a review and a check that passed at HEAD"
   }
   assert.deepEqual(x.calls().match(/^run .*$/gm), [
     "run review:local",
-    "run check",
+    "run ci:checks",
+    "run test:app",
+    "run test:browser --forbid-only",
+    "run test:live-start",
   ]);
 });
 test("push signs off the local review and pushes to a ready pull request with no remote evidence", (t) => {
@@ -390,7 +397,10 @@ test("push-all reuses the passes at HEAD and pushes", (t) => {
   assert.equal(result.status, 0, result.output);
   assert.deepEqual(x.calls().match(/^run .*$/gm), [
     "run review:local",
-    "run check",
+    "run ci:checks",
+    "run test:app",
+    "run test:browser --forbid-only",
+    "run test:live-start",
   ]);
   assert.equal(
     git(x.origin, "rev-parse", "feature/trial"),

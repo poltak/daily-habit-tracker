@@ -1,9 +1,9 @@
-// `draft` runs merge, review, check, and report-local without requiring
-// publication. The local review runs before the first push, because each push
-// to a ready pull request starts CI, and CI costs money.
-// `ship` and `ship-all` require local review and checks for HEAD, post the
-// local review sign-off, push the branch, and mark a draft pull request ready
-// so CI runs checks, tests, and browser verification together in one pass.
+// `draft` runs merge, review, local CI checks, and report-local without
+// requiring publication. The local loop runs before the first push, because
+// each push to a ready pull request starts CI, and CI costs money.
+// `ship` and `ship-all` require local review and local CI checks for HEAD, post
+// the local review sign-off, push the branch, and mark a draft pull request
+// ready so CI verifies the pushed head in one pass.
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -18,6 +18,7 @@ import {
   type LocalApproval,
   type LocalReviewResult,
 } from "./agent-review-local-pass.ts";
+import { changedFilesFromMain, localCiCommands } from "./pr-ready-checks.ts";
 import { fail, git } from "./template-files.ts";
 
 const root = process.cwd();
@@ -43,7 +44,7 @@ interface ReviewResult {
 interface CheckRecord {
   head: string;
   checks: {
-    check?: { status: "passed" } | null;
+    check?: { status: "passed"; commands?: string[] } | null;
     evidence?: EvidenceResult | null;
     review?: ReviewResult | null;
   };
@@ -140,8 +141,17 @@ function check() {
   clean();
   // A failed run must not leave the pass of an earlier run in the record.
   record("check", null);
-  run(["run", "check"]);
-  record("check", { status: "passed" });
+  const commands = localCiCommands({
+    root,
+    changedFiles: changedFilesFromMain(root),
+  });
+  for (const args of commands) {
+    run(args);
+  }
+  record("check", {
+    status: "passed",
+    commands: commands.map((args) => `pnpm ${args.join(" ")}`),
+  });
 }
 function evidence() {
   clean();
@@ -308,11 +318,17 @@ function localRecord() {
   return value;
 }
 function reportLocal() {
-  if (!localRecord().checks.review) {
+  const saved = localRecord();
+  if (!saved.checks.review) {
     fail("Run the review step first. It has no pass for this commit.");
   }
+  const checkLines = saved.checks.check?.commands?.length
+    ? saved.checks.check.commands
+        .map((cmd) => `- \`${cmd}\`: passed`)
+        .join("\n")
+    : "- local CI checks: passed";
   console.log(
-    `Checks at ${head().slice(0, 12)}, after a merge of origin/main (${command("rev-parse", "origin/main").stdout.slice(0, 12)}):\n- \`pnpm run review:local\`: passed\n- \`pnpm run check\`: passed${blackBoxCoverageLine()}\n- Ready to ship with \`pnpm run pr:ship\` (CI runs Checks, Tests, and Browser tests and live start once ready).`,
+    `Checks at ${head().slice(0, 12)}, after a merge of origin/main (${command("rev-parse", "origin/main").stdout.slice(0, 12)}):\n- \`pnpm run review:local\`: passed\n${checkLines}${blackBoxCoverageLine()}\n- Ready to ship with \`pnpm run pr:ship\` (CI runs Checks, Tests, and Browser tests and live start once ready).`,
   );
 }
 function report() {
@@ -383,7 +399,7 @@ function reviewIfNeeded() {
 function checkIfNeeded() {
   clean();
   if (recordOfHead()?.checks.check) {
-    console.log("pnpm run check passed at HEAD. It does not run again.");
+    console.log("Local CI checks passed at HEAD. They do not run again.");
     return;
   }
   check();

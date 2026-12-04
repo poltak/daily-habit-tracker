@@ -239,9 +239,9 @@ needs another runtime, such as a Cloudflare binding available only in
 
 ## Browser tests
 
-Recurring browser execution defaults to Railway CI. PR preparation and sync do
-not require a full local browser run, though anyone can run `pnpm run test:e2e`
-locally (one scenario or the full suite) whenever useful.
+The full E2E black box suite defaults to scheduled Railway CI. PR preparation
+and sync do not require a local `pnpm run test:e2e` run, though anyone can run
+it locally (one scenario or the full suite) whenever useful.
 
 `pnpm run test:e2e` runs scenarios in `testing/e2e/scenarios/` through
 `@e2e-dev/web` and optional `@e2e-dev/mobile`. The project's
@@ -251,9 +251,11 @@ schedule (daily at 00:00 UTC in a new project) and on manual dispatch.
 [focused CI workflow](ci.md#focused-regression-proof). The root `e2e.config.ts`
 forwards to `testing/e2e/e2e.config.ts`.
 
-`pnpm run test:browser` runs the Playwright build checks. Ready PR CI
-runs `test:browser` and `test:live-start` alongside checks and fast test
-shards. Product workflows belong in `testing/e2e/scenarios/`.
+`pnpm run test:browser` runs the Playwright build checks. Both the local
+`pr:ready` loop (`pr:ready draft`, `pr:ship`, `pr:push`) and ready PR CI run
+`test:browser --forbid-only` and `test:live-start` alongside checks and app
+tests so PR failures are caught before pushing to paid CI. Product workflows
+belong in `testing/e2e/scenarios/`.
 
 ### Build checks
 

@@ -111,16 +111,32 @@ tokens that read and no secrets, so they use `vars.CI_RUNNER`.
 
 Use `pnpm run pr:ready draft` for local preparation, or `report-local` after
 the merge, review, and check steps. `draft` runs the local agent review
-(`pnpm run review:local`) before `pnpm run check`, so that review findings
+(`pnpm run review:local`) before the local CI checks, so that review findings
 come before the first push. Each push to a ready pull request starts CI on paid
-runners, so a branch loops on local checks until it passes and is then shipped
-one time. `pnpm run check` runs non-product checks (including
-`check:black-box-coverage`), not the complete app suite.
+runners, so a branch loops on the full local CI checks until it passes and is
+then shipped one time.
+
+The `check` step of `scripts/pr-ready.ts` mirrors `ci.yml` against the branch's
+changed files relative to `origin/main`:
+
+- `pnpm run ci:checks` when any changed file invalidates `Script tests`, or
+  `pnpm run ci:checks:fast` when only app feature code or E2E scenario files
+  changed.
+- `pnpm run test:app` unless every changed file is a Markdown file outside
+  `client`, `server`, and `common`.
+- `pnpm run test:browser --forbid-only` and `pnpm run test:live-start` on every
+  run, because `ci.yml` runs `Browser tests and live start` for each new
+  `head.sha`.
+- The optional `ci:local:project` script in `package.json` when a project
+  defines one for extra path-filtered PR workflows outside `ci.yml`.
+
+`pnpm run check` stays fast (`pnpm run ci:checks`) for quick checks during
+development and template sync.
 
 Draft pull requests run no CI. To ship a pull request ready for review with
 local sign-off, open a draft pull request (zero CI) and run `pnpm run pr:ship`.
 `pr:ship` and the Swamp workflow `pr-ship` merge `origin/main`, run
-`review:local` and `pnpm run check` (skipping either when `pr-ready.json`
+`review:local` and the local CI checks (skipping either when `pr-ready.json`
 already holds a pass for `HEAD`, and for review the same pull request number,
 title, and description), print any non-blocking black box coverage or open
 `black-box-failure` warnings, post the sign-off of the local review (which

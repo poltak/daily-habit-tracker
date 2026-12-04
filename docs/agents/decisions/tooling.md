@@ -40,7 +40,8 @@
   After `common` and the backend are built, no step depends on another. Each
   step is a `check:<name>` script. Every step runs to the end even when one
   fails, and the output ends with a list of the steps that failed. Application
-  tests run through explicit selections and CI, not the default local check.
+  tests run through explicit selections, the `pr:ready` local CI loop, and CI,
+  not `pnpm run check`.
 - **The choices of how CI runs its jobs are in [CI](../ci.md).**
 - **A script takes template changes, and a Swamp workflow runs the script.**
   An agent that followed a skill did this work before, and no two runs were

@@ -193,6 +193,7 @@
     "scripts/check-coss.test.ts",
     "workflows/workflow-check-coss.yaml",
     "scripts/pr-ready.ts",
+    "scripts/pr-ready-checks.ts",
     "scripts/pr-ready.test.ts",
     "workflows/workflow-pr-ready.yaml",
     "scripts/pr-ship.test.ts",

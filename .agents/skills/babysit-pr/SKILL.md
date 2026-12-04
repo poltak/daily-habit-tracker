@@ -17,8 +17,11 @@ passed every local check, and push as few times as possible. A loop on CI costs
 one CI run for each round. A local loop costs no CI.
 
 Run `pnpm run pr:ready draft` in the PR's checkout. It merges `origin/main`,
-runs the local agent review (`pnpm run review:local`) and `pnpm run check`,
-and stops at the first failure. It pushes nothing.
+runs the local agent review (`pnpm run review:local`), and runs the local CI
+checks (`ci:checks` or `ci:checks:fast`, `test:app` unless only Markdown
+outside `client`, `server`, and `common` changed, `test:browser --forbid-only`,
+`test:live-start`, and the optional `ci:local:project` script when
+`package.json` defines it). It stops at the first failure and pushes nothing.
 
 - Findings of the local review: verify each one against the source. Fix the
   real ones, commit, and run it again. When a finding is wrong, or its
@@ -49,8 +52,8 @@ an entry that the template removed. Tell the user, and follow the
 ## Ship
 
 Run `pnpm run pr:ship` (or `swamp workflow run pr-ship`) in the PR's checkout.
-It runs these steps: a merge of `origin/main`, the local review, and
-`pnpm run check`. When each step passes, it prints any black-box coverage or
+It runs these steps: a merge of `origin/main`, the local review, and the local
+CI checks. When each step passes, it prints any black-box coverage or
 `black-box-failure` warnings, posts the sign-off of the local review, pushes the
 branch, marks a draft PR ready, and prints the PR URL. It stops at the first
 failure, and its last message says what to do.
