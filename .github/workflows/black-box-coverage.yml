@@ -12,7 +12,9 @@ permissions:
   contents: read
 
 concurrency:
-  group: black-box-coverage-${{ github.ref }}
+  # Separate draft and ready groups so a late draft synchronize webhook never
+  # cancels the ready_for_review run.
+  group: black-box-coverage-${{ github.ref }}-${{ github.event.pull_request.draft && 'draft' || 'ready' }}
   cancel-in-progress: true
 
 jobs:

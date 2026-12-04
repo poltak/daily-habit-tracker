@@ -18,7 +18,9 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
+  # Separate draft and ready groups so a late draft synchronize webhook from
+  # `pr:ship` pushing right before `gh pr ready` never cancels the ready run.
+  group: ci-${{ github.workflow }}-${{ github.ref }}-${{ github.event.pull_request.draft && 'draft' || 'ready' }}
   cancel-in-progress: true
 
 # Each job runs on GitHub's runners, or on the runners that the variable

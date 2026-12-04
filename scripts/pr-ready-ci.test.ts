@@ -49,6 +49,14 @@ test("draft pull requests run no CI jobs, and ready runs skip a head whose brows
   );
   assert.match(workflow, /permissions:\n  contents: read/);
   assert.doesNotMatch(workflow, /\w+: write/);
+  assert.match(
+    workflow,
+    /group: ci-\$\{\{ github\.workflow \}\}-\$\{\{ github\.ref \}\}-\$\{\{ github\.event\.pull_request\.draft && 'draft' \|\| 'ready' \}\}/,
+  );
+  assert.match(
+    coverageWorkflow,
+    /group: black-box-coverage-\$\{\{ github\.ref \}\}-\$\{\{ github\.event\.pull_request\.draft && 'draft' \|\| 'ready' \}\}/,
+  );
   const plan = job(workflow, "plan");
   assert.match(
     plan.slice(0, plan.indexOf("    steps:")),
