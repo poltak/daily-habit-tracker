@@ -45,13 +45,17 @@ The policy is in [testing](../testing.md). These decisions explain the boundarie
   Question-only requests stay read-only. Cosmetic-only changes use visual
   checks. Unavailable reproduction remains an explicit blocker.
 - Integration tests retain real application internals. Substitution inside
-  Logic, adapters, parsing, persistence, or events could hide the failure of
-  the path the test claims to protect. External raw transport and deterministic
-  runtime controls are the substitution boundaries.
+  Logic, internal parsing, persistence, or events could hide the failure of the
+  path the test claims to protect. Provider adapter tests use external raw HTTP
+  replay with real redacted captures to verify the wire contract, while app
+  business-logic tests may use a fake external provider from the test
+  composition root (such as `FakeAIService`) alongside deterministic runtime
+  controls so prompt edits do not break unrelated feature tests.
 - External replay matches ordered requests and keeps capture provenance and
   redactions. Missing or unused captures fail, and there is no live fallback.
-  Eval-level `ReplayAIService` output substitution does not meet this contract.
-  A capture checks recorded behavior, not the current provider.
+  Eval-level `ReplayAIService` output substitution does not meet the provider
+  adapter replay contract. A capture checks recorded behavior, not the current
+  provider.
 - Assert relevant records, relationships, durable events, projections, and
   recovery. Full-state snapshots and intermediate task states need a contract
   reason. Direct database reads check production Storage independently.
@@ -93,9 +97,9 @@ The policy is in [testing](../testing.md). These decisions explain the boundarie
   limits CI compute cost while catching full-suite drift within a day in a
   project.
   Local browser debugging stays optional, not a development, PR, or sync
-  prerequisite. Draft publication and mechanical finalization precede
-  current-head remote browser proof. A later source commit invalidates earlier
-  evidence; pending evidence cannot pass.
+  prerequisite. Ready pull requests run `Browser tests and live start` in CI
+  alongside checks and fast test shards; draft pull requests run no CI. A later
+  source commit invalidates earlier CI proof; pending evidence cannot pass.
 - Assertion mutation checks whether the assertion can reject a wrong result.
   It is separate from historical base/head proof. Startup, setup, device, and
   assertion failures have different meanings and must not all count as

@@ -95,14 +95,18 @@ API route, or a backend entry. Pure tests do not need the app fixture.
 - Use `setupLogicTest` for UI Logic operations. Use `createFullApplication`
   when a cross-layer case needs the app without a separate UI Logic, or
   `createTestBackend` from `server/testing` for backend-only behavior.
-- Keep application internals real. Do not replace business Logic, parsing,
-  adapters, validation, persistence, or events with mocks or fake returns.
+- Keep application internals real. Do not replace business Logic, internal
+  parsing, validation, persistence, or events with mocks or fake returns.
   No `vi.mock`, `vi.spyOn`, or `vi.fn` in real-app integration.
-- Substitute only external HTTP/process transport and nondeterministic
-  runtime inputs. Keep existing deterministic clock, browser-capability,
-  cookie, and transport controls. External parsing and normalization still
-  run for real. [External transport replay](#external-transport-replay) gives
-  the capture rules.
+- Separate provider adapter tests from app business-logic tests:
+  - **Provider adapter tests** run the real adapter with
+    `createExternalHttpReplay` and real, redacted HTTP captures to verify
+    request format, headers, retries, errors, and parsing. See
+    [External transport replay](#external-transport-replay).
+  - **App business-logic tests** may use a fake external provider from the test
+    composition root (such as `FakeAIService`) when testing app rules rather
+    than provider wire format. Keep deterministic clock, browser-capability,
+    cookie, and transport controls.
 - Produce failures through real input, access decisions, database conditions,
   or fixture transport controls. Extend the fixture if necessary. Do not hide
   an unavailable dependency behind success, an empty result, or live fallback.
@@ -193,34 +197,28 @@ provider replay. Its controls reproduce timing and connection conditions:
 
 ### External transport replay
 
-[`external-http-replay.ts`](../../client/src/features/core/tests/external-http-replay.ts)
-provides an ordered, injected `fetch` for external HTTP text captures. It never
-contacts a provider. It matches the method, URL, specified headers, and exact
-body before returning the raw captured response or captured network failure.
-The real Service adapter must consume that response. Do not replace its
-already-parsed answer with a fixture object.
+[`external-http-replay.ts`](../../server/src/features/core/tests/external-http-replay.ts)
+(also exported from `server/testing`) gives an ordered, injected `fetch` for
+external HTTP text captures. It never contacts a provider. It matches method,
+URL, specified headers, and exact body before returning the captured response
+or network failure. Provider adapter tests must feed that response to the real
+Service adapter rather than returning a pre-parsed fixture object.
 
-Each capture names its source, provider, capture time, and redactions. Review
-and sanitize the raw request and response before committing them. Header
-redactions use `[REDACTED]`; the helper rejects stored credential headers and
-credential-bearing URLs. Body redactions are project-specific and must leave
-the behavior under test intact. Provenance metadata does not authenticate an
-invented response. Provider expectations require a real capture; small
-synthetic exchanges can check the replay helper or adapter contract, but do
-not prove recorded provider behavior or durable application outcomes. The
-template has no sanitized provider capture or provider-driven persistence
-workflow. Projects must supply both before claiming that integration proof.
+Each capture records its source, provider, capture time, and redactions.
+Sanitize requests and responses before committing. Header redactions use
+`[REDACTED]`; the helper rejects stored credential headers and
+credential-bearing URLs. Body redactions must preserve the tested behavior.
+Provider expectations need a real capture; synthetic exchanges check only the
+helper or adapter contract.
 
-Call `assertExhausted()` at fixture cleanup. Missing captures, invalid metadata,
-unexpected requests, a different order, and unused exchanges fail closed.
-An unexpected request remains a failure even if application code catches it.
-There is no live fallback. For process replay, apply the same rules to the
-command, input, output, exit status, and order; do not invent a process driver
-until an application needs one.
+Call `assertExhausted()` at cleanup. Missing captures, invalid metadata,
+unexpected requests, wrong order, and unused exchanges fail closed with no live
+fallback, even if app code catches the error. Apply the same rules if a project
+adds process replay.
 
-The existing `ReplayAIService` is an eval convenience that can call a live
-Service and bypasses its parser. It is not this integration replay boundary.
-Replay proves recorded behavior, not current live-provider availability.
+`ReplayAIService` is an eval convenience that can call a live Service and
+bypasses its parser, not this integration boundary. Replay proves recorded
+behavior, not live-provider availability.
 
 ## A second test host
 

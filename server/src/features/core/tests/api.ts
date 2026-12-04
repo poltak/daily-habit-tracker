@@ -23,6 +23,10 @@ import { cleanupLogic, initializeLogic } from "../logic/lifecycle.js";
 export { routeBodyLimit } from "../handlers/body-limit.js";
 // The route contract test finds the envelope routes by this marker.
 export { returnsChanges } from "../handlers/change-envelope.js";
+export {
+  createExternalHttpReplay,
+  type ExternalHttpCapture,
+} from "./external-http-replay.js";
 
 /**
  * A migrated database that already holds the owner account, as plain data that

@@ -96,18 +96,21 @@ Use `docs/agents/testing.md` for risk selection of non-black-box tests,
 functional regressions, outcome assertions, real integration internals,
 black box rewrite independence, and CI-first browser proof. Report a concrete
 violation introduced by the change, such as replacing internal persistence
-with a fake, seeding the tested result, coupling a black box scenario to
-internal code instead of `testing/e2e/fixtures.ts` and shared page objects, or
-treating startup failure as historical reproduction.
+with a fake, bypassing the real HTTP adapter in a provider adapter test,
+seeding the tested result, coupling a black box scenario to internal code
+instead of `testing/e2e/fixtures.ts` and shared page objects, or treating
+startup failure as historical reproduction.
 
 Do not demand a unit or integration test file beside each source file, a
 numeric code-coverage percentage, or before/during/after assertions for every
-method. Do not flag black box tests in `testing/e2e/scenarios/` for covering
-user-visible behavior that unit or integration tests also check, because black
-box coverage intentionally targets 100% of stable user-facing features.
-Missing local full-suite browser execution is not a violation. Required
-current-head remote browser proof still blocks readiness when it is pending or
-stale.
+method. Do not flag app business-logic tests for using a fake external provider
+from the test composition root (such as `FakeAIService`) when the test checks
+app rules rather than the provider wire format. Do not flag black box tests in
+`testing/e2e/scenarios/` for covering user-visible behavior that unit or
+integration tests also check, because black box coverage intentionally targets
+100% of stable user-facing features. Missing local full-suite browser execution
+is not a violation. Ready pull requests run `Browser tests and live start` in
+CI alongside checks and test shards; drafts run no CI.
 
 ### decision-change
 

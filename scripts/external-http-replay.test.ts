@@ -4,9 +4,9 @@ import { AnthropicAIService } from "../server/dist/features/ai/services/anthropi
 import {
   createExternalHttpReplay,
   type ExternalHttpCapture,
-} from "../client/src/features/core/tests/external-http-replay.ts";
+} from "../server/dist/features/core/tests/external-http-replay.js";
 
-test("raw replay reaches the real provider parser and normalized answer", async (context) => {
+test("raw replay reaches the real provider parser and normalized answer", async () => {
   const capture: ExternalHttpCapture = {
     provenance: {
       source: "Synthetic adapter contract case, not captured provider evidence",
@@ -46,11 +46,11 @@ test("raw replay reaches the real provider parser and normalized answer", async 
     },
   };
   const replay = createExternalHttpReplay([capture]);
-  context.mock.method(globalThis, "fetch", replay.fetch);
   const service = new AnthropicAIService({
     apiKey: "test-only-placeholder",
     baseUrl: "https://api.anthropic.com",
     models: { extraction: "contract-model" },
+    fetch: replay.fetch,
   });
   const answer = await service.generate({
     purpose: "adapter replay contract",

@@ -19,6 +19,8 @@ export interface AnthropicConfiguration<Role extends string> {
    * answered, so an eval can find such an answer.
    */
   fallbackOnRefusal?: boolean;
+  /** Optional `fetch` for external HTTP replay tests. Defaults to `globalThis.fetch`. */
+  fetch?: typeof globalThis.fetch;
 }
 
 // A long input, such as the transcript of a long meeting, can make a request
@@ -109,31 +111,34 @@ export class AnthropicAIService<
     const withFallback =
       this.deps.fallbackOnRefusal === true &&
       model.startsWith(FALLBACK_MODEL_PREFIX);
-    const response = await fetch(new URL("/v1/messages", this.deps.baseUrl), {
-      method: "POST",
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-      headers: {
-        "content-type": "application/json",
-        "x-api-key": apiKey,
-        "anthropic-version": "2023-06-01",
-        ...(withFallback
-          ? { "anthropic-beta": "server-side-fallback-2026-07-01" }
-          : {}),
-      },
-      body: JSON.stringify({
-        model,
-        max_tokens: request.maxTokens,
-        system: request.system,
-        messages: [{ role: "user", content: request.content.map(toBlock) }],
-        output_config: {
-          format: { type: "json_schema", schema: request.schema },
+    const response = await (this.deps.fetch ?? globalThis.fetch)(
+      new URL("/v1/messages", this.deps.baseUrl),
+      {
+        method: "POST",
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+        headers: {
+          "content-type": "application/json",
+          "x-api-key": apiKey,
+          "anthropic-version": "2023-06-01",
+          ...(withFallback
+            ? { "anthropic-beta": "server-side-fallback-2026-07-01" }
+            : {}),
         },
-        ...(this.deps.thinkingOffRoles?.includes(request.role)
-          ? thinkingOff(model)
-          : {}),
-        ...(withFallback ? { fallbacks: "default" } : {}),
-      }),
-    });
+        body: JSON.stringify({
+          model,
+          max_tokens: request.maxTokens,
+          system: request.system,
+          messages: [{ role: "user", content: request.content.map(toBlock) }],
+          output_config: {
+            format: { type: "json_schema", schema: request.schema },
+          },
+          ...(this.deps.thinkingOffRoles?.includes(request.role)
+            ? thinkingOff(model)
+            : {}),
+          ...(withFallback ? { fallbacks: "default" } : {}),
+        }),
+      },
+    );
     if (!response.ok) {
       // The body names the problem, and it holds none of the request: it is
       // the error that the API writes about the request.

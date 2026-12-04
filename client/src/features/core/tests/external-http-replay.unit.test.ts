@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import {
   createExternalHttpReplay,
   type ExternalHttpCapture,
-} from "./external-http-replay.js";
+} from "server/testing";
 
 function exchange(): ExternalHttpCapture {
   return {

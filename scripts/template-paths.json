@@ -67,7 +67,7 @@
     "scripts/external-http-replay.test.ts",
     "scripts/pr-ready-ci.test.ts",
     "scripts/sync-template-target.test.ts",
-    "client/src/features/core/tests/external-http-replay.ts",
+    "server/src/features/core/tests/external-http-replay.ts",
     "client/src/features/core/tests/external-http-replay.unit.test.ts",
     "docs/agents/decisions/",
     "docs/agents/sync.md",
