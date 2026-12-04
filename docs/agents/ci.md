@@ -89,8 +89,9 @@ tokens that read and no secrets, so they use `vars.CI_RUNNER`.
   When the suite passes again, the job closes that issue.
 - A passed file-tree cache can skip app shards (`ci-passed-<hash>`, excluding
   Markdown outside `client`, `server`, and `common`) and `Script tests`
-  (`scripts-passed-<hash>`, excluding app `src/` and E2E scenario/page-object
-  files except coss CSS sources). The fast checks job (`ci:checks:fast`, which
+  (`scripts-passed-<hash>`, excluding feature `src/` and E2E scenario/page-object
+  files while keeping `server/src/features/core/`, `client/src/features/core/tests/`,
+  and coss CSS sources). The fast checks job (`ci:checks:fast`, which
   includes `check:server-imports`) still runs on ready pull requests. A second
   run attempt ignores both markers. "CI passed" fails on unintended skips,
   cancellation, or failure, and stays blocked on a draft while full checks are

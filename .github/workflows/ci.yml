@@ -106,16 +106,17 @@ jobs:
 
       # On a pull request, the checkout is the merge with the base branch, so
       # a change on the base branch also changes the key. The key has the path,
-      # the mode, and the content hash of each file. `scripts-key` excludes app
-      # source and E2E scenario files (except coss CSS sources that script
-      # tests check), so app-only pull requests skip `Script tests`.
+      # the mode, and the content hash of each file. `scripts-key` excludes
+      # feature source and E2E scenario files (while keeping core server,
+      # client test helpers, and coss CSS sources that script tests read), so
+      # feature-only pull requests skip `Script tests`.
       - name: Make a key from the files
         id: key
         if: ${{ !github.event.pull_request.draft }}
         run: |
           files=$(git ls-files --stage | awk -F '\t' '$2 !~ /\.md$/ || $2 ~ /^(client|server|common)\//' | sha256sum | cut -d ' ' -f 1)
           echo "key=ci-passed-$files" >> "$GITHUB_OUTPUT"
-          scripts=$(git ls-files --stage | awk -F '\t' '($2 !~ /^(client|server|common)\/src\// && $2 !~ /^testing\/e2e\/(scenarios|page-objects|mobile)\//) || $2 ~ /^client\/src\/features\/core\/ui\/(coss\/|coss\.css$)/' | sha256sum | cut -d ' ' -f 1)
+          scripts=$(git ls-files --stage | awk -F '\t' '($2 !~ /^(client|server|common)\/src\// && $2 !~ /^testing\/e2e\/(scenarios|page-objects|mobile)\//) || $2 ~ /^client\/src\/features\/core\/(ui\/(coss\/|coss\.css$)|tests\/)/ || $2 ~ /^server\/src\/features\/core\//' | sha256sum | cut -d ' ' -f 1)
           echo "scripts-key=scripts-passed-$scripts" >> "$GITHUB_OUTPUT"
 
       # A pull request finds the markers of its own earlier runs and of `main`.
