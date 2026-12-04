@@ -22,6 +22,7 @@ export interface GithubComment {
   id: number;
   node_id?: string;
   created_at?: string;
+  updated_at?: string;
   html_url?: string;
   in_reply_to_id?: number;
   user?: { login: string } | null;
@@ -115,6 +116,12 @@ export interface EarlierReview {
   base?: string | undefined;
 }
 
+/** The maintainer who signed off the local review of the head. */
+export interface LocalSignOff {
+  login: string;
+  url: string;
+}
+
 export interface Range {
   base: string;
   head: string;
@@ -123,6 +130,9 @@ export interface Range {
 export interface Scope extends Range {
   from: string;
   reason: string;
+  // The pull request merged the base branch after `from`, and the review
+  // stays on the changes after `from`.
+  merged?: boolean;
 }
 
 export interface Changes {
