@@ -402,6 +402,18 @@ test("a newer run with no browser job yet stays pending, also after an earlier p
   assert.doesNotMatch(readFileSync(x.ghCalls, "utf8"), /runs\/11\/jobs/);
 });
 
+// GitHub does not resolve the expression in the name of a skipped job.
+const skipped = (headSha: string) =>
+  JSON.stringify({
+    jobs: [
+      {
+        name: "Browser tests and live start (${{ (github.event.pull_request.head.sha || github.sha) }})",
+        status: "completed",
+        conclusion: "skipped",
+        head_sha: headSha,
+      },
+    ],
+  });
 test("a skipped browser job with an unresolved name uses the pass of an earlier run of the head", (t) => {
   const x = setup(t);
   x.publish();
@@ -413,17 +425,6 @@ test("a skipped browser job with an unresolved name uses the pass of an earlier 
       workflow_runs: [runs[0], { ...runs[0], id: 12, run_number: 13 }],
     }),
   );
-  const skipped = (headSha: string) =>
-    JSON.stringify({
-      jobs: [
-        {
-          name: "Browser tests and live start (${{ (github.event.pull_request.head.sha || github.sha) }})",
-          status: "completed",
-          conclusion: "skipped",
-          head_sha: headSha,
-        },
-      ],
-    });
   writeFileSync(`${x.jobs}.12`, skipped(sourceHead));
   const result = x.run("evidence");
   assert.equal(result.status, 0, result.output);
