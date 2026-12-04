@@ -429,7 +429,6 @@ test("a skipped browser job with an unresolved name uses the pass of an earlier 
   const result = x.run("evidence");
   assert.equal(result.status, 0, result.output);
   assert.equal(x.record().checks.evidence.runId, 11);
-  // A skip of another head is not a skip of this head.
   writeFileSync(`${x.jobs}.12`, skipped("f".repeat(40)));
   assert.equal(x.run("evidence").status, 1);
 });
