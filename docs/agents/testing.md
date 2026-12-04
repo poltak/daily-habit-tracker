@@ -251,9 +251,9 @@ schedule (daily at 00:00 UTC in a new project) and on manual dispatch.
 [focused CI workflow](ci.md#focused-regression-proof). The root `e2e.config.ts`
 forwards to `testing/e2e/e2e.config.ts`.
 
-`pnpm run test:browser` runs the Playwright build checks. PR CI
-runs `test:browser` and `test:live-start` before readiness. Product workflows
-belong in `testing/e2e/scenarios/`.
+`pnpm run test:browser` runs the Playwright build checks. Ready PR CI
+runs `test:browser` and `test:live-start` alongside checks and fast test
+shards. Product workflows belong in `testing/e2e/scenarios/`.
 
 ### Build checks
 

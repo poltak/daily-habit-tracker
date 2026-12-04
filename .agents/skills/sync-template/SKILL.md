@@ -56,7 +56,7 @@ the target. [Sync](../../../docs/agents/sync.md) documents the persisted state.
    `git checkout <commit> -- <path>` with the commit that `finish` prints,
    commit the result, and run `finish` again. Use `own` only when no template
    input fits and the person agrees.
-6. Show the person the final commits and report remote verification pending.
+6. Show the person the final commits.
    `finish` must commit the lockfile and version before publication. Push and
    open a pull request only when authorized. Use `pnpm run pr:ship` to run
    local checks, post local review sign-off, push, and mark the pull request

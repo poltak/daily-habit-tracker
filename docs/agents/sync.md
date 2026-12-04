@@ -20,7 +20,8 @@ finish at a clean checkpoint. A branch-only commit is not a valid target.
 Sync has two phases. First apply the changes, install dependencies, run local
 checks, then run `finish`. That step checks ownership and commits any changed
 lockfile and the template version. It records the final source head beside
-the target and reports remote verification pending. Local finalization is
+the target and instructs shipping the ready pull request with
+`pnpm run pr:ship` when authorized. Local finalization is
 not remote verification, and cannot require proof for a commit it has yet
 to create.
 

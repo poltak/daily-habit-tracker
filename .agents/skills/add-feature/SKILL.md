@@ -93,9 +93,10 @@ feature must be added to.
 
 - A new external system needs a Service, not a call from Logic. Add its
   interface to the Service collection in `core/types.ts`, and construct the
-  live implementation in `core/live/index.ts`. The test composition keeps
-  the real adapter and replaces only external raw transport when needed.
-  Follow the capture and provenance rules in `docs/agents/testing.md`.
+  live implementation in `core/live/index.ts`. Test the provider adapter with
+  `createExternalHttpReplay` and real redacted captures following
+  `docs/agents/testing.md`; the test composition root may supply a fake
+  external provider for app business-logic tests.
 - `database-schema.test.ts` fails when a new table lacks a standard column or
   the trigger. Its message names what is missing.
 - A table that only gets new records has no `updatedAt`. Extend

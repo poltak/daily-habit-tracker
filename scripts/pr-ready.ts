@@ -153,7 +153,7 @@ function evidence() {
   const pull = publishedPull();
   if (pull.head.sha !== sourceHead) {
     fail(
-      `Remote browser evidence stale: publish HEAD ${sourceHead} to the draft first.`,
+      `Remote browser evidence stale: publish HEAD ${sourceHead} on the ready pull request first.`,
     );
   }
   const { workflow_runs: runs } = github<{
