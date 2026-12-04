@@ -1,4 +1,4 @@
-import { statSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { APP_NAME } from "@app/common/features/core/utils/app-name";
 import babel from "@rolldown/plugin-babel";
@@ -7,34 +7,55 @@ import { loadEnv, type Plugin } from "vite";
 import { defineConfig } from "vitest/config";
 import { BaseSequencer, type TestSpecification } from "vitest/node";
 
+const TEST_CASE_PATTERN = /\b(?:it|test)\s*\(/g;
+const APP_SETUP_PATTERN =
+  /\b(?:setupLogicTest|setupApplication|setupFullApplication|createTestBackend|createTestDatabase)\b/;
+
+function testWeight(moduleId: string): number {
+  const source = readFileSync(moduleId, "utf8");
+  const tests = Math.max(1, source.match(TEST_CASE_PATTERN)?.length ?? 0);
+  // Application tests boot the in-memory database and app per test, so they
+  // cost roughly an order of magnitude more than pure unit tests.
+  return APP_SETUP_PATTERN.test(source) ? tests * 10 + 15 : tests + 1;
+}
+
 /**
- * Vitest splits the test files into shards by a hash of each path, so the
- * largest files can land in one shard, which then takes much longer than the
- * others. Each test takes about the same time, so this split gives each shard
- * about the same amount of test code: each file, the largest first, goes into
- * the shard that has the least code so far.
+ * Splits test files across shards by estimated runtime weight (test count and
+ * application setup) rather than path hash or raw file size, and orders the
+ * heaviest files first inside each shard so parallel workers stay busy.
  */
-class SizeBalancedSequencer extends BaseSequencer {
+class WeightedBalancedSequencer extends BaseSequencer {
+  private rank(files: TestSpecification[]) {
+    return (
+      files
+        .map((file) => ({ file, weight: testWeight(file.moduleId) }))
+        // The path breaks a tie, so that each shard job makes the same split.
+        .toSorted(
+          (a, b) =>
+            b.weight - a.weight || (a.file.moduleId < b.file.moduleId ? -1 : 1),
+        )
+    );
+  }
+
+  override async sort(
+    files: TestSpecification[],
+  ): Promise<TestSpecification[]> {
+    return this.rank(files).map(({ file }) => file);
+  }
+
   override async shard(
     files: TestSpecification[],
   ): Promise<TestSpecification[]> {
     const { index, count } = this.ctx.config.shard!;
     const shards = Array.from({ length: count }, () => ({
-      size: 0,
+      weight: 0,
       files: [] as TestSpecification[],
     }));
-    const bySize = files
-      .map((file) => ({ file, size: statSync(file.moduleId).size }))
-      // The path breaks a tie, so that each shard job makes the same split.
-      .toSorted(
-        (a, b) =>
-          b.size - a.size || (a.file.moduleId < b.file.moduleId ? -1 : 1),
-      );
-    for (const { file, size } of bySize) {
+    for (const { file, weight } of this.rank(files)) {
       const smallest = shards.reduce((least, shard) =>
-        shard.size < least.size ? shard : least,
+        shard.weight < least.weight ? shard : least,
       );
-      smallest.size += size;
+      smallest.weight += weight;
       smallest.files.push(file);
     }
     return shards[index - 1]!.files;
@@ -135,7 +156,7 @@ export default defineConfig(({ mode }) => {
       // which takes several seconds on a slow CI machine.
       testTimeout: 20_000,
       // CI runs the tests in shards. See `.github/workflows/ci.yml`.
-      sequence: { sequencer: SizeBalancedSequencer },
+      sequence: { sequencer: WeightedBalancedSequencer },
       // Optional diagnostic reports. See docs/agents/testing.md (Coverage).
       coverage: {
         provider: "v8",

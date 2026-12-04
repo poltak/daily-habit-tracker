@@ -271,7 +271,7 @@ pnpm run ui:style-guide writes ui-style-guide.md from coss.css and the
 generated parts. install-coss.ts runs it after each install. pnpm run
 check:style-guide fails when the guide does not match the parts.
 
-pnpm run check:coss-css builds the frontend and checks that its CSS defines
+pnpm run check:coss-css compiles the frontend CSS and checks that it defines
 each animate-* and font-* utility used by generated coss parts. pnpm run check
 runs it too.
 

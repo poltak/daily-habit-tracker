@@ -45,9 +45,29 @@ try {
       .map(({ name }) => `${name}:[--coss-breakpoint-check:${name}]`)
       .join("\n"),
   );
+  // Placed inside `client/src` so Node resolves `@tailwindcss/vite` from
+  // `client/node_modules`, and built with `app.css` as the sole entry so Vite
+  // skips JS bundling and React Compiler transforms.
+  const config = path.join(probe, "vite.config.mjs");
+  await writeFile(
+    config,
+    [
+      'import tailwindcss from "@tailwindcss/vite";',
+      "export default {",
+      "  plugins: [tailwindcss()],",
+      "  build: {",
+      `    outDir: ${JSON.stringify(output)},`,
+      "    emptyOutDir: false,",
+      "    rollupOptions: {",
+      `      input: ${JSON.stringify(path.join(root, "client/src/features/core/ui/app.css"))},`,
+      "    },",
+      "  },",
+      "};",
+    ].join("\n"),
+  );
   const build = spawnSync(
     "pnpm",
-    ["--filter", "client", "exec", "vite", "build", "--outDir", output],
+    ["--filter", "client", "exec", "vite", "build", "--config", config],
     {
       cwd: root,
       stdio: "inherit",

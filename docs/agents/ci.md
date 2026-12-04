@@ -52,9 +52,12 @@ tokens that read and no secrets, so they use `vars.CI_RUNNER`.
   and the template-owned files check install nothing, so they set up the
   pinned Node with `actions/setup-node`. Their scripts are TypeScript, and the
   Node of the runner image can be too old to run them.
-- CI runs local checks and four fast app-test shards on ready pull requests.
-  The shards do not collect coverage. There is no coverage artifact merge or
-  coverage quota in CI.
+- CI runs local fast checks (`ci:checks:fast`), a separate `Script tests` job,
+  and five fast app-test shards on ready pull requests. The shards balance
+  files by test count and application setup weight (heaviest first) and do not
+  collect coverage. There is no coverage artifact merge or coverage quota in
+  CI. `check:coss-css` compiles CSS directly through `@tailwindcss/vite`
+  without bundling JavaScript or running React Compiler.
 - Draft pull requests run the secret-free browser and live-start job on
   `opened`, `synchronize`, and `reopened`, as well as readiness events. A
   readiness event skips the job for a source head that passed it before, as
@@ -84,11 +87,14 @@ tokens that read and no secrets, so they use `vars.CI_RUNNER`.
   with `issues: write`) opens or updates one tracking GitHub issue labeled
   `black-box-failure` with run artifacts and a pasteable agent fix prompt.
   When the suite passes again, the job closes that issue.
-- A passed file-tree cache can skip app shards.
-  The key excludes Markdown outside `client`, `server`, and `common`.
-  The checks job still runs on ready pull requests. A second run attempt
-  ignores the marker. "CI passed" fails on unintended skips, cancellation,
-  or failure, and stays blocked on a draft while full checks are deferred.
+- A passed file-tree cache can skip app shards (`ci-passed-<hash>`, excluding
+  Markdown outside `client`, `server`, and `common`) and `Script tests`
+  (`scripts-passed-<hash>`, excluding app `src/` and E2E scenario/page-object
+  files except coss CSS sources). The fast checks job (`ci:checks:fast`, which
+  includes `check:server-imports`) still runs on ready pull requests. A second
+  run attempt ignores both markers. "CI passed" fails on unintended skips,
+  cancellation, or failure, and stays blocked on a draft while full checks are
+  deferred.
 - **A run skips the browser job for a source head that passed it in an
   earlier run of the same pull request.** After a pass on a pull request,
   the browser job saves the cache marker `browser-passed-<head.sha>`. The

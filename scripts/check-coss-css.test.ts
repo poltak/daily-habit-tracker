@@ -28,11 +28,16 @@ async function check(context: TestContext, css: string, buildStatus = 0) {
     path.join(binaries, "pnpm"),
     `#!${process.execPath}
 import assert from "node:assert/strict";
-import { writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
-assert.deepEqual(process.argv.slice(2, -1), ["--filter", "client", "exec", "vite", "build", "--outDir"]);
+assert.deepEqual(process.argv.slice(2, -1), ["--filter", "client", "exec", "vite", "build", "--config"]);
+const configText = readFileSync(process.argv.at(-1), "utf8");
+assert.match(configText, /@tailwindcss\\/vite/);
+assert.match(configText, /app\\.css/);
+const outDir = JSON.parse(configText.match(/outDir: ("[^"]+")/)?.[1] ?? "null");
+assert.ok(outDir);
 if (${buildStatus}) process.exit(${buildStatus});
-writeFileSync(path.join(process.argv.at(-1), "app.css"), ${JSON.stringify(css)});
+writeFileSync(path.join(outDir, "app.css"), ${JSON.stringify(css)});
 `,
     { mode: 0o755 },
   );

@@ -464,3 +464,52 @@ test("clearing a CI acceptance checkbox drops the saved local acceptance and reo
   assert.equal(modelCalls(reopened).length, 2);
   assert.match(reopened.output, /F1 decision-change/);
 });
+
+test("a finding already reopened in CI after a cleared box drops saved local acceptance", async (context) => {
+  const repo = await localRepository(context);
+  const decisionFinding = finding({
+    rule: "decision-change",
+    quote: OVERRIDE,
+    explanation: "Changes a recorded decision.",
+  });
+  await localReview({ repo, claude: { findings: [decisionFinding] } });
+
+  const statePath = path.join(
+    repo.directory,
+    ".git/agent-review-local/feature-test.json",
+  );
+  const saved = JSON.parse(await readFile(statePath, "utf8")) as {
+    issues: Record<string, unknown>[];
+  };
+  saved.issues[0] = {
+    ...saved.issues[0],
+    status: "accepted",
+    acceptedBy: "Owner",
+    acceptedIn: 1,
+  };
+  await writeFile(statePath, JSON.stringify(saved));
+
+  const master = masterComment({
+    issues: [
+      issue("F9", {
+        rule: "decision-change",
+        file: "docs/agents/plan.md",
+        quote: OVERRIDE,
+        status: "open",
+        reason: "A maintainer cleared its box.",
+      }),
+    ],
+    text: boxes({ F9: " " }),
+  });
+  const reopened = await localReview({
+    repo,
+    claude: { findings: [decisionFinding] },
+    answers: {
+      [`GET ${COMMENTS}`]: [bot(master.body, 99)],
+      "POST graphql": { data: {} },
+    },
+  });
+  assert.equal(reopened.status, 1, reopened.output);
+  assert.equal(modelCalls(reopened).length, 2);
+  assert.match(reopened.output, /F1 decision-change/);
+});

@@ -200,12 +200,17 @@ test("black box coverage comment workflow separates read-only analysis from GitH
 
 test("required aggregation never accepts missing evidence or a draft skip", () => {
   const block = job(workflow, "passed");
-  assert.match(block, /needs: \[plan, checks, tests, browser\]/);
+  assert.match(block, /needs: \[plan, checks, scripts, tests, browser\]/);
   assert.match(block, /if: \$\{\{ always\(\) \}\}/);
   for (const name of ["plan", "checks"]) {
     assert.ok(block.includes(`needs.${name}.result != 'success'`));
   }
   assert.match(block, /contains\(needs\.\*\.result, 'cancelled'\)/);
+  assert.ok(
+    block.includes(
+      "!(needs.scripts.result == 'success' || (needs.scripts.result == 'skipped' && needs.plan.outputs.scripts-passed == 'true'))",
+    ),
+  );
   assert.ok(
     block.includes(
       "!(needs.tests.result == 'success' || (needs.tests.result == 'skipped' && needs.plan.outputs.passed == 'true'))",
@@ -219,6 +224,9 @@ test("required aggregation never accepts missing evidence or a draft skip", () =
   assert.match(block, /exit 1/);
   assert.doesNotMatch(workflow, /test:merge|coverage:\n|test-results-/);
   assert.match(job(workflow, "browser"), /pnpm run test:browser --forbid-only/);
+  assert.match(job(workflow, "checks"), /pnpm run ci:checks:fast/);
+  assert.match(job(workflow, "scripts"), /pnpm run check:scripts/);
+  assert.match(job(workflow, "tests"), /shard: \[1, 2, 3, 4, 5\]/);
 });
 
 test("focused historical and mutation proof has a secret-free remote invocation path", () => {

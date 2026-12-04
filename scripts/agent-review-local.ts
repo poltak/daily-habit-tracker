@@ -218,9 +218,10 @@ function ciApprovalState({
     const cleared = ciState.issues
       .filter(
         (issue) =>
-          issue.status === "accepted" &&
-          !ciAccepted.has(issue.id) &&
-          issue.rule !== undefined,
+          issue.rule !== undefined &&
+          ((issue.status === "accepted" && !ciAccepted.has(issue.id)) ||
+            (issue.status === "open" &&
+              issue.reason === "A maintainer cleared its box.")),
       )
       .map((issue) => ({
         rule: issue.rule!,

@@ -5,6 +5,7 @@
   "scripts": {
     "check": "pnpm run ci:checks",
     "ci:checks": "pnpm run node-version:check && pnpm --filter server... run build && pnpm run --no-bail --aggregate-output \"/^check:/\"",
+    "ci:checks:fast": "pnpm run node-version:check && pnpm --filter server... run build && pnpm run --no-bail --aggregate-output \"/^check:(?!scripts$)/\"",
     "check:format": "pnpm run format:check",
     "check:lint": "pnpm run lint",
     "check:types": "pnpm --filter client exec tsc -p tsconfig.json",
@@ -16,6 +17,7 @@
     "check:react-compiler": "node scripts/check-react-compiler.ts",
     "check:pnpm-version": "node scripts/check-pnpm-version.ts",
     "check:scripts": "node --test scripts/check-pnpm-version.test.ts scripts/create-migration.test.ts scripts/server-imports.test.ts scripts/workflows.test.ts",
+    "check:server-imports": "node --test scripts/server-imports.test.ts",
     "check:import": "pnpm run test:import",
     "check:secrets": "node scripts/check-staged-secrets.ts --branch",
     "check:unused": "pnpm run unused:check",
