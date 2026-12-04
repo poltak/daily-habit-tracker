@@ -381,14 +381,12 @@ test("check mirrors CI skip rules for app-only and docs-only branches and runs o
     "run ci:checks:fast\nrun test:app\nrun test:browser --forbid-only\nrun test:live-start\n",
   );
 
-  // A failure in a later CI step stops the check and clears the saved pass.
   const failedBrowser = x.run("check", {
     FAIL_CMD: "run test:browser --forbid-only",
   });
   assert.equal(failedBrowser.status, 1);
   assert.equal(x.record().checks.check, null);
 
-  // Docs-only branch skips test:app, keeps ci:checks (for doc tests), and runs browser checks.
   x.git(x.root, "reset", "--hard", "origin/main");
   writeFileSync(x.calls, "");
   x.commit(x.root, "docs/agents/note.md", "# Note\n");
@@ -398,7 +396,6 @@ test("check mirrors CI skip rules for app-only and docs-only branches and runs o
     "run ci:checks\nrun test:browser --forbid-only\nrun test:live-start\n",
   );
 
-  // Optional project script runs after the template CI checks.
   writeFileSync(x.calls, "");
   x.commit(
     x.root,

@@ -65,8 +65,8 @@ pnpm run test:feature src/features/<feature>/<file>.test.ts
 ```
 
 New database-free tests use `*.unit.test.ts` in the `unit` project. Never load
-app fixtures there. Recurring browser proof belongs to CI through
-`test:e2e:proof`, not a local browser prerequisite. Follow task-specific
+app fixtures there. Recurring full E2E proof belongs to CI through
+`test:e2e:proof`, not a local `test:e2e` prerequisite. Follow task-specific
 validation timing if another agent owns final execution.
 
 Report the protected risk, entry, commands, before/after results, and unverified

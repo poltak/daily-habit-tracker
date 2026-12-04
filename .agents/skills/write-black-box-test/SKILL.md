@@ -71,9 +71,9 @@ functional bug fix.
 ## Verify
 
 Run `pnpm run check` to validate lint rules and
-`testing/e2e/black-box-coverage.json`. Local browser runs stay optional rather
-than a development, PR, or sync prerequisite; when a local E2E browser is
-available and you want local verification, you can also run the scenario you
+`testing/e2e/black-box-coverage.json`. Local `test:e2e` runs stay optional
+rather than a development, PR, or sync prerequisite; when a local E2E browser
+is available and you want local verification, you can also run the scenario you
 changed (or the full `pnpm run test:e2e` suite):
 
 ```sh

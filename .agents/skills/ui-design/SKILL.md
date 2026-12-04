@@ -84,8 +84,8 @@ Check each of these against the diff:
 - A fact in the document that the change made wrong is correct again.
 
 Then run the local checks that `AGENTS.md` names. A shared-component change
-needs the relevant remote browser checks, including the component library.
-Collect those checks in CI, not as a mandatory local browser run.
+also runs `pnpm run test:browser --forbid-only` (including the component
+library) in the local `pr:ready` loop and in CI.
 
 ## Last step: independent UI review
 
