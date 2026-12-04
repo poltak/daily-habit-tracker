@@ -56,8 +56,8 @@ head. The review runs again when its pass was before the PR existed, because
 only a review with a PR checks the rules about the PR description. It also
 runs again when the title or the description changed after its pass. When the head has new commits
 after the last local review, it reads only those commits, as CI does after
-its first review. When the head is the one that `pr:ready draft` reviewed, it
-reads all the changes again.
+its first review. When it runs again at the head that `pr:ready draft`
+reviewed with no PR, it reads all the changes again.
 
 The sign-off is a comment with the marker `agent-review-local-pass`. When a
 maintainer's `gh` login posted it, the agent review in CI does not run its

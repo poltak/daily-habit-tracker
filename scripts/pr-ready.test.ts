@@ -385,3 +385,19 @@ test("a run that skipped the browser job for a passed head uses the pass of an e
   assert.equal(refused.status, 1);
   assert.match(refused.output, /failed or blocked: .* is skipped/);
 });
+test("a newer run with no browser job yet stays pending, also after an earlier pass", (t) => {
+  const x = setup(t);
+  x.publish();
+  const { workflow_runs: runs } = JSON.parse(readFileSync(x.runs, "utf8"));
+  writeFileSync(
+    x.runs,
+    JSON.stringify({
+      workflow_runs: [runs[0], { ...runs[0], id: 12, run_number: 13 }],
+    }),
+  );
+  writeFileSync(`${x.jobs}.12`, JSON.stringify({ jobs: [] }));
+  const result = x.run("evidence");
+  assert.equal(result.status, 1);
+  assert.match(result.output, /pending/);
+  assert.doesNotMatch(readFileSync(x.ghCalls, "utf8"), /runs\/11\/jobs/);
+});

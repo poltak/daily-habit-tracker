@@ -77,8 +77,7 @@ const resolveMessage =
   "Resolve the files, run git add on them, then git commit --no-edit. Run the merge step again.";
 const recordFile = () =>
   command("rev-parse", "--git-path", "pr-ready.json").stdout;
-// The record of HEAD, or nothing when the record is of another commit.
-function saved(): CheckRecord | undefined {
+function recordOfHead(): CheckRecord | undefined {
   const file = recordFile();
   if (!existsSync(file)) {
     return undefined;
@@ -91,7 +90,7 @@ function record<Name extends keyof CheckRecord["checks"]>(
   result: CheckRecord["checks"][Name],
 ) {
   const file = recordFile();
-  const value: CheckRecord = saved() ?? { head: head(), checks: {} };
+  const value: CheckRecord = recordOfHead() ?? { head: head(), checks: {} };
   value.checks[name] = result;
   writeFileSync(file, JSON.stringify(value, null, 2) + "\n");
 }
@@ -190,10 +189,15 @@ function evidence() {
     stale ||=
       entry === newest &&
       jobs.some((item) => item.name.startsWith(`${label} (`));
-    if (found && (!chosen || found.conclusion !== "skipped")) {
+    // A run with no job for the head yet is pending, and an older pass does
+    // not replace it.
+    if (!found) {
+      break;
+    }
+    if (!chosen || found.conclusion !== "skipped") {
       chosen = { run: entry, job: found };
     }
-    if (found && found.conclusion !== "skipped") {
+    if (found.conclusion !== "skipped") {
       break;
     }
   }
@@ -349,7 +353,7 @@ function review() {
 // before an edit of its title or description, did not check the description.
 function reviewIfNeeded() {
   clean();
-  const passed = saved()?.checks.review;
+  const passed = recordOfHead()?.checks.review;
   const pull = passed?.pull ? openPull() : undefined;
   if (
     pull &&
@@ -365,7 +369,7 @@ function reviewIfNeeded() {
 }
 function checkIfNeeded() {
   clean();
-  if (saved()?.checks.check) {
+  if (recordOfHead()?.checks.check) {
     console.log("pnpm run check passed at HEAD. It does not run again.");
     return;
   }
@@ -494,7 +498,7 @@ function push() {
   if (!containsMain()) {
     fail("Run the merge step first. The branch does not contain origin/main.");
   }
-  const passed = saved()?.checks;
+  const passed = recordOfHead()?.checks;
   if (!passed?.review || !passed.check) {
     fail("Run the review and the check first. They have no pass for HEAD.");
   }
