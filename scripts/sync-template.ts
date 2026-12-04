@@ -214,7 +214,7 @@ function verify(name: string | undefined) {
       read("status", "--porcelain"))
   ) {
     fail(
-      "Run finish at a clean checkpoint before remote evidence verification. Publish its final head as a draft first.",
+      "Run finish at a clean checkpoint before remote evidence verification. Publish its final head on a ready pull request first.",
     );
   }
   if (!remote && !plan.commits.some(({ action }) => action === "have")) {

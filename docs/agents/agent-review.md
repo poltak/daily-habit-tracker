@@ -208,8 +208,7 @@ instructions (such as `$CODEX_HOME/AGENTS.md`) can still load.
 
 When `review:local` passed at the head with an open pull request,
 `pnpm run pr:ship` posts a sign-off comment with the `gh` login before its
-push. `pnpm run pr:push` does the same for a ready pull request with no remote
-evidence. The marker is
+push. `pnpm run pr:push` does the same for a ready pull request. The marker is
 `<!-- agent-review-local-pass head=<HEAD> base=<merge base> text=<hash> -->`,
 plus `approved=<packed>` when a maintainer approved findings locally. The hash
 covers the reviewed title and description. No comment is posted if the review

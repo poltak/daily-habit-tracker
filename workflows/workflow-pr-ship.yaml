@@ -58,33 +58,9 @@ jobs:
           methodName: execute
           inputs:
             run: pnpm run pr:ready check-if-needed
-      - name: browser
-        dependsOn:
-          - step: check
-            condition:
-              type: succeeded
-        task:
-          type: model_method
-          modelType: command/shell
-          modelName: pr-ship-browser
-          methodName: execute
-          inputs:
-            run: pnpm run pr:ready browser
-      - name: report
-        dependsOn:
-          - step: browser
-            condition:
-              type: succeeded
-        task:
-          type: model_method
-          modelType: command/shell
-          modelName: pr-ship-report
-          methodName: execute
-          inputs:
-            run: pnpm run pr:ready report
       - name: ship
         dependsOn:
-          - step: report
+          - step: check
             condition:
               type: succeeded
         task:

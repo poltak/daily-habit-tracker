@@ -9,52 +9,46 @@ Script wrappers do not add coverage quotas or local browser prerequisites.
 
 ## The workflows
 
-| Workflow        | Runs                                     | Run it in                          |
-| --------------- | ---------------------------------------- | ---------------------------------- |
-| `start-project` | `scripts/start-project.ts`, step by step | The template only                  |
-| `sync-template` | `pnpm run template:sync`, step by step   | A project                          |
-| `pr-ready`      | `pnpm run pr:ready`, step by step        | A published draft before readiness |
-| `pr-ship`       | `pnpm run pr:ship`, step by step         | A draft PR authorized to ship      |
-| `issues-join`   | `pnpm run issues:join`                   | The main checkout                  |
-| `ui-screens`    | `pnpm run ui:screens`                    | Explicit visual inspection         |
-| `check-coss`    | `pnpm run check:coss`                    | A checkout with component changes  |
+| Workflow        | Runs                                     | Run it in                            |
+| --------------- | ---------------------------------------- | ------------------------------------ |
+| `start-project` | `scripts/start-project.ts`, step by step | The template only                    |
+| `sync-template` | `pnpm run template:sync`, step by step   | A project                            |
+| `pr-ready`      | `pnpm run pr:ready`, step by step        | Checking local results and CI status |
+| `pr-ship`       | `pnpm run pr:ship`, step by step         | A PR authorized to ship              |
+| `issues-join`   | `pnpm run issues:join`                   | The main checkout                    |
+| `ui-screens`    | `pnpm run ui:screens`                    | Explicit visual inspection           |
+| `check-coss`    | `pnpm run check:coss`                    | A checkout with component changes    |
 
 An agent without Swamp can run the same commands. Keep recurring browser and
 native execution in Railway CI, not in a local workflow wrapper.
 
-## Local checks and draft publication
+## Local checks and shipping
 
 `pnpm run check` uses `ci:checks` for the default local checks. It does not
 run the full product suite. Explicit app test commands remain available for
 focused regressions and CI fast checks, without mandatory coverage collection.
 Diagnostic coverage reports do not gate a change.
 
-Complete the applicable local checks and mechanical finalization before
-publishing the final draft head. Record the command, revision, result, and
-blockers. Draft publication is how CI can obtain that head's remote evidence;
-it does not require evidence that only a published head can produce.
+Draft pull requests run no CI. Complete the applicable local checks and
+mechanical finalization before shipping a ready pull request.
 
-## Readiness and shipping
+`pr:ship` merges `origin/main`, runs `review:local` and `pnpm run check`
+(reusing a pass of either at the same head, and for review the same pull
+request title and description), surfaces non-blocking warnings for black box
+coverage gaps or open scheduled `black-box-failure` issues, posts the sign-off
+of the local review so CI skips its models for that head, pushes `HEAD`, and
+marks a draft pull request ready so CI runs checks, tests, and browser
+verification together in one pass. `pr:push` does the same for a new head on a
+pull request that is already ready. Neither command substitutes a local browser
+run for CI browser verification.
 
-`pr:ready` consumes local results and the required remote browser proof
-for the current head, and surfaces non-blocking warnings for black box
-coverage gaps or open scheduled `black-box-failure` issues. A CI run that
-skipped the browser job for a head that passed it before uses the pass of the
-earlier run. `pr:ship` also requires the applicable agent review and explicit
-readiness authority. It reuses a pass of `review:local` and `pnpm run check`
-at the same head, and the review pass also needs the same pull request title
-and description. Before its push, it posts the sign-off of the local review,
-so that the agent review in CI skips its models for that head.
-`pr:push` does the same for a new head on a pull request that is ready, with
-no remote evidence and no change to readiness. Neither
-command substitutes a local browser run for remote proof. Pending evidence
-stays pending. Missing, failed, stale, or empty required evidence cannot pass
-readiness.
-
-Keep results outside the source tree. Mechanical finalization can change the
-source revision, so complete it before remote proof. Later source commits
-invalidate earlier proof. Collecting evidence does not make a source commit.
-A finalized template sync is not yet remotely verified.
+`pr:ready evidence` remains available to read the CI browser proof of a
+published ready pull request. Pending evidence stays pending; missing, failed,
+stale, or empty evidence fails the command. Keep results outside the source
+tree. Mechanical finalization can change the source revision, so complete it
+before pushing. Later source commits invalidate earlier CI proof. Collecting
+evidence does not make a source commit. A finalized template sync is verified
+by CI once pushed as a ready pull request.
 
 ## E2E commands
 

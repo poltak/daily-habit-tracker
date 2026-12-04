@@ -138,7 +138,7 @@ exit 0
     return { status: result.status, output: result.stdout + result.stderr };
   };
   const passAll = () => {
-    for (const step of ["review", "check", "browser"]) {
+    for (const step of ["review", "check"]) {
       assert.equal(run(step).status, 0);
     }
   };
@@ -205,7 +205,7 @@ test("ship refuses when there is no pull request", (t) => {
   x.passAll();
   const result = x.run("ship", { PULLS: "[]" });
   assert.equal(result.status, 1);
-  assert.match(result.output, /publish an open draft pull request first/);
+  assert.match(result.output, /No open pull request exists/);
   assert.equal(git(x.origin, "branch", "--list", "feature/trial"), "");
 });
 test("ship pushes by full ref and marks a draft ready", (t) => {
@@ -248,11 +248,15 @@ test("ship-all stops at the first failing step", (t) => {
     "run check",
   ]);
 });
-test("ship-all runs each step and ships", (t) => {
+test("ship-all runs each step and ships without requiring prior remote browser evidence", (t) => {
   const x = setup(t);
-  const result = x.run("ship-all");
+  const result = x.run("ship-all", {
+    RUNS: JSON.stringify({ workflow_runs: [] }),
+    JOBS: JSON.stringify({ jobs: [] }),
+  });
   assert.equal(result.status, 0, result.output);
   assert.match(x.calls(), /gh pr ready 7/);
+  assert.doesNotMatch(x.calls(), /\/jobs\?/);
 });
 test("ship-all skips the review and the check that passed at HEAD, and signs off the review", (t) => {
   const x = setup(t);
@@ -329,14 +333,7 @@ test("the Swamp workflow pr-ship skips a review and a check that passed at HEAD"
     [...workflow.matchAll(/run: pnpm run pr:ready (\S+)/g)].map(
       ([, step]) => step,
     ),
-    [
-      "merge",
-      "review-if-needed",
-      "check-if-needed",
-      "browser",
-      "report",
-      "ship",
-    ],
+    ["merge", "review-if-needed", "check-if-needed", "ship"],
   );
   const x = setup(t);
   for (const step of ["review-if-needed", "check-if-needed"]) {

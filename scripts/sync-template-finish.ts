@@ -260,6 +260,6 @@ function recordFinalized(plan: Plan): void {
     finalizedHead,
   });
   console.log(
-    `Sync finalized locally at ${finalizedHead}. Remote browser verification pending. Publish this final head as a draft when authorized, then run \`pnpm run template:sync verify evidence\`.`,
+    `Sync finalized locally at ${finalizedHead}. Ship as a ready pull request with \`pnpm run pr:ship\` when authorized.`,
   );
 }

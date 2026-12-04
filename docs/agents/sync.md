@@ -24,14 +24,15 @@ the target and reports remote verification pending. Local finalization is
 not remote verification, and cannot require proof for a commit it has yet
 to create.
 
-After authorized publication of that final head as a draft, run
-`pnpm run template:sync verify evidence`. It invokes the same authenticated,
-read-only `gh` consumer as `pnpm run pr:ready evidence`, described in
-[CI](ci.md#draft-publication-and-readiness). The compatibility command
-`verify browser` also consumes remote evidence, never local E2E. Pending,
-failed, skipped, and stale evidence fail verification. The consumer changes
-no source file and creates no commit. A later source commit or lockfile
-change requires another `finish` and evidence for the resulting head.
+After authorized publication of that final head as a ready pull request, CI
+runs `Browser tests and live start` alongside checks and test shards. You can
+also run `pnpm run template:sync verify evidence` to invoke the same
+authenticated, read-only `gh` consumer as `pnpm run pr:ready evidence`,
+described in [CI](ci.md#draft-publication-and-readiness). The compatibility
+command `verify browser` also consumes remote evidence, never local E2E.
+Pending, failed, skipped, and stale evidence fail verification. The consumer
+changes no source file and creates no commit. A later source commit or lockfile
+change requires another `finish` and CI verification for the resulting head.
 
 `apply` takes the commits one at a time, and the template can have merged
 them in another order. A file from the template can then end the sync with a

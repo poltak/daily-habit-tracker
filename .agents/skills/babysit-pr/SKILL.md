@@ -10,12 +10,11 @@ right.
 
 ## Local loop first
 
-Each push to a pull request starts CI on paid runners. A draft push starts
-the browser and live-start jobs, and a push to a ready pull request starts
-the full checks and the agent review again. CI is expensive, so find the
-problems on this computer first. Push only a head that passed every local
-check, and push as few times as possible. A loop on CI costs one CI run for
-each round. A local loop costs no CI.
+Each push to a ready pull request starts CI and the agent review on paid
+runners. A draft pull request starts no CI and no agent review. CI is
+expensive, so find the problems on this computer first. Push only a head that
+passed every local check, and push as few times as possible. A loop on CI costs
+one CI run for each round. A local loop costs no CI.
 
 Run `pnpm run pr:ready draft` in the PR's checkout. It merges `origin/main`,
 runs the local agent review (`pnpm run review:local`) and `pnpm run check`,
@@ -31,11 +30,14 @@ and stops at the first failure. It pushes nothing.
 - The local review did not finish: run it again one time. If it fails again,
   stop and report the output. Do not push to get a review from CI.
 
-Do not push while you loop. When it passes, publish that head as a draft one
-time, when authorized. CI then collects the Railway browser and live-start
-evidence. Use `pnpm run pr:ready evidence` to check that evidence. Pending
-evidence is not a failure to repair with a local browser run. A fix after a
-failure on CI goes through the local loop again before the next push.
+Do not push while you loop. When it passes and the user authorizes a PR, open a
+draft pull request (which starts no CI) and run `pnpm run pr:ship` so the local
+review covers the real pull request title and description, posts the local
+sign-off, pushes the branch, and marks the pull request ready in one pass. CI
+then runs checks, tests, browser tests, live-start, and the agent review in one
+wave. Keep a pull request as a draft only when the user explicitly asks for a
+draft or work-in-progress pull request. A fix after a failure on CI goes through
+the local loop again before the next push.
 
 When `pr:ready` or the sticky PR comment warns about missing or `unstable`
 black box coverage or an open `black-box-failure` issue on `main`, surface
@@ -47,11 +49,11 @@ an entry that the template removed. Tell the user, and follow the
 ## Ship
 
 Run `pnpm run pr:ship` (or `swamp workflow run pr-ship`) in the PR's checkout.
-It runs these steps: a merge of `origin/main`, the local review,
-`pnpm run check`, current-head remote evidence, and a report. When each step
-passes, it posts the sign-off of the local review, pushes the branch, marks
-the PR ready, and prints the PR URL. It stops at the first failure, and its
-last message says what to do.
+It runs these steps: a merge of `origin/main`, the local review, and
+`pnpm run check`. When each step passes, it prints any black-box coverage or
+`black-box-failure` warnings, posts the sign-off of the local review, pushes the
+branch, marks a draft PR ready, and prints the PR URL. It stops at the first
+failure, and its last message says what to do.
 
 The review and the check do not run again when they passed at the same
 head. The review runs again when its pass was before the PR existed, because
@@ -72,26 +74,17 @@ For a new commit on a PR that is ready already, run `pnpm run pr:push`, not
 `git push`. A push to a ready PR starts the agent review at once, so the
 sign-off must exist before the push. `pr:push` merges `origin/main`, runs the
 review and the check when they have no pass at HEAD, posts the sign-off, and
-pushes. It needs no remote evidence, because CI collects it for the pushed
-head. It refuses a draft, and it refuses when the review did not check the
+pushes. It refuses a draft, and it refuses when the review did not check the
 current title and description.
 
 - Failure of the `review`, `merge`, or `check` step: handle it as in the local
-  loop. A fix or a merge makes a new head, and the new head needs new
-  evidence. Loop on `pnpm run pr:ready draft` until it passes, then publish
-  that head one time.
-- Pending `evidence`: wait for the published head's CI. Failed evidence needs
-  a fix and a new published draft revision. Stale evidence needs the current
-  finalized head, not reuse of an earlier pass.
-- "Remote browser evidence pending: publish an open draft pull request first.":
-  publish a draft PR when authorized, then run it again after CI supplies
-  evidence.
+  loop. Fix the cause, commit, and run `pnpm run pr:ship` again.
 - The command ends with the PR URL: the PR is pushed and ready. Continue with
   the sections below, on GitHub. When CI finds something, fix it, run the
   local loop again, and push with `pnpm run pr:push`.
 
-Keep the PR a draft until the person authorizes readiness. A draft push starts
-secret-free evidence jobs, not an agent review or an implicit ready transition.
+Keep a pull request as a draft only when the user explicitly asks for a draft.
+A draft pull request starts no CI and no agent review.
 
 ## Waiting
 

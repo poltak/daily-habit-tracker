@@ -61,7 +61,7 @@ export const USAGE = `Usage: pnpm run template:sync <command>
   verify <${Object.keys(CHECKS).join("|")}>
   finish                    Check the owned files, then commit the lockfile
                             and the template version. Remote proof follows
-                            publication of the final draft head.`;
+                            publication of the final head.`;
 
 export interface SyncTarget {
   template: string;

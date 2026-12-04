@@ -43,10 +43,7 @@ test("pins an approved SHA through plan, apply, local verification, and finish",
   assert.equal(result.status, 0, result.output);
   assert.equal((await readVersion(project)).commit, approved);
   assert.notEqual((await readVersion(project)).commit, later);
-  assert.match(
-    result.output,
-    /finalized locally.*Remote browser verification pending/s,
-  );
+  assert.match(result.output, /finalized locally.*pr:ship/s);
   const nextPlan = sync(project, "plan");
   assert.equal(nextPlan.status, 0);
   assert.ok(nextPlan.output.includes(`plan --target ${later}`));

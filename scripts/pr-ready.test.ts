@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import {
+  existsSync,
   mkdtempSync,
   mkdirSync,
   cpSync,
@@ -193,7 +194,7 @@ test("draft preparation reports local checks without requiring remote evidence",
   assert.equal(result.status, 0, result.output);
   assert.match(result.output, /Checks at [a-f0-9]{12}/);
   assert.match(result.output, /review:local`: passed/);
-  assert.match(result.output, /verification: pending/);
+  assert.match(result.output, /Ready to ship with `pnpm run pr:ship`/);
   assert.equal(readFileSync(x.calls, "utf8"), "run review:local\nrun check\n");
   assert.throws(() => readFileSync(x.ghCalls), { code: "ENOENT" });
   assert.equal(x.run("report").status, 1);
@@ -284,16 +285,18 @@ test("refuses pending, absent, and stale evidence, including an unpublished new 
   refused("pending");
 });
 
-test("authentication failure cannot use a saved pass or authorize readiness", (context) => {
+test("authentication failure cannot authorize ship", (context) => {
   const fixture = setup(context);
   fixture.publish();
   assert.equal(fixture.run("check").status, 0);
   assert.equal(fixture.run("review").status, 0);
-  assert.equal(fixture.run("evidence").status, 0);
   const result = fixture.run("ship", { FAIL_GH: "1" });
   assert.equal(result.status, 1);
   assert.match(result.output, /blocked/);
-  assert.doesNotMatch(readFileSync(fixture.ghCalls, "utf8"), /pr ready/);
+  assert.doesNotMatch(
+    existsSync(fixture.ghCalls) ? readFileSync(fixture.ghCalls, "utf8") : "",
+    /pr ready/,
+  );
 });
 
 test("a failed latest PR run cannot borrow an earlier successful run", (context) => {
@@ -322,13 +325,15 @@ test("a failed latest PR run cannot borrow an earlier successful run", (context)
   );
 });
 
-test("only explicit ship marks a draft ready after current remote evidence", (context) => {
+test("only explicit ship marks a draft ready after local review and checks", (context) => {
   const fixture = setup(context);
   fixture.publish();
   assert.equal(fixture.run("check").status, 0);
   assert.equal(fixture.run("review").status, 0);
-  assert.equal(fixture.run("evidence").status, 0);
-  assert.doesNotMatch(readFileSync(fixture.ghCalls, "utf8"), /pr ready/);
+  assert.doesNotMatch(
+    existsSync(fixture.ghCalls) ? readFileSync(fixture.ghCalls, "utf8") : "",
+    /pr ready/,
+  );
   const result = fixture.run("ship");
   assert.equal(result.status, 0, result.output);
   assert.match(readFileSync(fixture.ghCalls, "utf8"), /pr ready 1/);

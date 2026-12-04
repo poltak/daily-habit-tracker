@@ -58,12 +58,11 @@ tokens that read and no secrets, so they use `vars.CI_RUNNER`.
   collect coverage. There is no coverage artifact merge or coverage quota in
   CI. `check:coss-css` compiles CSS directly through `@tailwindcss/vite`
   without bundling JavaScript or running React Compiler.
-- Draft pull requests run the secret-free browser and live-start job on
-  `opened`, `synchronize`, and `reopened`, as well as readiness events. A
-  readiness event skips the job for a source head that passed it before, as
-  a decision below says. A
-  workflow dispatch is not needed to bootstrap a new workflow on a feature
-  branch. The "Template-owned files" check keeps its independent draft policy.
+- Draft pull requests run no jobs in `ci.yml`. Ready pull requests and pushes
+  to `main` run `Checks`, `Script tests` (unless cached), five fast app-test
+  shards (unless cached), and `Browser tests and live start` (unless already
+  passed for the source head) in one pass. The "Template-owned files" check
+  keeps its independent draft policy.
 - Pull requests also run `black-box-coverage.yml`: its read-only `analyze` job
   runs on `vars.CI_RUNNER` (falling back to `ubuntu-latest`) with trusted base
   scripts, and its `comment` job runs on GitHub's `ubuntu-latest` runner with
@@ -93,67 +92,55 @@ tokens that read and no secrets, so they use `vars.CI_RUNNER`.
   files while keeping `server/src/features/core/`, `client/src/features/core/tests/`,
   and coss CSS sources). The fast checks job (`ci:checks:fast`, which
   includes `check:server-imports`) still runs on ready pull requests. A second
-  run attempt ignores both markers. "CI passed" fails on unintended skips,
-  cancellation, or failure, and stays blocked on a draft while full checks are
-  deferred.
+  run attempt ignores both markers. "CI passed" runs on ready pull requests and
+  pushes to `main`, and fails on unintended skips, cancellation, or failure.
 - **A run skips the browser job for a source head that passed it in an
-  earlier run of the same pull request.** After a pass on a pull request,
+  earlier ready run of the same pull request.** After a pass on a pull request,
   the browser job saves the cache marker `browser-passed-<head.sha>`. The
-  `plan` job looks for it on each pull request event, also on a draft, so the
-  run of `ready_for_review` does not run the browser tests of the draft push
-  again. The marker stays after a later failure of the same head, such as a
-  failed manual re-run. So `plan` also reads the newest browser job of the
-  head that did not skip, with the read-only Actions API, and skips only
-  when that job passed. "CI passed" accepts the skip only when `plan` found
-  both. A
-  second run attempt ignores the marker, so a manual re-run always runs the
-  browser job. The key names the source head, because the job checks out the
-  source head and not the merge with the base branch.
+  `plan` job looks for it on ready pull request events so a later run of the
+  same head does not run the browser tests again. The marker stays after a
+  later failure of the same head, such as a failed manual re-run. So `plan`
+  also reads the newest browser job of the head that did not skip, with the
+  read-only Actions API, and skips only when that job passed. "CI passed"
+  accepts the skip only when `plan` found both. A second run attempt ignores
+  the marker, so a manual re-run always runs the browser job. The key names the
+  source head, because the job checks out the source head and not the merge
+  with the base branch.
 
 ## Draft publication and readiness
 
 Use `pnpm run pr:ready draft` for local preparation, or `report-local` after
 the merge, review, and check steps. `draft` runs the local agent review
 (`pnpm run review:local`) before `pnpm run check`, so that review findings
-come before the first push. Each push starts CI on paid runners, so a branch
-loops on `draft` until it passes and is then pushed one time. These commands
-permit draft publication without remote evidence. They do not make a pull request ready. `pnpm run check`
-runs non-product checks (including `check:black-box-coverage`), not the
-complete app suite.
+come before the first push. Each push to a ready pull request starts CI on paid
+runners, so a branch loops on local checks until it passes and is then shipped
+one time. `pnpm run check` runs non-product checks (including
+`check:black-box-coverage`), not the complete app suite.
 
-After publishing the final draft head, `pnpm run pr:ready evidence` uses the
-person's authenticated `gh` CLI with read-only `GET` requests. It compares
-local `HEAD` with the open pull request's `head.sha`. It reads the newest ten
-`ci.yml` runs of the pull request. The newest run with a browser job for that
-head that did not skip decides. It requires this job to be complete and
-successful:
+Draft pull requests run no CI. To ship a pull request ready for review with
+local sign-off, open a draft pull request (zero CI) and run `pnpm run pr:ship`.
+`pr:ship` and the Swamp workflow `pr-ship` merge `origin/main`, run
+`review:local` and `pnpm run check` (skipping either when `pr-ready.json`
+already holds a pass for `HEAD`, and for review the same pull request number,
+title, and description), print any non-blocking black box coverage or open
+`black-box-failure` warnings, post the sign-off of the local review (which
+[the agent review](agent-review.md#sign-off-of-a-local-review) reads), push
+`HEAD`, and mark a draft ready so CI runs `Checks`, `Script tests`, `Tests`,
+and `Browser tests and live start` together in one wave.
 
-- `Browser tests and live start (<full source HEAD SHA>)`
-
-It also prints non-blocking warnings when `testing/e2e/black-box-coverage.json`
-has uncovered or `unstable` features or when an open `black-box-failure` issue
-exists on `main`.
-
-The workflow checks out that source SHA explicitly. Its run or check can
-refer to GitHub's merge commit, which is not the source head. The consumer
-does not substitute a merge SHA for the source SHA. Missing, pending, failed,
-cancelled, skipped, stale, and unreadable evidence exit nonzero. Only a run
-that skipped the job for the same head uses the pass of an earlier run. A
-later run that failed cannot borrow it.
-
-The consumer records `head`, `checks.evidence.sourceHead`, `runId`, and
-`runUrl` in the Git directory's `pr-ready.json`. `report` and `ship` read
-remote evidence again rather than trusting a saved pass. `pr:ship` and the
-Swamp workflow `pr-ship` do not run `review:local` and `pnpm run check`
-again when the record has their pass for `HEAD`. The review also needs the
-same pull request number and the same hash of the title and the description,
-because a review before the pull request existed did not check the
-description. Before its push, the ship step posts the sign-off of the local
-review, which [the agent review](agent-review.md#sign-off-of-a-local-review)
-reads. `browser` is a
-compatibility name for `evidence`, not a local browser run. Only an explicit
-`pnpm run pr:ship` or `ship` step can mark a draft ready. If a merge or fix
-adds a commit, publish that new draft head before asking for readiness again.
+`pnpm run pr:ready evidence` (and its compatibility alias `browser`) remains
+available to verify remote browser status on a published ready pull request
+using read-only `gh` `GET` requests. It compares local `HEAD` with the open
+pull request's `head.sha`, reads the newest ten `ci.yml` runs of the pull
+request, and requires `Browser tests and live start (<full source HEAD SHA>)`
+to be complete and successful. The workflow checks out that source SHA
+explicitly, and the consumer does not substitute a merge SHA for the source
+SHA. Missing, pending, failed, cancelled, skipped, stale, and unreadable
+evidence exit nonzero. Only a run that skipped the job for the same head uses
+the pass of an earlier run. A later run that failed cannot borrow it. The
+consumer records `head`, `checks.evidence.sourceHead`, `runId`, and `runUrl` in
+the Git directory's `pr-ready.json`, and `report` re-reads remote evidence
+rather than trusting a saved pass.
 
 `pnpm run test:e2e` runs the full black box scenario suite with the official
 runner in `black-box-suite.yml`. That job uses one worker, a run-specific temporary

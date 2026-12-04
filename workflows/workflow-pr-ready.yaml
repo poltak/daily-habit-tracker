@@ -1,6 +1,6 @@
-# Run it after publishing the final draft head. For local draft preparation,
-# use `pnpm run pr:ready draft`, which runs the local review and the checks
-# and does not require remote evidence.
+# Run it after CI finishes on the published head. For local preparation before
+# shipping, use `pnpm run pr:ready draft`, which runs the local review and the
+# checks without remote evidence.
 #
 #   swamp workflow run pr-ready
 #

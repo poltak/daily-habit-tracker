@@ -38,7 +38,7 @@ const job = (source: string, name: string): string => {
   return match[1]!;
 };
 
-test("draft events run source-head browser evidence without a dispatch, and skip a head that passed", () => {
+test("draft pull requests run no CI jobs, and ready runs skip a head whose browser job already passed", () => {
   assert.match(
     workflow,
     /types: \[opened, synchronize, reopened, ready_for_review, converted_to_draft\]/,
@@ -50,8 +50,10 @@ test("draft events run source-head browser evidence without a dispatch, and skip
   assert.match(workflow, /permissions:\n  contents: read/);
   assert.doesNotMatch(workflow, /\w+: write/);
   const plan = job(workflow, "plan");
-  // The plan runs on drafts, or a draft skips the browser job.
-  assert.doesNotMatch(plan.slice(0, plan.indexOf("    steps:")), /\bif:/);
+  assert.match(
+    plan.slice(0, plan.indexOf("    steps:")),
+    /if: \$\{\{ !github\.event\.pull_request\.draft \}\}/,
+  );
   assert.match(
     plan,
     /id: lookup-browser\n        if: \$\{\{ github\.event_name == 'pull_request' && github\.run_attempt == 1 \}\}/,
@@ -61,7 +63,7 @@ test("draft events run source-head browser evidence without a dispatch, and skip
   assert.match(settings, /needs: plan\n/);
   assert.match(
     settings,
-    /if: \$\{\{ needs\.plan\.outputs\.browser-passed != 'true' \}\}/,
+    /if: \$\{\{ !github\.event\.pull_request\.draft && needs\.plan\.outputs\.browser-passed != 'true' \}\}/,
   );
   assert.match(settings, /vars\.CI_RUNNER \|\| 'ubuntu-latest'/);
   assert.match(
@@ -198,10 +200,13 @@ test("black box coverage comment workflow separates read-only analysis from GitH
   );
 });
 
-test("required aggregation never accepts missing evidence or a draft skip", () => {
+test("required aggregation never accepts missing evidence or an unintended skip on ready PRs", () => {
   const block = job(workflow, "passed");
   assert.match(block, /needs: \[plan, checks, scripts, tests, browser\]/);
-  assert.match(block, /if: \$\{\{ always\(\) \}\}/);
+  assert.match(
+    block,
+    /if: \$\{\{ always\(\) && !github\.event\.pull_request\.draft \}\}/,
+  );
   for (const name of ["plan", "checks"]) {
     assert.ok(block.includes(`needs.${name}.result != 'success'`));
   }

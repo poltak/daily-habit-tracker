@@ -3,8 +3,9 @@ name: CI
 # A branch gets CI through its pull request. With a push trigger for each
 # branch, a pull request runs every check two times.
 #
-# Drafts run browser build checks and live-start verification before readiness.
-# The other checks also run when the person marks the pull request ready.
+# Draft pull requests run no jobs in this workflow. Ready pull requests and
+# pushes to `main` run fast checks, script tests (unless cached), five app-test
+# shards (unless cached), and browser build checks plus live-start verification.
 # The full E2E black box suite is in black-box-suite.yml, and the project's
 # black-box-schedule.yml runs it on a schedule.
 on:
@@ -43,12 +44,12 @@ concurrency:
 # its tests again. To run every job, re-run all jobs of the run.
 #
 # The browser job saves a marker for the source head after it passes on a
-# pull request. A later run of the same head, such as the run when a draft
-# becomes ready, finds the marker and skips the browser job. The plan job
-# runs on drafts for that lookup only.
+# pull request. A later ready run of the same head finds the marker and skips
+# the browser job.
 jobs:
   plan:
     name: Find a passed run of the same files
+    if: ${{ !github.event.pull_request.draft }}
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 5
     # A push to `main` reads the list of caches.
@@ -254,7 +255,7 @@ jobs:
   browser:
     name: Browser tests and live start (${{ github.event.pull_request.head.sha || github.sha }})
     needs: plan
-    if: ${{ needs.plan.outputs.browser-passed != 'true' }}
+    if: ${{ !github.event.pull_request.draft && needs.plan.outputs.browser-passed != 'true' }}
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 15
     steps:
@@ -300,14 +301,15 @@ jobs:
           path: .browser-passed
           key: browser-passed-${{ github.event.pull_request.head.sha }}
 
-  # GitHub counts a skipped job as passed for a required check. Only this job
-  # aggregates readiness. A skip of the app shards or script tests needs a
-  # passed run of the same files, and a skip of the browser job a passed
-  # browser run of the same source head.
+  # GitHub counts a skipped job as passed for a required check, and blocks
+  # merging draft pull requests natively. On ready pull requests and pushes to
+  # `main`, this job aggregates readiness: a skip of the app shards or script
+  # tests needs a passed run of the same files, and a skip of the browser job
+  # needs a passed browser run of the same source head.
   passed:
     name: CI passed
     needs: [plan, checks, scripts, tests, browser]
-    if: ${{ always() }}
+    if: ${{ always() && !github.event.pull_request.draft }}
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 5
     steps:
@@ -323,7 +325,7 @@ jobs:
             !(needs.browser.result == 'success' || (needs.browser.result == 'skipped' && needs.plan.outputs.browser-passed == 'true'))
           }}
         run: |
-          echo 'CI is blocked until all required jobs pass. Draft browser checks alone do not authorize readiness.'
+          echo 'CI is blocked until all required jobs pass.'
           exit 1
 
       # The marker is empty, and its key names the files that passed. A failed

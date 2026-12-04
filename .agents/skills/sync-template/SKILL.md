@@ -58,9 +58,11 @@ the target. [Sync](../../../docs/agents/sync.md) documents the persisted state.
    input fits and the person agrees.
 6. Show the person the final commits and report remote verification pending.
    `finish` must commit the lockfile and version before publication. Push and
-   publish a draft only when authorized. Draft publication does not need
-   prior remote browser evidence and does not authorize readiness.
-7. After publishing that final head, consume its remote evidence:
+   open a pull request only when authorized. Use `pnpm run pr:ship` to run
+   local checks, post local review sign-off, push, and mark the pull request
+   ready in one pass so CI collects browser and live-start evidence.
+7. After CI finishes on that ready pull request, you can consume its remote
+   evidence with:
    ```sh
    pnpm run template:sync verify evidence
    ```
@@ -68,7 +70,6 @@ the target. [Sync](../../../docs/agents/sync.md) documents the persisted state.
    source head and run URL. Pending, stale, missing, or failed evidence is not
    a pass. A later source commit requires another `finish`, publication, and
    evidence check. Do not add a source commit merely to record remote proof.
-   Making the pull request ready still needs explicit authority.
 
 ## Move project code out of newly owned files
 
