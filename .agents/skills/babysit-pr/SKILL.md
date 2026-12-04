@@ -47,14 +47,32 @@ an entry that the template removed. Tell the user, and follow the
 Run `pnpm run pr:ship` (or `swamp workflow run pr-ship`) in the PR's checkout.
 It runs these steps: a merge of `origin/main`, the local review,
 `pnpm run check`, current-head remote evidence, and a report. When each step
-passes, it pushes the branch, marks the PR ready, and prints the PR URL. It
-stops at the first failure, and its last message says what to do.
+passes, it posts the sign-off of the local review, pushes the branch, marks
+the PR ready, and prints the PR URL. It stops at the first failure, and its
+last message says what to do.
 
-Its review checks the rules about the PR description, which a review with no
-PR skips, and checks the open findings. When the head has new commits after
-the last local review, it reads only those commits, as CI does after its
-first review. When the head is the one that `pr:ready draft` reviewed, it
+The review and the check do not run again when they passed at the same
+head. The review runs again when its pass was before the PR existed, because
+only a review with a PR checks the rules about the PR description. It also
+runs again when the title or the description changed after its pass. When the head has new commits
+after the last local review, it reads only those commits, as CI does after
+its first review. When the head is the one that `pr:ready draft` reviewed, it
 reads all the changes again.
+
+The sign-off is a comment with the marker `agent-review-local-pass`. When a
+maintainer's `gh` login posted it, the agent review in CI does not run its
+models for that head, and checks only the findings of its scripts. Only
+`pr:ship` and `pr:push` post it, after a real pass. Never post or copy the
+marker by hand. When the PR description changes after the sign-off, CI runs
+the models.
+
+For a new commit on a PR that is ready already, run `pnpm run pr:push`, not
+`git push`. A push to a ready PR starts the agent review at once, so the
+sign-off must exist before the push. `pr:push` merges `origin/main`, runs the
+review and the check when they have no pass at HEAD, posts the sign-off, and
+pushes. It needs no remote evidence, because CI collects it for the pushed
+head. It refuses a draft, and it refuses when the review did not check the
+current title and description.
 
 - Failure of the `review`, `merge`, or `check` step: handle it as in the local
   loop. A fix or a merge makes a new head, and the new head needs new
@@ -67,8 +85,8 @@ reads all the changes again.
   publish a draft PR when authorized, then run it again after CI supplies
   evidence.
 - The command ends with the PR URL: the PR is pushed and ready. Continue with
-  the sections below, on GitHub. When CI finds something, fix it, and run the
-  local loop again before you push.
+  the sections below, on GitHub. When CI finds something, fix it, run the
+  local loop again, and push with `pnpm run pr:push`.
 
 Keep the PR a draft until the person authorizes readiness. A draft push starts
 secret-free evidence jobs, not an agent review or an implicit ready transition.

@@ -28,7 +28,7 @@ const job = (source: string, name: string): string => {
   return match[1]!;
 };
 
-test("draft events run source-head browser evidence without a plan or dispatch", () => {
+test("draft events run source-head browser evidence without a dispatch, and skip a head that passed", () => {
   assert.match(
     workflow,
     /types: \[opened, synchronize, reopened, ready_for_review, converted_to_draft\]/,
@@ -39,9 +39,20 @@ test("draft events run source-head browser evidence without a plan or dispatch",
   );
   assert.match(workflow, /permissions:\n  contents: read/);
   assert.doesNotMatch(workflow, /\w+: write/);
+  const plan = job(workflow, "plan");
+  // The plan runs on drafts, or a draft skips the browser job.
+  assert.doesNotMatch(plan.slice(0, plan.indexOf("    steps:")), /\bif:/);
+  assert.match(
+    plan,
+    /id: lookup-browser\n        if: \$\{\{ github\.event_name == 'pull_request' && github\.run_attempt == 1 \}\}/,
+  );
   const block = job(workflow, "browser");
   const settings = block.slice(0, block.indexOf("    steps:"));
-  assert.doesNotMatch(settings, /\bif:|\bneeds:/);
+  assert.match(settings, /needs: plan\n/);
+  assert.match(
+    settings,
+    /if: \$\{\{ needs\.plan\.outputs\.browser-passed != 'true' \}\}/,
+  );
   assert.match(settings, /vars\.CI_RUNNER \|\| 'ubuntu-latest'/);
   assert.match(
     block,
@@ -51,6 +62,14 @@ test("draft events run source-head browser evidence without a plan or dispatch",
   assert.match(
     block,
     /name: Browser tests and live start \(\$\{\{ github\.event\.pull_request\.head\.sha/,
+  );
+  const key = "key: browser-passed-${{ github.event.pull_request.head.sha }}";
+  assert.ok(plan.includes(key));
+  assert.ok(block.includes(key));
+  // The save comes after the last check of the job.
+  assert.ok(
+    block.indexOf("actions/cache/save") >
+      block.indexOf("pnpm run test:live-start"),
   );
 });
 
@@ -165,11 +184,20 @@ test("required aggregation never accepts missing evidence or a draft skip", () =
   const block = job(workflow, "passed");
   assert.match(block, /needs: \[plan, checks, tests, browser\]/);
   assert.match(block, /if: \$\{\{ always\(\) \}\}/);
-  for (const name of ["plan", "checks", "browser"]) {
+  for (const name of ["plan", "checks"]) {
     assert.ok(block.includes(`needs.${name}.result != 'success'`));
   }
   assert.match(block, /contains\(needs\.\*\.result, 'cancelled'\)/);
-  assert.match(block, /contains\(needs\.\*\.result, 'skipped'\)/);
+  assert.ok(
+    block.includes(
+      "!(needs.tests.result == 'success' || (needs.tests.result == 'skipped' && needs.plan.outputs.passed == 'true'))",
+    ),
+  );
+  assert.ok(
+    block.includes(
+      "!(needs.browser.result == 'success' || (needs.browser.result == 'skipped' && needs.plan.outputs.browser-passed == 'true'))",
+    ),
+  );
   assert.match(block, /exit 1/);
   assert.doesNotMatch(workflow, /test:merge|coverage:\n|test-results-/);
   assert.match(job(workflow, "browser"), /pnpm run test:browser --forbid-only/);

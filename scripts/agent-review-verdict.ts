@@ -29,6 +29,8 @@ import type {
   EarlierReview,
   GithubComment,
   Issue,
+  LocalSignOff,
+  ModelResult,
   ReviewEvent,
   ReviewRecord,
   ReviewState,
@@ -63,7 +65,37 @@ const lineFailed = (error: unknown) =>
     `::warning title=Agent review::GitHub refused a line comment: ${flatten(errorMessage(error)).slice(0, 300)}`,
   );
 
-function reviewVerdict(event: ReviewEvent): boolean {
+/**
+ * After a maintainer's sign-off of `review:local`, the local models stand in
+ * for the models of CI. They report nothing, so only the findings of the
+ * scripts can be open.
+ */
+const signedOff = ({ login, url }: LocalSignOff): ModelResult => ({
+  name: "Local review",
+  model: `[signed off by ${login}](${url})`,
+  state: "ok",
+  findings: [],
+  notes: [],
+  statuses: [],
+});
+
+const jobModels = (): ModelResult[] => [
+  modelResult({
+    name: "Claude",
+    model: `${process.env.CLAUDE_MODEL}, ${process.env.CLAUDE_EFFORT}`,
+    job: process.env.CLAUDE_JOB,
+  }),
+  modelResult({
+    name: "Codex",
+    model: `${process.env.CODEX_MODEL}, ${process.env.CODEX_EFFORT}`,
+    job: process.env.CODEX_JOB,
+  }),
+];
+
+function reviewVerdict(
+  event: ReviewEvent,
+  signOff: LocalSignOff | undefined,
+): boolean {
   const repository = event.repository.full_name;
   const pull = event.pull_request;
   const head = pull.head.sha;
@@ -78,6 +110,7 @@ function reviewVerdict(event: ReviewEvent): boolean {
   // review posts the result, and a second result for the head would count each
   // change two times.
   if (
+    !signOff &&
     (JSON.parse(process.env.CLAUDE_JOB || "{}") as { result?: string })
       .result === "cancelled"
   ) {
@@ -87,18 +120,7 @@ function reviewVerdict(event: ReviewEvent): boolean {
     return false;
   }
 
-  const models = [
-    modelResult({
-      name: "Claude",
-      model: `${process.env.CLAUDE_MODEL}, ${process.env.CLAUDE_EFFORT}`,
-      job: process.env.CLAUDE_JOB,
-    }),
-    modelResult({
-      name: "Codex",
-      model: `${process.env.CODEX_MODEL}, ${process.env.CODEX_EFFORT}`,
-      job: process.env.CODEX_JOB,
-    }),
-  ];
+  const models = signOff ? [signedOff(signOff)] : jobModels();
   if (models.every((model) => model.state === "not-configured")) {
     console.log(
       "No model is set up, so nothing reviewed the pull request. docs/agents/agent-review.md has the secrets.",
@@ -375,7 +397,13 @@ function labelResult({
 
 export function verdict(): boolean {
   const event = readEvent();
-  return process.env.MODE === "label"
-    ? labelVerdict(event)
-    : reviewVerdict(event);
+  if (process.env.MODE === "label") {
+    return labelVerdict(event);
+  }
+  return reviewVerdict(
+    event,
+    process.env.MODE === "local"
+      ? unpack<LocalSignOff>(process.env.LOCAL_SIGN_OFF)
+      : undefined,
+  );
 }

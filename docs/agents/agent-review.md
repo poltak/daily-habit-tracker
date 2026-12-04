@@ -103,8 +103,12 @@ The check works as follows:
   problems only in those commits, and the summary links to them. The models
   can read the earlier changes when a rule needs them. When a model fails,
   the next review starts again from the newest commit that each model read.
-  Each change gets a new review after a rebase, a force push, or a merge of
-  the base branch, and after a change in `.agents/review/`.
+  Each change gets a new review after a rebase, a force push, or a change in
+  `.agents/review/`. A merge of the base branch also gets a full review when
+  its commits change `docs/agents/`, `.agents/review/`, or a file of the pull
+  request, or when the merge has conflicts. After other merges, the models
+  diff from a commit that merges the new base into the commit that they
+  read. So they do not read the commits of the base branch.
 - Each new issue on lines that the pull request adds also gets a comment on
   those lines, in a review of the type "Comment". The line comment links to
   the issue in the master comment, and the master comment links to the line
@@ -163,7 +167,8 @@ The check works as follows:
 Each push to a pull request that is ready for review bills minutes on GitHub.
 `pnpm run review:local` runs the same review on your machine for the current
 branch, so that you or an agent can fix findings before the pull request is
-ready. It posts nothing to GitHub, and the review in CI stays the final check.
+ready. It posts nothing to GitHub. CI stays the final check, and `pr:ship`
+can [sign off](#sign-off-of-a-local-review) a pass.
 
 The command:
 
@@ -194,7 +199,7 @@ comment does in CI.
 
 The first run reads each change, and later runs read only the new commits and
 check the open findings, as CI does after its first review. A new merge base
-makes the next run read each change again, in CI too.
+has the same rules as in CI.
 `pnpm run review:local --full` reads each change again, for a second read when
 a person wants one. Any other argument stops the command with code 2.
 
@@ -211,6 +216,32 @@ The local review differs from CI in two ways:
 - Your global instructions can still load, such as `$CODEX_HOME/AGENTS.md` for
   Codex and the user instructions of Claude Code, and they can change a
   result.
+
+## Sign-off of a local review
+
+When `review:local` passed at the head with an open pull request,
+`pnpm run pr:ship` posts a comment with the `gh` login before its push. So
+does `pnpm run pr:push`, which pushes a new head to a ready pull request with
+no remote evidence. The comment is
+`<!-- agent-review-local-pass head=<HEAD> base=<merge base> text=<hash> -->`.
+The hash is of the title and the description that the review read. There is
+no comment when the review ran before the pull request existed, or when the
+title or the description changed after it.
+
+The plan of the workflow skips the models for the newest such comment when:
+
+- A login in `TEMPLATE_MAINTAINERS` posted it, and nobody edited it.
+- Its head, merge base, and hash match the event.
+- The master comment has no open finding of a model. The local review does
+  not read the master comment.
+
+Then the verdict runs only the checks of the scripts (`new-document`,
+`decision-change`, `plan-in-docs`), and passes when none is open. The
+master comment shows "Local review" as the model, and it stores the head as
+the commit that each model read.
+
+Only `pr:ship`, `pr:push`, and the Swamp workflow `pr-ship` post the comment.
+Never post it by hand.
 
 ## Settings that the review needs
 

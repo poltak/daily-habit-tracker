@@ -53,6 +53,7 @@ function setup(t: TestContext) {
   mkdirSync(path.join(root, "scripts"));
   for (const file of [
     "pr-ready.ts",
+    "agent-review-local-pass.ts",
     "template-files.ts",
     "check-black-box-coverage.ts",
   ]) {
@@ -68,7 +69,7 @@ function setup(t: TestContext) {
   chmodSync(path.join(bin, "pnpm"), 0o755);
   writeFileSync(
     path.join(bin, "gh"),
-    '#!/bin/sh\nprintf "%s\\n" "$*" >> "$GH_CALLS"\n[ -n "$FAIL_GH" ] && exit 1\ncase "$*" in\n*"/pulls?"*) cat "$PULL";;\n*"/ci.yml/runs?"*) cat "$RUNS";;\n*"/jobs?"*) cat "$JOBS";;\n*"/issues?"*) printf "%s" "${OPEN_ISSUES:-[]}";;\n"pr ready "*) exit 0;;\n*) exit 2;;\nesac\n',
+    '#!/bin/sh\nprintf "%s\\n" "$*" >> "$GH_CALLS"\n[ -n "$FAIL_GH" ] && exit 1\ncase "$*" in\n*"/pulls?"*) cat "$PULL";;\n*"/ci.yml/runs?"*) cat "$RUNS";;\n*"/jobs?"*) id=$(printf "%s" "$*" | sed -n "s|.*runs/\\([0-9]*\\)/jobs.*|\\1|p"); if [ -f "$JOBS.$id" ]; then cat "$JOBS.$id"; else cat "$JOBS"; fi;;\n*"/issues?"*) printf "%s" "${OPEN_ISSUES:-[]}";;\n"pr ready "*) exit 0;;\n*) exit 2;;\nesac\n',
   );
   chmodSync(path.join(bin, "gh"), 0o755);
   git(
@@ -360,4 +361,27 @@ test("surfaces open scheduled black box failure issues without blocking evidence
     result.output,
     /Warning: The scheduled black box suite is failing on main \(#99/,
   );
+});
+
+test("a run that skipped the browser job for a passed head uses the pass of an earlier run", (t) => {
+  const x = setup(t);
+  x.publish();
+  const { workflow_runs: runs } = JSON.parse(readFileSync(x.runs, "utf8"));
+  writeFileSync(
+    x.runs,
+    JSON.stringify({
+      workflow_runs: [runs[0], { ...runs[0], id: 12, run_number: 13 }],
+    }),
+  );
+  const skipped = JSON.parse(readFileSync(x.jobs, "utf8"));
+  skipped.jobs[0].conclusion = "skipped";
+  writeFileSync(`${x.jobs}.12`, JSON.stringify(skipped));
+  const result = x.run("evidence");
+  assert.equal(result.status, 0, result.output);
+  assert.equal(x.record().checks.evidence.runId, 11);
+  // Without an earlier pass, a skip is not evidence.
+  writeFileSync(x.jobs, JSON.stringify(skipped));
+  const refused = x.run("evidence");
+  assert.equal(refused.status, 1);
+  assert.match(refused.output, /failed or blocked: .* is skipped/);
 });

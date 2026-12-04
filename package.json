@@ -61,6 +61,7 @@
     "prepare": "simple-git-hooks",
     "pr:ready": "node scripts/pr-ready.ts",
     "pr:ship": "node scripts/pr-ready.ts ship-all",
+    "pr:push": "node scripts/pr-ready.ts push-all",
     "issues:join": "node scripts/issues-join.ts"
   },
   "description": "",

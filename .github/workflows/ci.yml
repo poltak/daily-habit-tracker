@@ -40,10 +40,14 @@ concurrency:
 # passed the same files, so the merge of a pull request that was up to date
 # with `main` does not run its tests again. To run every job, re-run all jobs
 # of the run.
+#
+# The browser job saves a marker for the source head after it passes on a
+# pull request. A later run of the same head, such as the run when a draft
+# becomes ready, finds the marker and skips the browser job. The plan job
+# runs on drafts for that lookup only.
 jobs:
   plan:
     name: Find a passed run of the same files
-    if: ${{ !github.event.pull_request.draft }}
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 5
     # A push to `main` reads the list of caches.
@@ -53,8 +57,20 @@ jobs:
     outputs:
       key: ${{ steps.key.outputs.key }}
       passed: ${{ steps.lookup.outputs.cache-hit == 'true' || steps.lookup-main.outputs.found == 'true' }}
+      browser-passed: ${{ steps.lookup-browser.outputs.cache-hit == 'true' }}
     steps:
+      # A re-run of all jobs has a second attempt, and runs the browser job.
+      - name: Look for the marker of a passed browser run of this head
+        id: lookup-browser
+        if: ${{ github.event_name == 'pull_request' && github.run_attempt == 1 }}
+        uses: actions/cache/restore@v6
+        with:
+          path: .browser-passed
+          key: browser-passed-${{ github.event.pull_request.head.sha }}
+          lookup-only: true
+
       - name: Check out repository
+        if: ${{ !github.event.pull_request.draft }}
         uses: actions/checkout@v7
         with:
           persist-credentials: false
@@ -64,6 +80,7 @@ jobs:
       # the mode, and the content hash of each file.
       - name: Make a key from the files
         id: key
+        if: ${{ !github.event.pull_request.draft }}
         run: |
           files=$(git ls-files --stage | awk -F '\t' '$2 !~ /\.md$/ || $2 ~ /^(client|server|common)\//' | sha256sum | cut -d ' ' -f 1)
           echo "key=ci-passed-$files" >> "$GITHUB_OUTPUT"
@@ -72,7 +89,7 @@ jobs:
       # A re-run of all jobs has a second attempt, and runs every job.
       - name: Look for the marker of a passed run
         id: lookup
-        if: ${{ github.event_name == 'pull_request' && github.run_attempt == 1 }}
+        if: ${{ github.event_name == 'pull_request' && !github.event.pull_request.draft && github.run_attempt == 1 }}
         uses: actions/cache/restore@v6
         with:
           path: .ci-passed
@@ -156,6 +173,8 @@ jobs:
 
   browser:
     name: Browser tests and live start (${{ github.event.pull_request.head.sha || github.sha }})
+    needs: plan
+    if: ${{ needs.plan.outputs.browser-passed != 'true' }}
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 15
     steps:
@@ -186,8 +205,25 @@ jobs:
       - name: Start the live server
         run: pnpm run test:live-start
 
+      # The marker is empty, and its key names the source head that passed. A
+      # failed save costs only a second browser run, so it does not fail the
+      # job.
+      - name: Make the marker of a passed browser run
+        if: ${{ github.event_name == 'pull_request' }}
+        run: mkdir .browser-passed && touch .browser-passed/marker
+
+      - name: Save the marker of a passed browser run
+        if: ${{ github.event_name == 'pull_request' }}
+        continue-on-error: true
+        uses: actions/cache/save@v6
+        with:
+          path: .browser-passed
+          key: browser-passed-${{ github.event.pull_request.head.sha }}
+
   # GitHub counts a skipped job as passed for a required check. Only this job
-  # aggregates readiness. A cache hit can skip app shards, never browser checks.
+  # aggregates readiness. A skip of the app shards needs a passed run of the
+  # same files, and a skip of the browser job a passed browser run of the same
+  # source head.
   passed:
     name: CI passed
     needs: [plan, checks, tests, browser]
@@ -202,8 +238,8 @@ jobs:
             contains(needs.*.result, 'cancelled') ||
             needs.plan.result != 'success' ||
             needs.checks.result != 'success' ||
-            needs.browser.result != 'success' ||
-            (needs.plan.outputs.passed != 'true' && contains(needs.*.result, 'skipped'))
+            !(needs.tests.result == 'success' || (needs.tests.result == 'skipped' && needs.plan.outputs.passed == 'true')) ||
+            !(needs.browser.result == 'success' || (needs.browser.result == 'skipped' && needs.plan.outputs.browser-passed == 'true'))
           }}
         run: |
           echo 'CI is blocked until all required jobs pass. Draft browser checks alone do not authorize readiness.'

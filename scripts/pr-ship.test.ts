@@ -17,6 +17,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import type { TestContext } from "node:test";
+import { pullTextHash } from "./agent-review-local-pass.ts";
 
 const env: NodeJS.ProcessEnv = {
   ...process.env,
@@ -34,15 +35,24 @@ const git = (cwd: string, ...args: string[]) =>
     encoding: "utf8",
     stdio: ["ignore", "pipe", "pipe"],
   }).trim();
-const pullRequest = (draft: boolean, head: string) =>
+const TITLE = "Add a file";
+const BODY = "The reason.";
+const pullRequest = (draft: boolean, head: string, body = BODY) =>
   JSON.stringify([
     {
       number: 7,
       draft,
       html_url: "https://github.com/acme/app/pull/7",
+      title: TITLE,
+      body,
       head: { sha: head },
     },
   ]);
+// What the fake local review writes when it ran with the pull request.
+const withPull = {
+  LOCAL_PULL: "7",
+  LOCAL_TEXT: JSON.stringify(pullTextHash({ title: TITLE, body: BODY })),
+};
 
 function setup(t: TestContext) {
   const dir = mkdtempSync(path.join(os.tmpdir(), "pr-ship-"));
@@ -63,6 +73,7 @@ function setup(t: TestContext) {
   mkdirSync(path.join(root, "scripts"));
   for (const file of [
     "pr-ready.ts",
+    "agent-review-local-pass.ts",
     "template-files.ts",
     "check-black-box-coverage.ts",
   ]) {
@@ -79,7 +90,16 @@ function setup(t: TestContext) {
   };
   fake(
     "pnpm",
-    'printf "%s\\n" "$*" >> "$CALLS"\n[ "$*" = "run review:local" ] && exit "${REVIEW_STATUS:-0}"\n[ "$*" = "run check" ] && [ -n "$FAIL_CHECK" ] && exit 1\nexit 0\n',
+    `printf "%s\\n" "$*" >> "$CALLS"
+if [ "$*" = "run review:local" ]; then
+  if [ "\${REVIEW_STATUS:-0}" = 0 ] && [ -n "$AGENT_REVIEW_RESULT" ]; then
+    printf '{"head":"%s","base":"%s","pull":%s,"text":%s}' "$(git rev-parse HEAD)" "$(git rev-parse origin/main)" "\${LOCAL_PULL:-null}" "\${LOCAL_TEXT:-null}" > "$AGENT_REVIEW_RESULT"
+  fi
+  exit "\${REVIEW_STATUS:-0}"
+fi
+[ "$*" = "run check" ] && [ -n "$FAIL_CHECK" ] && exit 1
+exit 0
+`,
   );
   fake(
     "gh",
@@ -223,11 +243,160 @@ test("ship-all stops at the first failing step", (t) => {
   const x = setup(t);
   const result = x.run("ship-all", { FAIL_CHECK: "1" });
   assert.equal(result.status, 1);
-  assert.equal(x.calls(), "run review:local\nrun check\n");
+  assert.deepEqual(x.calls().match(/^run .*$/gm), [
+    "run review:local",
+    "run check",
+  ]);
 });
 test("ship-all runs each step and ships", (t) => {
   const x = setup(t);
   const result = x.run("ship-all");
   assert.equal(result.status, 0, result.output);
   assert.match(x.calls(), /gh pr ready 7/);
+});
+test("ship-all skips the review and the check that passed at HEAD, and signs off the review", (t) => {
+  const x = setup(t);
+  assert.equal(x.run("review", withPull).status, 0);
+  assert.equal(x.run("check").status, 0);
+  const result = x.run("ship-all");
+  assert.equal(result.status, 0, result.output);
+  assert.equal(
+    x
+      .calls()
+      .split("\n")
+      .filter((line) => line.startsWith("run "))
+      .join(","),
+    "run review:local,run check",
+  );
+  const head = git(x.root, "rev-parse", "HEAD");
+  const base = git(x.root, "rev-parse", "origin/main");
+  assert.ok(
+    x
+      .calls()
+      .includes(
+        `gh api --method POST repos/acme/app/issues/7/comments -f body=<!-- agent-review-local-pass head=${head} base=${base} text=${pullTextHash({ title: TITLE, body: BODY })} -->`,
+      ),
+    x.calls(),
+  );
+  // The marker comes before the push and the change to ready.
+  assert.ok(
+    x.calls().indexOf("--method POST") < x.calls().indexOf("gh pr ready 7"),
+  );
+});
+test("ship-all reviews again when the review had no pull request or another description", (t) => {
+  const x = setup(t);
+  assert.equal(x.run("review").status, 0);
+  assert.equal(x.record().checks.review.pull, null);
+  assert.equal(x.run("check").status, 0);
+  assert.equal(x.run("ship-all", withPull).status, 0);
+  assert.match(x.calls(), /run review:local\nrun check\nrun review:local\n/);
+  assert.equal(x.record().checks.review.pull, 7);
+
+  const edited = setup(t);
+  assert.equal(edited.run("review", withPull).status, 0);
+  const head = git(edited.root, "rev-parse", "HEAD");
+  const result = edited.run("ship-all", {
+    ...withPull,
+    PULLS: pullRequest(true, head, "An edited reason."),
+  });
+  assert.equal(result.status, 0, result.output);
+  assert.equal(
+    edited.calls().match(/^run review:local$/gm)?.length,
+    2,
+    edited.calls(),
+  );
+  // The fake review still reports the old text, so no sign-off is posted.
+  assert.match(result.output, /title or the description changed/);
+  assert.doesNotMatch(edited.calls(), /--method POST/);
+});
+test("ship-all runs the check again after a new commit", (t) => {
+  const x = setup(t);
+  assert.equal(x.run("review", withPull).status, 0);
+  assert.equal(x.run("check").status, 0);
+  writeFileSync(path.join(x.root, "change"), "x");
+  git(x.root, "add", ".");
+  git(x.root, "commit", "-m", "Change");
+  assert.equal(x.run("ship-all", withPull).status, 0);
+  assert.equal(x.calls().match(/^run check$/gm)?.length, 2, x.calls());
+  assert.equal(x.calls().match(/^run review:local$/gm)?.length, 2);
+});
+test("the Swamp workflow pr-ship skips a review and a check that passed at HEAD", (t) => {
+  const workflow = readFileSync(
+    new URL("../workflows/workflow-pr-ship.yaml", import.meta.url),
+    "utf8",
+  );
+  assert.deepEqual(
+    [...workflow.matchAll(/run: pnpm run pr:ready (\S+)/g)].map(
+      ([, step]) => step,
+    ),
+    [
+      "merge",
+      "review-if-needed",
+      "check-if-needed",
+      "browser",
+      "report",
+      "ship",
+    ],
+  );
+  const x = setup(t);
+  for (const step of ["review-if-needed", "check-if-needed"]) {
+    assert.equal(x.run(step, withPull).status, 0);
+    assert.equal(x.run(step, withPull).status, 0);
+  }
+  assert.deepEqual(x.calls().match(/^run .*$/gm), [
+    "run review:local",
+    "run check",
+  ]);
+});
+test("push signs off the local review and pushes to a ready pull request with no remote evidence", (t) => {
+  const x = setup(t);
+  // The pull request still has an older head, so no evidence of HEAD exists.
+  const ready = () =>
+    pullRequest(false, git(x.root, "rev-parse", "origin/main"));
+  assert.equal(x.run("review", withPull).status, 0);
+  assert.equal(x.run("check").status, 0);
+  const result = x.run("push", { PULLS: ready(), JOBS: '{"jobs":[]}' });
+  assert.equal(result.status, 0, result.output);
+  const head = git(x.root, "rev-parse", "HEAD");
+  assert.equal(git(x.origin, "rev-parse", "feature/trial"), head);
+  assert.match(
+    x.calls(),
+    /--method POST repos\/acme\/app\/issues\/7\/comments/,
+  );
+  assert.doesNotMatch(x.calls(), /\/jobs\?|gh pr ready/);
+});
+test("push refuses a draft, a head with no pass, and a review of another description", (t) => {
+  const x = setup(t);
+  const head = () => git(x.root, "rev-parse", "HEAD");
+  assert.match(
+    x.run("push", { PULLS: pullRequest(false, head()) }).output,
+    /no pass for HEAD/,
+  );
+  assert.equal(x.run("review", withPull).status, 0);
+  assert.equal(x.run("check").status, 0);
+  assert.match(x.run("push").output, /pull request is a draft/);
+  const edited = x.run("push", {
+    PULLS: pullRequest(false, head(), "An edited reason."),
+  });
+  assert.equal(edited.status, 1);
+  assert.match(edited.output, /title or the description changed/);
+  assert.doesNotMatch(x.calls(), /--method POST/);
+  assert.equal(git(x.origin, "branch", "--list", "feature/trial"), "");
+});
+test("push-all reuses the passes at HEAD and pushes", (t) => {
+  const x = setup(t);
+  assert.equal(x.run("review", withPull).status, 0);
+  assert.equal(x.run("check").status, 0);
+  const result = x.run("push-all", {
+    PULLS: pullRequest(false, git(x.root, "rev-parse", "HEAD")),
+  });
+  assert.equal(result.status, 0, result.output);
+  assert.deepEqual(x.calls().match(/^run .*$/gm), [
+    "run review:local",
+    "run check",
+  ]);
+  assert.equal(
+    git(x.origin, "rev-parse", "feature/trial"),
+    git(x.root, "rev-parse", "HEAD"),
+  );
 });

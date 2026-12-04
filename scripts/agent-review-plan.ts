@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import {
   BOT_LOGINS,
   DEPENDENCY_BOTS,
@@ -10,10 +11,16 @@ import {
   OLD_MARKER,
   REVIEW_ACTIONS,
 } from "./agent-review-constants.ts";
+import {
+  LOCAL_PASS_MARKER,
+  parseLocalPass,
+  pullTextHash,
+} from "./agent-review-local-pass.ts";
 import { reviewIssues } from "./agent-review-rules.ts";
 import {
   count,
   isMaintainer,
+  kindOf,
   pack,
   readEvent,
   readPages,
@@ -22,8 +29,10 @@ import {
   writeOutputs,
 } from "./agent-review-shared.ts";
 import type {
+  EarlierReview,
   GithubComment,
   Issue,
+  LocalSignOff,
   MaintainerComment,
   ReviewEvent,
 } from "./agent-review-types.ts";
@@ -66,11 +75,114 @@ export function plan(): void {
   } else {
     console.log(`A "${event.action}" event changes nothing for the review.`);
   }
+  const earlier = mode === "review" ? earlierReview(event) : "";
+  const signOff = mode === "review" ? localSignOff(event, earlier) : undefined;
+  if (signOff) {
+    mode = "local";
+  }
   console.log(`Mode: ${mode}`);
   writeOutputs({
     mode,
-    earlier: mode === "review" ? earlierReview(event) : "",
+    earlier,
+    local: signOff ? pack(signOff) : "",
   });
+}
+
+const refuse = (reason: string): undefined => {
+  console.log(`The models review the head, because ${reason}.`);
+  return undefined;
+};
+
+/**
+ * The sign-off of `pnpm run pr:ship` for this head: a comment of a maintainer
+ * that `review:local` passed at the head, on the same merge base, and with the
+ * same title and description. Then the models do not run, and the verdict
+ * runs only the checks of the scripts. An edited comment does not count,
+ * because a person with write access can edit the comment of another person.
+ * An open finding of a model in the master comment needs the models, because
+ * the local review did not read the master comment.
+ */
+function localSignOff(
+  event: ReviewEvent,
+  earlier: string,
+): LocalSignOff | undefined {
+  const repository = event.repository.full_name;
+  const pull = event.pull_request;
+  const comment = readPages<GithubComment[]>(
+    `repos/${repository}/issues/${pull.number}/comments?per_page=100`,
+  )
+    .flat()
+    .filter(
+      (item) =>
+        isMaintainerComment(item) &&
+        item.body.startsWith(LOCAL_PASS_MARKER) &&
+        item.created_at === item.updated_at,
+    )
+    .findLast((item) => parseLocalPass(item.body)?.head === pull.head.sha);
+  const pass = parseLocalPass(comment?.body);
+  if (!comment || !pass) {
+    return undefined;
+  }
+  if (pass.text !== pullTextHash(pull)) {
+    return refuse(
+      "the title or the description changed after the local review",
+    );
+  }
+  const base = mergeBase({
+    repository,
+    base: pull.base.sha,
+    head: pull.head.sha,
+  });
+  if (pass.base !== base) {
+    return refuse(
+      `the local review had the merge base ${pass.base.slice(0, 7)}, and the pull request has ${base?.slice(0, 7) ?? "no merge base that GitHub gave"}`,
+    );
+  }
+  const open = (unpack<EarlierReview>(earlier)?.issues ?? []).filter(
+    (issue) =>
+      issue.status === "open" &&
+      kindOf(issue) === "F" &&
+      !issue.models.includes("script"),
+  );
+  if (open.length > 0) {
+    return refuse(
+      `the master comment has ${count(open.length, "open finding")} of the models`,
+    );
+  }
+  const login = comment.user?.login ?? "";
+  console.log(
+    `${login} signed off the local review of ${pull.head.sha}, so the models do not run.`,
+  );
+  return { login, url: comment.html_url ?? "" };
+}
+
+// One request with no pages. The answer also lists the commits and the
+// files, and only the merge base is needed.
+function mergeBase({
+  repository,
+  base,
+  head,
+}: {
+  repository: string;
+  base: string;
+  head: string;
+}): string | undefined {
+  try {
+    return JSON.parse(
+      execFileSync(
+        "gh",
+        [
+          "api",
+          "--method",
+          "GET",
+          `repos/${repository}/compare/${base}...${head}?per_page=1`,
+        ],
+        { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
+      ),
+    ).merge_base_commit?.sha;
+  } catch {
+    return undefined;
+  }
 }
 
 function earlierReview(event: ReviewEvent): string {

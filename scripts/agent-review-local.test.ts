@@ -12,6 +12,7 @@ import {
 import os from "node:os";
 import path from "node:path";
 import test, { type TestContext } from "node:test";
+import { pullTextHash } from "./agent-review-local-pass.ts";
 import {
   OVERRIDE,
   REPOSITORY,
@@ -285,4 +286,37 @@ test("an unknown argument exits with 2 and calls no model", async (context) => {
   assert.equal(review.status, 2, review.output);
   assert.match(review.output, /Usage: pnpm run review:local \[--full\]/);
   assert.equal(modelCalls(review).length, 0);
+});
+
+test("the local review writes its result for pr:ready only when it passes", async (context) => {
+  const repo = await localRepository(context);
+  const file = path.join(repo.directory, ".git/result.json");
+  const env = { AGENT_REVIEW_RESULT: file };
+
+  const open = await localReview({
+    repo,
+    env,
+    claude: { findings: [overrideFinding] },
+  });
+  assert.equal(open.status, 1, open.output);
+  await assert.rejects(readFile(file), { code: "ENOENT" });
+
+  const addressed = {
+    findings: [],
+    earlier: [{ id: "F1", status: "addressed" }],
+  };
+  const passed = await localReview({
+    repo,
+    env,
+    body: "A reason.",
+    claude: addressed,
+    codex: addressed,
+  });
+  assert.equal(passed.status, 0, passed.output);
+  assert.deepEqual(JSON.parse(await readFile(file, "utf8")), {
+    head: repo.head,
+    base: repo.base,
+    pull: 7,
+    text: pullTextHash({ title: "Add the plan", body: "A reason." }),
+  });
 });

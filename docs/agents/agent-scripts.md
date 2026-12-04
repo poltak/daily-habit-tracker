@@ -38,8 +38,15 @@ it does not require evidence that only a published head can produce.
 
 `pr:ready` consumes local results and the required remote browser proof
 for the current head, and surfaces non-blocking warnings for black box
-coverage gaps or open scheduled `black-box-failure` issues. `pr:ship` also
-requires the applicable agent review and explicit readiness authority. Neither
+coverage gaps or open scheduled `black-box-failure` issues. A CI run that
+skipped the browser job for a head that passed it before uses the pass of the
+earlier run. `pr:ship` also requires the applicable agent review and explicit
+readiness authority. It reuses a pass of `review:local` and `pnpm run check`
+at the same head, and the review pass also needs the same pull request title
+and description. Before its push, it posts the sign-off of the local review,
+so that the agent review in CI skips its models for that head.
+`pr:push` does the same for a new head on a pull request that is ready, with
+no remote evidence and no change to readiness. Neither
 command substitutes a local browser run for remote proof. Pending evidence
 stays pending. Missing, failed, stale, or empty required evidence cannot pass
 readiness.

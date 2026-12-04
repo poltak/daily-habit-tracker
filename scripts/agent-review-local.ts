@@ -1,7 +1,8 @@
 // `pnpm run review:local` runs the review of the "Agent review" workflow on
 // this machine, for the current branch. It uses the prompt, the schema, the
 // models, and the judging code of CI, and it posts nothing to GitHub. CI stays
-// the final check. docs/agents/agent-review.md describes it.
+// the final check. `pnpm run pr:ship` can sign off a pass, so that CI skips
+// the models for that head. docs/agents/agent-review.md describes it.
 
 import { spawn } from "node:child_process";
 import {
@@ -14,6 +15,10 @@ import {
 import os from "node:os";
 import path from "node:path";
 import { root } from "./agent-review-constants.ts";
+import {
+  pullTextHash,
+  type LocalReviewResult,
+} from "./agent-review-local-pass.ts";
 import { modelResult } from "./agent-review-findings.ts";
 import { judgeReview } from "./agent-review-judge.ts";
 import { policies } from "./agent-review-rules.ts";
@@ -310,7 +315,22 @@ async function review(): Promise<number> {
   if (failed.length > 0) {
     return 2;
   }
-  return blockers > 0 ? 1 : 0;
+  if (blockers > 0) {
+    return 1;
+  }
+  // `pnpm run pr:ready` asks for the result. A sign-off needs a result of
+  // each model, and the description that this run checked.
+  const resultFile = process.env.AGENT_REVIEW_RESULT;
+  if (resultFile && models.every((model) => model.state === "ok")) {
+    const result: LocalReviewResult = {
+      head,
+      base: range.base,
+      pull: pull?.number ?? null,
+      text: pull ? pullTextHash({ title: pull.title, body: pull.body }) : null,
+    };
+    writeFileSync(resultFile, JSON.stringify(result));
+  }
+  return 0;
 }
 
 try {

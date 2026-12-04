@@ -57,6 +57,8 @@ tokens that read and no secrets, so they use `vars.CI_RUNNER`.
   coverage quota in CI.
 - Draft pull requests run the secret-free browser and live-start job on
   `opened`, `synchronize`, and `reopened`, as well as readiness events. A
+  readiness event skips the job for a source head that passed it before, as
+  a decision below says. A
   workflow dispatch is not needed to bootstrap a new workflow on a feature
   branch. The "Template-owned files" check keeps its independent draft policy.
 - Pull requests also run `black-box-coverage.yml`: its read-only `analyze` job
@@ -82,11 +84,20 @@ tokens that read and no secrets, so they use `vars.CI_RUNNER`.
   with `issues: write`) opens or updates one tracking GitHub issue labeled
   `black-box-failure` with run artifacts and a pasteable agent fix prompt.
   When the suite passes again, the job closes that issue.
-- A passed file-tree cache can skip app shards, never browser evidence.
+- A passed file-tree cache can skip app shards.
   The key excludes Markdown outside `client`, `server`, and `common`.
   The checks job still runs on ready pull requests. A second run attempt
   ignores the marker. "CI passed" fails on unintended skips, cancellation,
   or failure, and stays blocked on a draft while full checks are deferred.
+- **A run skips the browser job for a source head that passed it in an
+  earlier run of the same pull request.** After a pass on a pull request,
+  the browser job saves the cache marker `browser-passed-<head.sha>`. The
+  `plan` job looks for it on each pull request event, also on a draft, so the
+  run of `ready_for_review` does not run the browser tests of the draft push
+  again. "CI passed" accepts the skip only when `plan` found the marker. A
+  second run attempt ignores the marker, so a manual re-run always runs the
+  browser job. The key names the source head, because the job checks out the
+  source head and not the merge with the base branch.
 
 ## Draft publication and readiness
 
@@ -101,8 +112,10 @@ complete app suite.
 
 After publishing the final draft head, `pnpm run pr:ready evidence` uses the
 person's authenticated `gh` CLI with read-only `GET` requests. It compares
-local `HEAD` with the open pull request's `head.sha`, selects its latest
-`ci.yml` pull-request run, and requires the completed successful job:
+local `HEAD` with the open pull request's `head.sha`. It reads the newest ten
+`ci.yml` runs of the pull request. The newest run with a browser job for that
+head that did not skip decides. It requires this job to be complete and
+successful:
 
 - `Browser tests and live start (<full source HEAD SHA>)`
 
@@ -113,12 +126,20 @@ exists on `main`.
 The workflow checks out that source SHA explicitly. Its run or check can
 refer to GitHub's merge commit, which is not the source head. The consumer
 does not substitute a merge SHA for the source SHA. Missing, pending, failed,
-cancelled, skipped, stale, and unreadable evidence exit nonzero. A later run
-cannot borrow a pass from an earlier run.
+cancelled, skipped, stale, and unreadable evidence exit nonzero. Only a run
+that skipped the job for the same head uses the pass of an earlier run. A
+later run that failed cannot borrow it.
 
 The consumer records `head`, `checks.evidence.sourceHead`, `runId`, and
 `runUrl` in the Git directory's `pr-ready.json`. `report` and `ship` read
-remote evidence again rather than trusting a saved pass. `browser` is a
+remote evidence again rather than trusting a saved pass. `pr:ship` and the
+Swamp workflow `pr-ship` do not run `review:local` and `pnpm run check`
+again when the record has their pass for `HEAD`. The review also needs the
+same pull request number and the same hash of the title and the description,
+because a review before the pull request existed did not check the
+description. Before its push, the ship step posts the sign-off of the local
+review, which [the agent review](agent-review.md#sign-off-of-a-local-review)
+reads. `browser` is a
 compatibility name for `evidence`, not a local browser run. Only an explicit
 `pnpm run pr:ship` or `ship` step can mark a draft ready. If a merge or fix
 adds a commit, publish that new draft head before asking for readiness again.

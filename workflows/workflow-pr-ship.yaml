@@ -7,7 +7,11 @@
 # pushes the branch and marks the pull request ready, so run it only when the
 # person asks. After a failure, read the message of the step, correct the
 # cause, commit, and run the workflow again from the start. The results of a
-# check are for one commit, so a new commit needs each check again. After a
+# check are for one commit, so a new commit needs each check again. The review
+# and the check do not run again when they passed at HEAD, and the review also
+# needs the same pull request, title, and description. Before the push, the
+# last step posts the sign-off of the local review, which the agent review in
+# CI reads. After a
 # merge conflict, resolve it, commit, and retry with the command that Swamp
 # prints:
 #
@@ -41,7 +45,7 @@ jobs:
           modelName: pr-ship-review
           methodName: execute
           inputs:
-            run: pnpm run pr:ready review
+            run: pnpm run pr:ready review-if-needed
       - name: check
         dependsOn:
           - step: review
@@ -53,7 +57,7 @@ jobs:
           modelName: pr-ship-check
           methodName: execute
           inputs:
-            run: pnpm run pr:ready check
+            run: pnpm run pr:ready check-if-needed
       - name: browser
         dependsOn:
           - step: check

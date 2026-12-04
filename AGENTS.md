@@ -155,7 +155,19 @@ Read and follow @docs/agents/project/rules.md and @docs/agents/project/reversals
 - When the person asks you to make a pull request ready, or to babysit it, use
   `pnpm run pr:ship`. Readiness needs the applicable local checks, review, and
   current-head remote proof. Never replace that proof with a local browser
-  run. The pull request stays a draft until the person asks.
+  run. The pull request stays a draft until the person asks. `pr:ship` does
+  not run `review:local` and `pnpm run check` again when they passed at the
+  same head, with the same pull request title and description for the
+  review.
+- To push a new commit to a pull request that is ready, run
+  `pnpm run pr:push`, not `git push`. It runs the merge, the review, and the
+  check, posts the sign-off, and then pushes. It needs no remote evidence.
+- Only `pnpm run pr:ship`, `pnpm run pr:push`, or the Swamp workflow
+  `pr-ship` posts the sign-off of the local review, after `review:local`
+  passed at the head.
+  Never post or copy its marker (`agent-review-local-pass`) by hand. With the
+  sign-off of a maintainer, the agent review in CI skips its models for that
+  head.
 - When the "Agent review" check of a pull request fails, tell the person about
   each finding. Change the text only where a finding is correct. Do not run
   the review again to get a different result.

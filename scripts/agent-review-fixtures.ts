@@ -67,7 +67,8 @@ if (call.startsWith("GET ")) {
     console.error("No answer for " + call);
     process.exit(1);
   }
-  process.stdout.write(JSON.stringify([answer]));
+  // \`--paginate --slurp\` gives a list of pages.
+  process.stdout.write(JSON.stringify(args.includes("--paginate") ? [answer] : answer));
 } else if (answer !== undefined) {
   process.stdout.write(JSON.stringify(answer));
 }

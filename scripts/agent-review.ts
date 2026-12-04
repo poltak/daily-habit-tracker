@@ -5,7 +5,7 @@
 // `.agents/review/project-rules.md`, which a sync never changes. The workflow
 // runs one command in each job:
 //
-//   node scripts/agent-review.ts plan              review, label, or skip
+//   node scripts/agent-review.ts plan              review, local, label, or skip
 //   node scripts/agent-review.ts claude            the review with Claude Code
 //   node scripts/agent-review.ts codex             the review with Codex
 //   node scripts/agent-review.ts save-codex-login  keep Codex's new login
