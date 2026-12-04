@@ -1,5 +1,15 @@
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import {
+  chmodSync,
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import test from "node:test";
 
 const workflow = readFileSync(
@@ -72,7 +82,6 @@ test("draft events run source-head browser evidence without a dispatch, and skip
     plan,
     /id: latest-browser\n        if: \$\{\{ steps\.lookup-browser\.outputs\.cache-hit == 'true' \}\}/,
   );
-  assert.match(plan, /\.conclusion != "skipped"/);
   const key = "key: browser-passed-${{ github.event.pull_request.head.sha }}";
   assert.ok(plan.includes(key));
   assert.ok(block.includes(key));
@@ -265,4 +274,103 @@ test("E2E temporary paths use runner variables only after a runner starts", () =
       /printf 'E2E_TMPDIR=%s\\n' "\$E2E_TMPDIR" >> "\$GITHUB_ENV"/,
     );
   }
+});
+
+// The step runs with a fake `gh` that applies the step's jq expressions to
+// stored answers with the real jq, as gh does. A missing answer fails the
+// call, as an error of GitHub does.
+test("the plan skips the browser job only when the newest browser result of the head passed", (t) => {
+  const block = job(workflow, "plan");
+  const script = block
+    .slice(block.indexOf("id: latest-browser"))
+    .match(/run: \|\n((?: {10}.*\n|\n)+)/)?.[1]
+    ?.replace(/^ {10}/gm, "");
+  assert.ok(script, "The latest-browser step has no script.");
+  const dir = mkdtempSync(path.join(os.tmpdir(), "browser-lookup-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  writeFileSync(path.join(dir, "step.sh"), script);
+  writeFileSync(
+    path.join(dir, "gh"),
+    `#!/bin/sh
+case "$2" in
+  *"/workflows/ci.yml/runs?"*) file="$ANSWERS/runs.json";;
+  *"/jobs?"*) file="$ANSWERS/jobs-$(printf "%s" "$2" | sed -n "s|.*/runs/\\([0-9]*\\)/jobs.*|\\1|p").json";;
+esac
+[ -f "$file" ] || exit 1
+jq -r "$4" "$file"
+`,
+  );
+  chmodSync(path.join(dir, "gh"), 0o755);
+  const head = "a".repeat(40);
+  const name = `Browser tests and live start (${head})`;
+  const lookup = (answers: Record<string, unknown>) => {
+    const answerDir = mkdtempSync(path.join(dir, "answers-"));
+    for (const [file, value] of Object.entries(answers)) {
+      writeFileSync(path.join(answerDir, file), JSON.stringify(value));
+    }
+    const output = path.join(answerDir, "output");
+    writeFileSync(output, "");
+    const result = spawnSync("bash", [path.join(dir, "step.sh")], {
+      encoding: "utf8",
+      env: {
+        ...process.env,
+        PATH: `${dir}${path.delimiter}${process.env.PATH}`,
+        ANSWERS: answerDir,
+        GITHUB_REPOSITORY: "acme/app",
+        GITHUB_RUN_ID: "14",
+        GITHUB_OUTPUT: output,
+        HEAD_SHA: head,
+        JOB: name,
+      },
+    });
+    assert.equal(result.status, 0, result.stderr);
+    return readFileSync(output, "utf8").trim();
+  };
+  const runs = { workflow_runs: [{ id: 14 }, { id: 12 }, { id: 11 }] };
+  const jobs = (conclusion: string | null, jobName = name) => ({
+    jobs: [{ name: jobName, conclusion }],
+  });
+
+  // The run of this event and a run that skipped the job do not decide.
+  assert.equal(
+    lookup({
+      "runs.json": runs,
+      "jobs-14.json": jobs("failure"),
+      "jobs-12.json": jobs("skipped"),
+      "jobs-11.json": jobs("success"),
+    }),
+    "conclusion=success",
+  );
+  // A newer failure, such as a failed manual re-run, wins over the marker.
+  assert.equal(
+    lookup({
+      "runs.json": runs,
+      "jobs-12.json": jobs("failure"),
+      "jobs-11.json": jobs("success"),
+    }),
+    "conclusion=failure",
+  );
+  // A job that still runs does not decide.
+  assert.equal(
+    lookup({
+      "runs.json": runs,
+      "jobs-12.json": jobs(null),
+      "jobs-11.json": jobs("success"),
+    }),
+    "conclusion=success",
+  );
+  // A failed read, and a job of another head, give no skip.
+  assert.equal(
+    lookup({ "runs.json": runs, "jobs-11.json": jobs("success") }),
+    "conclusion=unknown",
+  );
+  assert.equal(lookup({}), "conclusion=unknown");
+  assert.equal(
+    lookup({
+      "runs.json": runs,
+      "jobs-12.json": jobs("success", "Browser tests and live start (b)"),
+      "jobs-11.json": jobs("success", "Browser tests and live start (b)"),
+    }),
+    "conclusion=unknown",
+  );
 });
