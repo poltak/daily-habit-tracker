@@ -50,6 +50,7 @@ interface Job {
   name: string;
   status: string;
   conclusion: string | null;
+  head_sha?: string;
 }
 
 interface Pull {
@@ -185,7 +186,15 @@ function evidence() {
     const { jobs } = github<{ jobs: Job[] }>(
       `${repo}/actions/runs/${entry.id}/jobs?filter=latest&per_page=100`,
     );
-    const found = jobs.find((item) => item.name === expected);
+    // GitHub does not resolve the expression in the name of a skipped job,
+    // so a skip of this head is known by its head_sha.
+    const found = jobs.find(
+      (item) =>
+        item.name === expected ||
+        (item.conclusion === "skipped" &&
+          item.head_sha === sourceHead &&
+          item.name.startsWith(`${label} (`)),
+    );
     stale ||=
       entry === newest &&
       jobs.some((item) => item.name.startsWith(`${label} (`));
