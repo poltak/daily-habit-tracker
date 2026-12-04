@@ -8,17 +8,18 @@ import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import {
-  analyzeBlackBoxCoverage,
-  COVERAGE_MANIFEST_PATH,
-  formatBlackBoxCoverageSummary,
-} from "./check-black-box-coverage.ts";
-import {
   localPassBody,
   pullTextHash,
   type LocalApproval,
   type LocalReviewResult,
 } from "./agent-review-local-pass.ts";
-import { changedFilesFromMain, localCiCommands } from "./pr-ready-checks.ts";
+import {
+  blackBoxCoverageLine,
+  changedFilesFromMain,
+  localCiCommands,
+  waitForDraftPush,
+  warnOpenBlackBoxFailure,
+} from "./pr-ready-checks.ts";
 import { fail, git } from "./template-files.ts";
 
 const root = process.cwd();
@@ -254,50 +255,11 @@ function evidence() {
   console.log(
     `Remote browser evidence passed for source HEAD ${sourceHead}: ${latest.html_url}`,
   );
-  const coverageWarning = blackBoxCoverageLine();
+  const coverageWarning = blackBoxCoverageLine(root);
   if (coverageWarning.startsWith("\n- Warning:")) {
     console.warn(coverageWarning.slice(3));
   }
   warnOpenBlackBoxFailure(repo);
-}
-function warnOpenBlackBoxFailure(repo: string) {
-  const result = spawnSync(
-    "gh",
-    [
-      "api",
-      "--method",
-      "GET",
-      `${repo}/issues?state=open&labels=black-box-failure&per_page=10`,
-    ],
-    { encoding: "utf8" },
-  );
-  if (result.error || result.status !== 0) {
-    return;
-  }
-  try {
-    const issues = JSON.parse(result.stdout) as {
-      number: number;
-      html_url: string;
-    }[];
-    if (issues.length > 0) {
-      console.warn(
-        `Warning: The scheduled black box suite is failing on main (${issues.map((issue) => `#${issue.number} ${issue.html_url}`).join(", ")}). Tell the person and offer to fix it.`,
-      );
-    }
-  } catch {
-    // Non-blocking advisory only.
-  }
-}
-function blackBoxCoverageLine(): string {
-  if (!existsSync(path.join(root, COVERAGE_MANIFEST_PATH))) {
-    return "";
-  }
-  const coverage = analyzeBlackBoxCoverage(root);
-  if (coverage.errors.length > 0) {
-    return "";
-  }
-  const summary = formatBlackBoxCoverageSummary(coverage);
-  return coverage.hasWarnings ? `\n- Warning: ${summary}` : `\n- ${summary}`;
 }
 function localRecord() {
   clean();
@@ -328,14 +290,14 @@ function reportLocal() {
         .join("\n")
     : "- local CI checks: passed";
   console.log(
-    `Checks at ${head().slice(0, 12)}, after a merge of origin/main (${command("rev-parse", "origin/main").stdout.slice(0, 12)}):\n- \`pnpm run review:local\`: passed\n${checkLines}${blackBoxCoverageLine()}\n- Ready to ship with \`pnpm run pr:ship\` (CI runs Checks, Tests, and Browser tests and live start once ready).`,
+    `Checks at ${head().slice(0, 12)}, after a merge of origin/main (${command("rev-parse", "origin/main").stdout.slice(0, 12)}):\n- \`pnpm run review:local\`: passed\n${checkLines}${blackBoxCoverageLine(root)}\n- Ready to ship with \`pnpm run pr:ship\` (CI runs Checks, Tests, and Browser tests and live start once ready).`,
   );
 }
 function report() {
   localRecord();
   evidence();
   console.log(
-    `Checks and remote browser evidence passed at source HEAD ${head()}.${blackBoxCoverageLine()}`,
+    `Checks and remote browser evidence passed at source HEAD ${head()}.${blackBoxCoverageLine(root)}`,
   );
 }
 function review() {
@@ -483,7 +445,7 @@ function ship() {
   }
   const { owner, name } = repository();
   const pull = publishedPull();
-  const coverageWarning = blackBoxCoverageLine();
+  const coverageWarning = blackBoxCoverageLine(root);
   if (coverageWarning.startsWith("\n- Warning:")) {
     console.warn(coverageWarning.slice(3));
   }
@@ -493,6 +455,13 @@ function ship() {
   signOff({ pull, passed: value.checks.review! });
   pushHead(branch);
   if (pull.draft) {
+    if (pull.head.sha !== value.head) {
+      waitForDraftPush({
+        repo: `repos/${owner}/${name}`,
+        pullsRoute: pullsRoute(),
+        sourceHead: value.head,
+      });
+    }
     const ready = spawnSync(
       "gh",
       ["pr", "ready", String(pull.number), "--repo", `${owner}/${name}`],

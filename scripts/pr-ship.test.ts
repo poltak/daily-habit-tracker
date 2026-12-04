@@ -104,7 +104,26 @@ exit 0
   );
   fake(
     "gh",
-    'printf "gh %s\\n" "$*" >> "$CALLS"\ncase "$*" in\n*"/pulls?"*) printf "%s" "$PULLS";;\n*"/ci.yml/runs?"*) printf "%s" "$RUNS";;\n*"/jobs?"*) printf "%s" "$JOBS";;\n*"/issues?"*) printf "[]";;\nesac\nexit 0\n',
+    `printf "gh %s\\n" "$*" >> "$CALLS"
+next_response() {
+  dir="$1"; fallback="$2"
+  if [ -n "$dir" ] && [ -d "$dir" ]; then
+    n=$(cat "$dir/count" 2>/dev/null || printf 0)
+    n=$((n + 1))
+    printf "%s" "$n" > "$dir/count"
+    if [ -f "$dir/$n" ]; then cat "$dir/$n"; return; fi
+    if [ -f "$dir/default" ]; then cat "$dir/default"; return; fi
+  fi
+  printf "%s" "$fallback"
+}
+case "$*" in
+*"/pulls?"*) next_response "$PULLS_SEQ" "$PULLS";;
+*"/ci.yml/runs?"*) next_response "$RUNS_SEQ" "$RUNS";;
+*"/jobs?"*) printf "%s" "$JOBS";;
+*"/issues?"*) printf "[]";;
+esac
+exit 0
+`,
   );
   const run = (step: string, extra: Record<string, string> = {}) => {
     const sourceHead = git(root, "rev-parse", "HEAD");
@@ -437,4 +456,66 @@ test("ship carries local review approvals into the sign-off comment", (t) => {
     approved,
   });
   assert.ok(x.calls().includes(`-f body=${expected}`), x.calls());
+});
+test("ship waits for a pushed draft head and its draft CI run before marking ready", (t) => {
+  const x = setup(t);
+  x.passAll();
+  const head = git(x.root, "rev-parse", "HEAD");
+  const oldHead = git(x.root, "rev-parse", "origin/main");
+  const pullsSeq = mkdtempSync(path.join(os.tmpdir(), "pr-ship-pulls-"));
+  const runsSeq = mkdtempSync(path.join(os.tmpdir(), "pr-ship-runs-"));
+  t.after(() => {
+    rmSync(pullsSeq, { recursive: true, force: true });
+    rmSync(runsSeq, { recursive: true, force: true });
+  });
+  writeFileSync(path.join(pullsSeq, "1"), pullRequest(true, oldHead));
+  writeFileSync(path.join(pullsSeq, "2"), pullRequest(true, oldHead));
+  writeFileSync(path.join(pullsSeq, "default"), pullRequest(true, head));
+  writeFileSync(
+    path.join(runsSeq, "1"),
+    JSON.stringify({ workflow_runs: [{ status: "in_progress" }] }),
+  );
+  writeFileSync(
+    path.join(runsSeq, "default"),
+    JSON.stringify({ workflow_runs: [{ status: "completed" }] }),
+  );
+  const result = x.run("ship", {
+    PULLS_SEQ: pullsSeq,
+    RUNS_SEQ: runsSeq,
+    PR_READY_SYNC_POLL_MS: "1",
+    PR_READY_SYNC_TIMEOUT_MS: "5000",
+  });
+  assert.equal(result.status, 0, result.output);
+  const log = x.calls();
+  const runsPoll = log.indexOf(`head_sha=${head}`);
+  const readyCall = log.indexOf("gh pr ready 7");
+  assert.ok(runsPoll !== -1 && runsPoll < readyCall, log);
+});
+test("ship fails if GitHub never reflects a pushed draft head, and warns if only the draft CI run times out", (t) => {
+  const x = setup(t);
+  x.passAll();
+  const head = git(x.root, "rev-parse", "HEAD");
+  const oldHead = git(x.root, "rev-parse", "origin/main");
+  const stale = x.run("ship", {
+    PULLS: pullRequest(true, oldHead),
+    PR_READY_SYNC_POLL_MS: "1",
+    PR_READY_SYNC_TIMEOUT_MS: "10",
+  });
+  assert.equal(stale.status, 1);
+  assert.match(stale.output, /did not update the pull request head/);
+  assert.doesNotMatch(x.calls(), /gh pr ready 7/);
+
+  const pullsSeq = mkdtempSync(path.join(os.tmpdir(), "pr-ship-pulls-"));
+  t.after(() => rmSync(pullsSeq, { recursive: true, force: true }));
+  writeFileSync(path.join(pullsSeq, "1"), pullRequest(true, oldHead));
+  writeFileSync(path.join(pullsSeq, "default"), pullRequest(true, head));
+  const slowCi = x.run("ship", {
+    PULLS_SEQ: pullsSeq,
+    RUNS: JSON.stringify({ workflow_runs: [] }),
+    PR_READY_SYNC_POLL_MS: "1",
+    PR_READY_SYNC_TIMEOUT_MS: "10",
+  });
+  assert.equal(slowCi.status, 0, slowCi.output);
+  assert.match(slowCi.output, /Draft CI synchronize run/);
+  assert.match(x.calls(), /gh pr ready 7/);
 });

@@ -141,8 +141,10 @@ already holds a pass for `HEAD`, and for review the same pull request number,
 title, and description), print any non-blocking black box coverage or open
 `black-box-failure` warnings, post the sign-off of the local review (which
 [the agent review](agent-review.md#sign-off-of-a-local-review) reads), push
-`HEAD`, and mark a draft ready so CI runs `Checks`, `Script tests`, `Tests`,
-and `Browser tests and live start` together in one wave.
+`HEAD`, wait for GitHub to reflect a newly pushed draft commit and finish its
+draft `ci.yml` synchronize run, and mark a draft ready so CI runs `Checks`,
+`Script tests`, `Tests`, and `Browser tests and live start` together in one
+wave.
 
 `pnpm run pr:ready evidence` (and its compatibility alias `browser`) remains
 available to verify remote browser status on a published ready pull request

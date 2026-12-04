@@ -1,6 +1,12 @@
+import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { git } from "./template-files.ts";
+import {
+  analyzeBlackBoxCoverage,
+  COVERAGE_MANIFEST_PATH,
+  formatBlackBoxCoverageSummary,
+} from "./check-black-box-coverage.ts";
+import { fail, git } from "./template-files.ts";
 
 // Mirrors the `key` filter in `.github/workflows/ci.yml`: Markdown outside
 // `client`, `server`, and `common` does not invalidate the app test shards.
@@ -80,4 +86,93 @@ export function localCiCommands({
     commands.push(["run", "ci:local:project"]);
   }
   return commands;
+}
+
+const sleepSync = (ms: number) => {
+  if (ms > 0) {
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+  }
+};
+
+function getJson<Result>(endpoint: string): Result | undefined {
+  const result = spawnSync("gh", ["api", "--method", "GET", endpoint], {
+    encoding: "utf8",
+  });
+  if (result.error || result.status !== 0) {
+    return undefined;
+  }
+  try {
+    return JSON.parse(result.stdout) as Result;
+  } catch {
+    return undefined;
+  }
+}
+
+// Marking a draft ready right after `git push` can race GitHub's async
+// `synchronize` handling, causing GitHub to drop `ready_for_review` and leave
+// all checks `skipped` from the draft push.
+export function waitForDraftPush({
+  repo,
+  pullsRoute,
+  sourceHead,
+  timeoutMs = Number(process.env.PR_READY_SYNC_TIMEOUT_MS ?? 30_000),
+  pollMs = Number(process.env.PR_READY_SYNC_POLL_MS ?? 1_000),
+}: {
+  repo: string;
+  pullsRoute: string;
+  sourceHead: string;
+  timeoutMs?: number;
+  pollMs?: number;
+}) {
+  const deadline = Date.now() + timeoutMs;
+  let headSynced = false;
+  while (true) {
+    if (!headSynced) {
+      const pulls = getJson<{ head: { sha: string } }[]>(pullsRoute);
+      headSynced = pulls?.[0]?.head.sha === sourceHead;
+    }
+    if (headSynced) {
+      const runs = getJson<{ workflow_runs: { status: string }[] }>(
+        `${repo}/actions/workflows/ci.yml/runs?event=pull_request&head_sha=${sourceHead}&per_page=10`,
+      );
+      if (runs?.workflow_runs.some((entry) => entry.status === "completed")) {
+        return;
+      }
+    }
+    if (Date.now() >= deadline) {
+      if (!headSynced) {
+        fail(
+          `GitHub did not update the pull request head to ${sourceHead} in time. Run the ship step again.`,
+        );
+      }
+      console.warn(
+        `Warning: Draft CI synchronize run for ${sourceHead} did not finish within ${timeoutMs} ms; marking ready anyway.`,
+      );
+      return;
+    }
+    sleepSync(Math.min(pollMs, Math.max(0, deadline - Date.now())));
+  }
+}
+
+export function warnOpenBlackBoxFailure(repo: string) {
+  const issues = getJson<{ number: number; html_url: string }[]>(
+    `${repo}/issues?state=open&labels=black-box-failure&per_page=10`,
+  );
+  if (issues && issues.length > 0) {
+    console.warn(
+      `Warning: The scheduled black box suite is failing on main (${issues.map((issue) => `#${issue.number} ${issue.html_url}`).join(", ")}). Tell the person and offer to fix it.`,
+    );
+  }
+}
+
+export function blackBoxCoverageLine(root: string): string {
+  if (!existsSync(path.join(root, COVERAGE_MANIFEST_PATH))) {
+    return "";
+  }
+  const coverage = analyzeBlackBoxCoverage(root);
+  if (coverage.errors.length > 0) {
+    return "";
+  }
+  const summary = formatBlackBoxCoverageSummary(coverage);
+  return coverage.hasWarnings ? `\n- Warning: ${summary}` : `\n- ${summary}`;
 }
