@@ -63,6 +63,16 @@ test("draft events run source-head browser evidence without a dispatch, and skip
     block,
     /name: Browser tests and live start \(\$\{\{ github\.event\.pull_request\.head\.sha/,
   );
+  // The marker alone is not enough, because it stays after a later failure.
+  assert.match(
+    plan,
+    /browser-passed: \$\{\{ steps\.latest-browser\.outputs\.conclusion == 'success' \}\}/,
+  );
+  assert.match(
+    plan,
+    /id: latest-browser\n        if: \$\{\{ steps\.lookup-browser\.outputs\.cache-hit == 'true' \}\}/,
+  );
+  assert.match(plan, /\.conclusion != "skipped"/);
   const key = "key: browser-passed-${{ github.event.pull_request.head.sha }}";
   assert.ok(plan.includes(key));
   assert.ok(block.includes(key));

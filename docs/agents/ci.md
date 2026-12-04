@@ -94,7 +94,11 @@ tokens that read and no secrets, so they use `vars.CI_RUNNER`.
   the browser job saves the cache marker `browser-passed-<head.sha>`. The
   `plan` job looks for it on each pull request event, also on a draft, so the
   run of `ready_for_review` does not run the browser tests of the draft push
-  again. "CI passed" accepts the skip only when `plan` found the marker. A
+  again. The marker stays after a later failure of the same head, such as a
+  failed manual re-run. So `plan` also reads the newest browser job of the
+  head that did not skip, with the read-only Actions API, and skips only
+  when that job passed. "CI passed" accepts the skip only when `plan` found
+  both. A
   second run attempt ignores the marker, so a manual re-run always runs the
   browser job. The key names the source head, because the job checks out the
   source head and not the merge with the base branch.

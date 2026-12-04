@@ -57,7 +57,7 @@ jobs:
     outputs:
       key: ${{ steps.key.outputs.key }}
       passed: ${{ steps.lookup.outputs.cache-hit == 'true' || steps.lookup-main.outputs.found == 'true' }}
-      browser-passed: ${{ steps.lookup-browser.outputs.cache-hit == 'true' }}
+      browser-passed: ${{ steps.latest-browser.outputs.conclusion == 'success' }}
     steps:
       # A re-run of all jobs has a second attempt, and runs the browser job.
       - name: Look for the marker of a passed browser run of this head
@@ -68,6 +68,32 @@ jobs:
           path: .browser-passed
           key: browser-passed-${{ github.event.pull_request.head.sha }}
           lookup-only: true
+
+      # The marker stays after a later run of the same head fails, as after a
+      # manual re-run. So the newest browser job of this head that did not
+      # skip must have passed too. A failed lookup runs the browser job.
+      - name: Read the newest browser result of this head
+        id: latest-browser
+        if: ${{ steps.lookup-browser.outputs.cache-hit == 'true' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          JOB: Browser tests and live start (${{ github.event.pull_request.head.sha }})
+        run: |
+          conclusion=unknown
+          if runs=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$HEAD_SHA&event=pull_request&per_page=20" --jq '.workflow_runs[] | select(.id != (env.GITHUB_RUN_ID | tonumber)) | .id'); then
+            for id in $runs; do
+              if ! found=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/jobs?filter=latest&per_page=100" --jq '[.jobs[] | select(.name == env.JOB and .conclusion != "skipped" and .conclusion != null)][0].conclusion // ""'); then
+                break
+              fi
+              if [ -n "$found" ]; then
+                conclusion=$found
+                break
+              fi
+            done
+          fi
+          echo "The newest browser result of $HEAD_SHA: $conclusion"
+          echo "conclusion=$conclusion" >> "$GITHUB_OUTPUT"
 
       - name: Check out repository
         if: ${{ !github.event.pull_request.draft }}
