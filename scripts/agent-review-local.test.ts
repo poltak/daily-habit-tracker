@@ -16,16 +16,20 @@ import { pullTextHash } from "./agent-review-local-pass.ts";
 import {
   COMMENTS,
   OVERRIDE,
+  POSTED,
   REPOSITORY,
   argAfter,
   bot,
+  boxes,
   commitAll,
+  editsAnswer,
   finding,
   git,
   issue,
   masterComment,
   repoRoot,
   repository,
+  versions,
   type Call,
   type Repo,
 } from "./agent-review-fixtures.ts";
@@ -399,4 +403,64 @@ test("the local review counts findings accepted in the CI master comment", async
   });
   assert.equal(review.status, 0, review.output);
   assert.match(review.output, /F1 is accepted by Owner\./);
+});
+
+test("clearing a CI acceptance checkbox drops the saved local acceptance and reopens the finding", async (context) => {
+  const repo = await localRepository(context);
+  const decisionFinding = finding({
+    rule: "decision-change",
+    quote: OVERRIDE,
+    explanation: "Changes a recorded decision.",
+  });
+  const first = await localReview({
+    repo,
+    claude: { findings: [decisionFinding] },
+  });
+  assert.equal(first.status, 1, first.output);
+
+  const statePath = path.join(
+    repo.directory,
+    ".git/agent-review-local/feature-test.json",
+  );
+  const saved = JSON.parse(await readFile(statePath, "utf8")) as {
+    issues: Record<string, unknown>[];
+  };
+  saved.issues[0] = {
+    ...saved.issues[0],
+    status: "accepted",
+    acceptedBy: "Owner",
+    acceptedIn: 1,
+  };
+  await writeFile(statePath, JSON.stringify(saved));
+
+  const master = masterComment({
+    issues: [
+      issue("F9", {
+        rule: "decision-change",
+        file: "docs/agents/plan.md",
+        quote: OVERRIDE,
+        status: "accepted",
+        acceptedBy: "Owner",
+      }),
+    ],
+    text: boxes({ F9: " " }),
+  });
+  const reopened = await localReview({
+    repo,
+    claude: { findings: [decisionFinding] },
+    env: { TEMPLATE_MAINTAINERS: "Owner" },
+    answers: {
+      [`GET ${COMMENTS}`]: [bot(master.body, 99)],
+      "POST graphql": editsAnswer({
+        comment: versions(
+          [POSTED, "github-actions", boxes({ F9: "x" })],
+          ["2026-10-25T10:01:00Z", "Owner", boxes({ F9: " " })],
+        ),
+        threads: [],
+      }),
+    },
+  });
+  assert.equal(reopened.status, 1, reopened.output);
+  assert.equal(modelCalls(reopened).length, 2);
+  assert.match(reopened.output, /F1 decision-change/);
 });
