@@ -487,9 +487,10 @@ test("ship waits for a pushed draft head and its draft CI run before marking rea
   });
   assert.equal(result.status, 0, result.output);
   const log = x.calls();
-  const runsPoll = log.indexOf(`head_sha=${head}`);
+  const polls = [...log.matchAll(new RegExp(`head_sha=${head}`, "g"))];
   const readyCall = log.indexOf("gh pr ready 7");
-  assert.ok(runsPoll !== -1 && runsPoll < readyCall, log);
+  assert.equal(polls.length, 2, log);
+  assert.ok(polls[1]!.index < readyCall, log);
 });
 test("ship fails if GitHub never reflects a pushed draft head, and warns if only the draft CI run times out", (t) => {
   const x = setup(t);
