@@ -31,7 +31,7 @@ also run `pnpm run template:sync verify evidence` to invoke the same
 authenticated, read-only `gh` consumer as `pnpm run pr:ready evidence`,
 described in [CI](ci.md#draft-publication-and-readiness). The compatibility
 command `verify browser` also consumes remote evidence, never local E2E.
-Pending, failed, skipped, and stale evidence fail verification. The consumer
+Pending, failed, unverified skipped, and stale evidence fail verification. The consumer
 changes no source file and creates no commit. A later source commit or lockfile
 change requires another `finish` and CI verification for the resulting head.
 

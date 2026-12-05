@@ -149,15 +149,16 @@ Read and follow @docs/agents/project/rules.md and @docs/agents/project/reversals
   draft pull request first (which triggers no CI) and run `pnpm run pr:ship`.
 - `pnpm run pr:ship` merges `origin/main`, runs `review:local` (with the pull
   request's title and description), and runs the local CI checks that mirror
-  `ci.yml` (`ci:checks` or `ci:checks:fast`, `test:app` unless only Markdown
-  outside `client`, `server`, and `common` changed, `test:browser --forbid-only`,
-  `test:live-start`, and an optional `ci:local:project` script). It then posts
+  `ci.yml` (`ci:checks` or `ci:checks:fast`, plus `test:app`,
+  `test:browser --forbid-only`, and `test:live-start` whenever their input hash
+  in `scripts/ci-inputs.ts` differs from `origin/main` and earlier passed
+  hashes, plus an optional `ci:local:project` script). It then posts
   the local review sign-off, pushes `HEAD`, and marks a draft pull request ready
-  in one pass. CI still runs `Checks`, `Script tests` (unless cached), `Tests`
-  shards (unless cached), and `Browser tests and live start` on the ready pull
-  request as the merge gate. `pr:ship` does not run `review:local` or the local
-  CI checks again when they passed at the same head (with the same pull request
-  title and description for the review).
+  in one pass. CI still runs `Checks`, plus `Script tests`, `Tests` shards, and
+  `Browser tests and live start` whenever their input hashes are uncached, as
+  the merge gate. `pr:ship` does not run `review:local` or the local CI checks
+  again when they passed at the same head (with the same pull request title and
+  description for the review).
 - `pnpm run pr:ready evidence` remains available to read the CI browser check
   status of a published ready pull request, without replacing CI as the merge
   gate.

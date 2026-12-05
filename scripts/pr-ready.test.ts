@@ -55,6 +55,7 @@ function setup(t: TestContext) {
   for (const file of [
     "pr-ready.ts",
     "pr-ready-checks.ts",
+    "ci-inputs.ts",
     "agent-review-local-pass.ts",
     "template-files.ts",
     "check-black-box-coverage.ts",
@@ -364,12 +365,13 @@ test("all stops at a failed check", (t) => {
   assert.equal(x.run("all", { FAIL_CHECK: "1" }).status, 1);
   assert.equal(readFileSync(x.calls, "utf8"), "run ci:checks\n");
 });
-test("check mirrors CI skip rules for app-only and docs-only branches and runs optional project checks", (t) => {
+test("check uses input hashes for selective skips across commits and optional project checks", (t) => {
   const x = setup(t);
-  // Push the setup commit to origin/main so branch diffs measure only the change.
+  // Push the setup commit to origin/main so base hashes reflect the branch diff.
   x.git(x.root, "push", "origin", "HEAD:refs/heads/main");
   x.git(x.root, "fetch", "origin", "main");
 
+  // A feature UI edit skips app tests, live-start, and script tests.
   x.commit(
     x.root,
     "client/src/features/demo/page.tsx",
@@ -378,23 +380,47 @@ test("check mirrors CI skip rules for app-only and docs-only branches and runs o
   assert.equal(x.run("check").status, 0);
   assert.equal(
     readFileSync(x.calls, "utf8"),
-    "run ci:checks:fast\nrun test:app\nrun test:browser --forbid-only\nrun test:live-start\n",
+    "run ci:checks:fast\nrun test:browser --forbid-only\n",
   );
 
+  // An explicit rerun on the same passed HEAD still re-verifies browser tests.
   const failedBrowser = x.run("check", {
     FAIL_CMD: "run test:browser --forbid-only",
   });
   assert.equal(failedBrowser.status, 1);
   assert.equal(x.record().checks.check, null);
 
+  // Server edit runs app, browser, and live-start; a follow-up UI commit
+  // reuses the passed app and live-start hashes and reruns only browser.
+  x.git(x.root, "reset", "--hard", "origin/main");
+  writeFileSync(x.calls, "");
+  x.commit(
+    x.root,
+    "server/src/features/demo/logic.ts",
+    "export const s = 1;\n",
+  );
+  assert.equal(x.run("check").status, 0);
+  assert.equal(
+    readFileSync(x.calls, "utf8"),
+    "run ci:checks:fast\nrun test:app\nrun test:browser --forbid-only\nrun test:live-start\n",
+  );
+  writeFileSync(x.calls, "");
+  x.commit(
+    x.root,
+    "client/src/features/demo/page.tsx",
+    "export const x = 2;\n",
+  );
+  assert.equal(x.run("check").status, 0);
+  assert.equal(
+    readFileSync(x.calls, "utf8"),
+    "run ci:checks:fast\nrun test:browser --forbid-only\n",
+  );
+
   x.git(x.root, "reset", "--hard", "origin/main");
   writeFileSync(x.calls, "");
   x.commit(x.root, "docs/agents/note.md", "# Note\n");
   assert.equal(x.run("check").status, 0);
-  assert.equal(
-    readFileSync(x.calls, "utf8"),
-    "run ci:checks\nrun test:browser --forbid-only\nrun test:live-start\n",
-  );
+  assert.equal(readFileSync(x.calls, "utf8"), "run ci:checks\n");
 
   writeFileSync(x.calls, "");
   x.commit(
@@ -439,11 +465,24 @@ test("a run that skipped the browser job for a passed head uses the pass of an e
   const result = x.run("evidence");
   assert.equal(result.status, 0, result.output);
   assert.equal(x.record().checks.evidence.runId, 11);
-  // Without an earlier pass, a skip is not evidence.
+  // Without an earlier pass or a passed CI aggregation job, a skip is not evidence.
   writeFileSync(x.jobs, JSON.stringify(skipped));
   const refused = x.run("evidence");
   assert.equal(refused.status, 1);
   assert.match(refused.output, /failed or blocked: .* is skipped/);
+
+  // A skipped browser job counts when `CI passed` succeeded on that same run.
+  const skippedWithAggregate = {
+    jobs: [
+      ...skipped.jobs,
+      { name: "CI passed", status: "completed", conclusion: "success" },
+    ],
+  };
+  writeFileSync(`${x.jobs}.12`, JSON.stringify(skippedWithAggregate));
+  writeFileSync(x.jobs, JSON.stringify(skippedWithAggregate));
+  const cached = x.run("evidence");
+  assert.equal(cached.status, 0, cached.output);
+  assert.equal(x.record().checks.evidence.runId, 12);
 });
 test("a newer run with no browser job yet stays pending, also after an earlier pass", (t) => {
   const x = setup(t);

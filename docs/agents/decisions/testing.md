@@ -88,21 +88,22 @@ The policy is in [testing](../testing.md). These decisions explain the boundarie
   specialized browser build checks for distinct risks, including built assets,
   cross-origin cookies, route loading, and error boundaries.
 - The full E2E black box suite runs on Railway CI on a schedule and stays
-  optional locally, while the PR local loop runs all `ci.yml` checks before
-  pushing. `pr:ready draft`, `pr:ship`, and `pr:push` run `ci:checks` (or
-  `ci:checks:fast` when only app feature code or E2E scenario files changed),
-  `test:app` (unless only Markdown outside `client`, `server`, and `common`
-  changed), `test:browser --forbid-only`, `test:live-start`, and an optional
-  `ci:local:project` script so PR fix-loops finish locally instead of burning
-  paid CI runs. The project's `.github/workflows/black-box-schedule.yml` runs
-  the full black box suite of `.github/workflows/black-box-suite.yml` on its
-  schedule and on manual dispatch on Railway (read-only), with a GitHub runner
-  follow-up job that opens or updates one tracking issue (with an agent fix
-  prompt) on failure and closes it on recovery. Ready pull requests still run
-  `Checks`, `Script tests` (unless cached), `Tests` shards (unless cached), and
-  `Browser tests and live start` in CI as the merge gate; draft pull requests
-  run no CI. A later source commit invalidates earlier CI proof; pending
-  evidence cannot pass.
+  optional locally, while the PR local loop mirrors `ci.yml` through shared
+  input hashes in `scripts/ci-inputs.ts` before pushing. `pr:ready draft`,
+  `pr:ship`, and `pr:push` run `ci:checks` or `ci:checks:fast`, plus
+  `test:app`, `test:browser --forbid-only`, and `test:live-start` only when
+  their job input hash differs from `origin/main` and from earlier passed
+  hashes in `.git/pr-ready.json`, plus an optional `ci:local:project` script.
+  `check:app-test-inputs` verifies that no Vitest test loads an excluded `.tsx`,
+  `.css`, screen-capture, or browser-test file at runtime. The project's
+  `.github/workflows/black-box-schedule.yml` runs the full black box suite of
+  `.github/workflows/black-box-suite.yml` on its schedule and on manual
+  dispatch on Railway (read-only), with a GitHub runner follow-up job that
+  opens or updates one tracking issue (with an agent fix prompt) on failure and
+  closes it on recovery. Ready pull requests run `Checks` plus any uncached
+  `Script tests`, `Tests` shards, browser checks, and live-start checks in CI
+  as the merge gate; draft pull requests run no CI. Pending evidence cannot
+  pass.
 - Assertion mutation checks whether the assertion can reject a wrong result.
   It is separate from historical base/head proof. Startup, setup, device, and
   assertion failures have different meanings and must not all count as

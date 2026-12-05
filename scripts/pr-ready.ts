@@ -5,51 +5,28 @@
 // the local review sign-off, push the branch, and mark a draft pull request
 // ready so CI verifies the pushed head in one pass.
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, rmSync } from "node:fs";
 import path from "node:path";
 import {
   localPassBody,
   pullTextHash,
-  type LocalApproval,
   type LocalReviewResult,
 } from "./agent-review-local-pass.ts";
 import {
   blackBoxCoverageLine,
-  changedFilesFromMain,
-  localCiCommands,
+  readSavedRecord,
+  runLocalCiCheck,
   waitForDraftPush,
   warnOpenBlackBoxFailure,
+  writeSavedRecord,
+  type CheckRecord,
+  type PassedInputs,
+  type ReviewResult,
 } from "./pr-ready-checks.ts";
 import { fail, git } from "./template-files.ts";
 
 const root = process.cwd();
 const command = (...args: string[]) => git({ root, args });
-interface EvidenceResult {
-  status: "passed";
-  sourceHead: string;
-  runId: number;
-  runUrl: string;
-}
-
-// `pull` and `text` are the pull request and the hash of its title and
-// description that the local review checked. They are null when the branch
-// had no open pull request.
-interface ReviewResult {
-  status: "passed";
-  pull?: number | null;
-  text?: string | null;
-  base?: string;
-  approved?: LocalApproval[];
-}
-
-interface CheckRecord {
-  head: string;
-  checks: {
-    check?: { status: "passed"; commands?: string[] } | null;
-    evidence?: EvidenceResult | null;
-    review?: ReviewResult | null;
-  };
-}
 
 interface Job {
   name: string;
@@ -84,21 +61,21 @@ const resolveMessage =
 const recordFile = () =>
   command("rev-parse", "--git-path", "pr-ready.json").stdout;
 function recordOfHead(): CheckRecord | undefined {
-  const file = recordFile();
-  if (!existsSync(file)) {
-    return undefined;
-  }
-  const value = JSON.parse(readFileSync(file, "utf8")) as CheckRecord;
-  return value.head === head() ? value : undefined;
+  const value = readSavedRecord(recordFile());
+  return value?.head === head() ? value : undefined;
 }
 function record<Name extends keyof CheckRecord["checks"]>(
   name: Name,
   result: CheckRecord["checks"][Name],
+  passedInputs?: PassedInputs,
 ) {
-  const file = recordFile();
-  const value: CheckRecord = recordOfHead() ?? { head: head(), checks: {} };
-  value.checks[name] = result;
-  writeFileSync(file, JSON.stringify(value, null, 2) + "\n");
+  writeSavedRecord({
+    file: recordFile(),
+    head: head(),
+    name,
+    result,
+    ...(passedInputs !== undefined ? { passedInputs } : {}),
+  });
 }
 function run(args: string[]) {
   const result = spawnSync("pnpm", args, { stdio: "inherit" });
@@ -140,19 +117,29 @@ function merge() {
 }
 function check() {
   clean();
-  // A failed run must not leave the pass of an earlier run in the record.
-  record("check", null);
-  const commands = localCiCommands({
+  const saved = readSavedRecord(recordFile());
+  // An explicit rerun on a HEAD that already passed re-verifies against
+  // origin/main; a new commit or retry after failure reuses earlier passes.
+  const reusable: PassedInputs =
+    saved && (saved.head !== head() || !saved.checks.check)
+      ? { ...saved.passedInputs }
+      : {};
+  record("check", null, reusable);
+  const result = runLocalCiCheck({
     root,
-    changedFiles: changedFilesFromMain(root),
+    reusable,
+    runPnpm: run,
+    onProgress: (passedInputs) => record("check", null, passedInputs),
   });
-  for (const args of commands) {
-    run(args);
-  }
-  record("check", {
-    status: "passed",
-    commands: commands.map((args) => `pnpm ${args.join(" ")}`),
-  });
+  record(
+    "check",
+    {
+      status: "passed",
+      commands: result.commands,
+      ...(result.skipped.length > 0 && { skipped: result.skipped }),
+    },
+    result.passedInputs,
+  );
 }
 function evidence() {
   clean();
@@ -194,7 +181,7 @@ function evidence() {
   }
   const label = "Browser tests and live start";
   const expected = `${label} (${sourceHead})`;
-  let chosen: { run: typeof newest; job: Job } | undefined;
+  let chosen: { run: typeof newest; job: Job; ciPassed: boolean } | undefined;
   let stale = false;
   for (const entry of pullRuns) {
     const { jobs } = github<{ jobs: Job[] }>(
@@ -209,6 +196,12 @@ function evidence() {
           item.head_sha === sourceHead &&
           item.name.startsWith(`${label} (`)),
     );
+    const ciPassed = jobs.some(
+      (item) =>
+        item.name === "CI passed" &&
+        item.status === "completed" &&
+        item.conclusion === "success",
+    );
     stale ||=
       entry === newest &&
       jobs.some((item) => item.name.startsWith(`${label} (`));
@@ -218,7 +211,7 @@ function evidence() {
       break;
     }
     if (!chosen || found.conclusion !== "skipped") {
-      chosen = { run: entry, job: found };
+      chosen = { run: entry, job: found, ciPassed };
     }
     if (found.conclusion !== "skipped") {
       break;
@@ -229,13 +222,18 @@ function evidence() {
       `Remote browser evidence ${stale ? "stale" : "pending"}: ${expected} is missing. ${newest.html_url}`,
     );
   }
-  const { run: latest, job } = chosen;
+  const { run: latest, job, ciPassed } = chosen;
   if (job.status !== "completed") {
     fail(
       `Remote browser evidence pending: ${expected} is ${job.status}. ${latest.html_url}`,
     );
   }
-  if (job.conclusion !== "success") {
+  // A skipped browser job counts as evidence only when `CI passed` succeeded
+  // on that same run, proving the input-hash cache markers matched.
+  if (
+    job.conclusion !== "success" &&
+    !(job.conclusion === "skipped" && ciPassed)
+  ) {
     fail(
       `Remote browser evidence failed or blocked: ${expected} is ${job.conclusion}. ${latest.html_url}`,
     );
@@ -285,9 +283,12 @@ function reportLocal() {
     fail("Run the review step first. It has no pass for this commit.");
   }
   const checkLines = saved.checks.check?.commands?.length
-    ? saved.checks.check.commands
-        .map((cmd) => `- \`${cmd}\`: passed`)
-        .join("\n")
+    ? [
+        ...saved.checks.check.commands.map((cmd) => `- \`${cmd}\`: passed`),
+        ...(saved.checks.check.skipped ?? []).map(
+          (cmd) => `- \`${cmd}\`: skipped (unchanged inputs)`,
+        ),
+      ].join("\n")
     : "- local CI checks: passed";
   console.log(
     `Checks at ${head().slice(0, 12)}, after a merge of origin/main (${command("rev-parse", "origin/main").stdout.slice(0, 12)}):\n- \`pnpm run review:local\`: passed\n${checkLines}${blackBoxCoverageLine(root)}\n- Ready to ship with \`pnpm run pr:ship\` (CI runs Checks, Tests, and Browser tests and live start once ready).`,

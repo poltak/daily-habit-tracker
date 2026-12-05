@@ -11,7 +11,12 @@ import {
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { needsAppTests, needsScriptTests } from "./pr-ready-checks.ts";
+import {
+  needsAppTests,
+  needsBrowserTests,
+  needsLiveStart,
+  needsScriptTests,
+} from "./pr-ready-checks.ts";
 
 const workflow = readFileSync(
   new URL("../.github/workflows/ci.yml", import.meta.url),
@@ -39,7 +44,7 @@ const job = (source: string, name: string): string => {
   return match[1]!;
 };
 
-test("draft pull requests run no CI jobs, and ready runs skip a head whose browser job already passed", () => {
+test("draft pull requests run no CI jobs, and ready runs skip unchanged jobs via shared input hashes", () => {
   assert.match(
     workflow,
     /types: \[opened, synchronize, reopened, ready_for_review, converted_to_draft\]/,
@@ -63,39 +68,41 @@ test("draft pull requests run no CI jobs, and ready runs skip a head whose brows
     plan.slice(0, plan.indexOf("    steps:")),
     /if: \$\{\{ !github\.event\.pull_request\.draft \}\}/,
   );
+  assert.match(plan, /run: node scripts\/ci-inputs\.ts --github-output/);
   assert.match(
     plan,
     /id: lookup-browser\n        if: \$\{\{ github\.event_name == 'pull_request' && github\.run_attempt == 1 \}\}/,
+  );
+  assert.match(
+    plan,
+    /id: lookup-live-start\n        if: \$\{\{ github\.event_name == 'pull_request' && github\.run_attempt == 1 \}\}/,
   );
   const block = job(workflow, "browser");
   const settings = block.slice(0, block.indexOf("    steps:"));
   assert.match(settings, /needs: plan\n/);
   assert.match(
     settings,
-    /if: \$\{\{ !github\.event\.pull_request\.draft && needs\.plan\.outputs\.browser-passed != 'true' \}\}/,
+    /if: \$\{\{ !github\.event\.pull_request\.draft && \(needs\.plan\.outputs\.browser-passed != 'true' \|\| needs\.plan\.outputs\.live-start-passed != 'true'\) \}\}/,
   );
   assert.match(settings, /vars\.CI_RUNNER \|\| 'ubuntu-latest'/);
-  assert.match(
-    block,
-    /ref: \$\{\{ github\.event\.pull_request\.head\.sha \|\| github\.sha \}\}/,
-  );
   assert.match(block, /persist-credentials: false/);
   assert.match(
     block,
     /name: Browser tests and live start \(\$\{\{ github\.event\.pull_request\.head\.sha/,
   );
-  // The marker alone is not enough, because it stays after a later failure.
+  // A failed manual re-run on the same head blocks skipping despite an older marker.
   assert.match(
     plan,
-    /browser-passed: \$\{\{ steps\.latest-browser\.outputs\.conclusion == 'success' \}\}/,
+    /browser-passed: \$\{\{ \(steps\.lookup-browser\.outputs\.cache-hit == 'true' && steps\.latest-browser\.outputs\.blocked != 'true'\) \|\| steps\.lookup-main\.outputs\.browser-found == 'true' \}\}/,
   );
   assert.match(
     plan,
-    /id: latest-browser\n        if: \$\{\{ steps\.lookup-browser\.outputs\.cache-hit == 'true' \}\}/,
+    /live-start-passed: \$\{\{ \(steps\.lookup-live-start\.outputs\.cache-hit == 'true' && steps\.latest-browser\.outputs\.blocked != 'true'\) \|\| steps\.lookup-main\.outputs\.live-start-found == 'true' \}\}/,
   );
-  const key = "key: browser-passed-${{ github.event.pull_request.head.sha }}";
-  assert.ok(plan.includes(key));
-  assert.ok(block.includes(key));
+  assert.ok(plan.includes("key: ${{ steps.key.outputs.browser-key }}"));
+  assert.ok(plan.includes("key: ${{ steps.key.outputs.live-start-key }}"));
+  assert.ok(block.includes("key: ${{ needs.plan.outputs.browser-key }}"));
+  assert.ok(block.includes("key: ${{ needs.plan.outputs.live-start-key }}"));
   assert.ok(
     block.indexOf("actions/cache/save") >
       block.indexOf("pnpm run test:live-start"),
@@ -232,7 +239,7 @@ test("required aggregation never accepts missing evidence or an unintended skip 
   );
   assert.ok(
     block.includes(
-      "!(needs.browser.result == 'success' || (needs.browser.result == 'skipped' && needs.plan.outputs.browser-passed == 'true'))",
+      "!(needs.browser.result == 'success' || (needs.browser.result == 'skipped' && needs.plan.outputs.browser-passed == 'true' && needs.plan.outputs.live-start-passed == 'true'))",
     ),
   );
   assert.match(block, /exit 1/);
@@ -300,7 +307,7 @@ test("E2E temporary paths use runner variables only after a runner starts", () =
 // The step runs with a fake `gh` that applies the step's jq expressions to
 // stored answers with the real jq, as gh does. A missing answer fails the
 // call, as an error of GitHub does.
-test("the plan skips the browser job only when the newest browser result of the head passed", (t) => {
+test("the plan blocks a browser cache skip if the newest browser result of the head failed or could not be read", (t) => {
   const block = job(workflow, "plan");
   const script = block
     .slice(block.indexOf("id: latest-browser"))
@@ -360,92 +367,55 @@ jq -r "$4" "$file"
       "jobs-12.json": jobs("skipped"),
       "jobs-11.json": jobs("success"),
     }),
-    "conclusion=success",
+    "blocked=false",
   );
-  // A newer failure, such as a failed manual re-run, wins over the marker.
+  // A newer failure, such as a failed manual re-run, blocks the cache skip.
   assert.equal(
     lookup({
       "runs.json": runs,
       "jobs-12.json": jobs("failure"),
       "jobs-11.json": jobs("success"),
     }),
-    "conclusion=failure",
+    "blocked=true",
   );
-  // A job that still runs does not decide.
+  // A job that still runs does not block an earlier pass.
   assert.equal(
     lookup({
       "runs.json": runs,
       "jobs-12.json": jobs(null),
       "jobs-11.json": jobs("success"),
     }),
-    "conclusion=success",
+    "blocked=false",
   );
-  // A failed read, and a job of another head, give no skip.
-  assert.equal(
-    lookup({ "runs.json": runs, "jobs-11.json": jobs("success") }),
-    "conclusion=unknown",
-  );
-  assert.equal(lookup({}), "conclusion=unknown");
+  // A new head with no prior non-skipped browser run allows an input-hash skip.
   assert.equal(
     lookup({
-      "runs.json": runs,
-      "jobs-12.json": jobs("success", "Browser tests and live start (b)"),
-      "jobs-11.json": jobs("success", "Browser tests and live start (b)"),
+      "runs.json": { workflow_runs: [{ id: 14 }] },
     }),
-    "conclusion=unknown",
+    "blocked=false",
   );
+  // A failed API lookup fails closed and blocks the skip.
+  assert.equal(
+    lookup({ "runs.json": runs, "jobs-11.json": jobs("success") }),
+    "blocked=true",
+  );
+  assert.equal(lookup({}), "blocked=true");
 });
 
-const awkMatches = (expr: string, file: string) => {
-  const result = spawnSync("awk", ["-F", "\t", expr], {
-    input: `100644 ${"0".repeat(40)} 0\t${file}\n`,
-    encoding: "utf8",
-  });
-  assert.equal(result.status, 0, result.stderr);
-  return result.stdout.trim().length > 0;
-};
+test("local CI check helpers match the shared ci-inputs module", () => {
+  assert.equal(needsAppTests(["client/src/features/demo/ui/page.tsx"]), false);
+  assert.equal(
+    needsBrowserTests(["client/src/features/demo/ui/page.tsx"]),
+    true,
+  );
+  assert.equal(needsLiveStart(["client/src/features/demo/ui/page.tsx"]), false);
+  assert.equal(
+    needsScriptTests(["client/src/features/demo/ui/page.tsx"]),
+    false,
+  );
 
-test("local CI check filters match the awk filters in ci.yml", () => {
-  const plan = job(workflow, "plan");
-  const appAwk = plan.match(
-    /files=\$\(git ls-files --stage \| awk -F '\\t' '([^']+)'/,
-  )?.[1];
-  const scriptsAwk = plan.match(
-    /scripts=\$\(git ls-files --stage \| awk -F '\\t' '([^']+)'/,
-  )?.[1];
-  assert.ok(appAwk, "Missing app cache filter in ci.yml");
-  assert.ok(scriptsAwk, "Missing script cache filter in ci.yml");
-
-  const samples = [
-    "README.md",
-    "docs/agents/ci.md",
-    "client/README.md",
-    "server/README.md",
-    "common/README.md",
-    "client/src/features/demo/ui/page.tsx",
-    "server/src/features/demo/logic/demo-logic.ts",
-    "common/src/features/demo/types.ts",
-    "testing/e2e/scenarios/demo.e2e.ts",
-    "testing/e2e/page-objects/demo-page.ts",
-    "testing/e2e/mobile/demo.e2e.ts",
-    "testing/e2e/black-box-coverage.json",
-    "client/src/features/core/ui/coss/button.tsx",
-    "client/src/features/core/ui/coss.css",
-    "client/src/features/core/tests/full-application.ts",
-    "server/src/features/core/server/http-app.ts",
-    "scripts/pr-ready.ts",
-    "package.json",
-  ];
-  for (const file of samples) {
-    assert.equal(
-      needsAppTests([file]),
-      awkMatches(appAwk, file),
-      `needsAppTests mismatch for ${file}`,
-    );
-    assert.equal(
-      needsScriptTests([file]),
-      awkMatches(scriptsAwk, file),
-      `needsScriptTests mismatch for ${file}`,
-    );
-  }
+  assert.equal(needsAppTests(["docs/agents/ci.md"]), false);
+  assert.equal(needsBrowserTests(["docs/agents/ci.md"]), false);
+  assert.equal(needsLiveStart(["docs/agents/ci.md"]), false);
+  assert.equal(needsScriptTests(["docs/agents/ci.md"]), true);
 });

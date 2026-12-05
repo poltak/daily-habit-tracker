@@ -59,10 +59,9 @@ tokens that read and no secrets, so they use `vars.CI_RUNNER`.
   CI. `check:coss-css` compiles CSS directly through `@tailwindcss/vite`
   without bundling JavaScript or running React Compiler.
 - Draft pull requests run no jobs in `ci.yml`. Ready pull requests and pushes
-  to `main` run `Checks`, `Script tests` (unless cached), five fast app-test
-  shards (unless cached), and `Browser tests and live start` (unless already
-  passed for the source head) in one pass. The "Template-owned files" check
-  keeps its independent draft policy.
+  to `main` run `Checks`, plus `Script tests`, five fast app-test shards, and
+  `Browser tests and live start` whenever their input hash has no passed marker.
+  The "Template-owned files" check keeps its independent draft policy.
 - Pull requests also run `black-box-coverage.yml`: its read-only `analyze` job
   runs on `vars.CI_RUNNER` (falling back to `ubuntu-latest`) with trusted base
   scripts, and its `comment` job runs on GitHub's `ubuntu-latest` runner with
@@ -86,26 +85,45 @@ tokens that read and no secrets, so they use `vars.CI_RUNNER`.
   with `issues: write`) opens or updates one tracking GitHub issue labeled
   `black-box-failure` with run artifacts and a pasteable agent fix prompt.
   When the suite passes again, the job closes that issue.
-- A passed file-tree cache can skip app shards (`ci-passed-<hash>`, excluding
-  Markdown outside `client`, `server`, and `common`) and `Script tests`
-  (`scripts-passed-<hash>`, excluding feature `src/` and E2E scenario/page-object
-  files while keeping `server/src/features/core/`, `client/src/features/core/tests/`,
-  and coss CSS sources). The fast checks job (`ci:checks:fast`, which
-  includes `check:server-imports`) still runs on ready pull requests. A second
-  run attempt ignores both markers. "CI passed" runs on ready pull requests and
+- **One shared input-hash script drives selective skipping in both CI and local
+  `pr:ready`.** `scripts/ci-inputs.ts` uses only Node built-in modules, so `plan`
+  runs it with the pinned Node and no dependency install. It computes SHA-256
+  input hashes from Git's file entries for four jobs:
+  - `appTests` (`ci-passed-<hash>`): excludes Markdown outside `client`,
+    `server`, and `common`, non-app tool directories, Playwright specs and screen
+    captures, and `.tsx` and `.css` files under `client/src` except `*.test.tsx`
+    and the six core UI files that Vitest loads at runtime. `check:app-test-inputs`
+    in `ci:checks:fast` walks the transitive runtime import graph from every
+    Vitest entry point and fails if any Vitest test loads an excluded file.
+  - `scriptTests` (`scripts-passed-<hash>`): excludes feature `src/` and E2E
+    scenario/page-object files while keeping `server/src/features/core/`,
+    `client/src/features/core/tests/`, and coss CSS sources.
+  - `browser` (`browser-passed-<hash>`): includes `client` except Vitest
+    `*.test.ts` and `*.test.tsx` files, `server`, `common`, and shared root
+    workflow and toolchain files.
+  - `liveStart` (`live-start-passed-<hash>`): includes `server`, `common`,
+    `.env.example`, `scripts/check-live-start.ts`, `scripts/dev-database.ts`,
+    and shared root workflow and toolchain files.
+
+  A project can extend these lists through an optional project-owned
+  `scripts/ci-inputs.project.json` with `exclude` and `include` path lists per
+  job. Always-included workflow and lockfile paths stay in every job's hash.
+  The `Checks` job (`ci:checks:fast`, which includes `check:server-imports` and
+  `check:app-test-inputs`) always runs on ready pull requests. A second run
+  attempt ignores all four markers. "CI passed" runs on ready pull requests and
   pushes to `main`, and fails on unintended skips, cancellation, or failure.
-- **A run skips the browser job for a source head that passed it in an
-  earlier ready run of the same pull request.** After a pass on a pull request,
-  the browser job saves the cache marker `browser-passed-<head.sha>`. The
-  `plan` job looks for it on ready pull request events so a later run of the
-  same head does not run the browser tests again. The marker stays after a
-  later failure of the same head, such as a failed manual re-run. So `plan`
-  also reads the newest browser job of the head that did not skip, with the
-  read-only Actions API, and skips only when that job passed. "CI passed"
-  accepts the skip only when `plan` found both. A second run attempt ignores
-  the marker, so a manual re-run always runs the browser job. The key names the
-  source head, because the job checks out the source head and not the merge
-  with the base branch.
+
+- **Browser tests and live start run conditionally inside one job, guarded
+  against failed manual re-runs.** The `browser` job runs on the pull request's
+  merge checkout so its tree matches the `browser` and `liveStart` hashes from
+  `plan`. It runs `test:browser --forbid-only` only when `browser-passed` is not
+  `true`, and `test:live-start` only when `live-start-passed` is not `true`, so
+  a client-only edit skips `test:live-start` without paying a separate runner
+  setup. Because a cache marker stays after a failed manual re-run of the same
+  head, `plan` checks the newest non-skipped `Browser tests and live start` job
+  of `head.sha` through the read-only Actions API whenever either marker hits,
+  and blocks the skip if that job failed or if the API read fails. On a push to
+  `main`, `passed` saves all four markers so later pull requests inherit them.
 
 ## Draft publication and readiness
 
@@ -113,22 +131,26 @@ Use `pnpm run pr:ready draft` for local preparation, or `report-local` after
 the merge, review, and check steps. `draft` runs the local agent review
 (`pnpm run review:local`) before the local CI checks, so that review findings
 come before the first push. Each push to a ready pull request starts CI on paid
-runners, so a branch loops on the full local CI checks until it passes and is
-then shipped one time.
+runners, so a branch loops on the local CI checks until it passes and is then
+shipped one time.
 
-The `check` step of `scripts/pr-ready.ts` mirrors `ci.yml` against the branch's
-changed files relative to `origin/main`:
+The `check` step of `scripts/pr-ready.ts` uses `scripts/ci-inputs.ts` to compare
+each job's input hash against `origin/main` and against earlier passed hashes
+stored in `.git/pr-ready.json`:
 
-- `pnpm run ci:checks` when any changed file invalidates `Script tests`, or
-  `pnpm run ci:checks:fast` when only app feature code or E2E scenario files
-  changed.
-- `pnpm run test:app` unless every changed file is a Markdown file outside
-  `client`, `server`, and `common`.
-- `pnpm run test:browser --forbid-only` and `pnpm run test:live-start` on every
-  run, because `ci.yml` runs `Browser tests and live start` for each new
-  `head.sha`.
+- `pnpm run ci:checks` when `scriptTests` inputs changed, or
+  `pnpm run ci:checks:fast` when `scriptTests` inputs match `origin/main` or an
+  earlier passed hash.
+- `pnpm run test:app` when `appTests` inputs changed.
+- `pnpm run test:browser --forbid-only` when `browser` inputs changed.
+- `pnpm run test:live-start` when `liveStart` inputs changed.
 - The optional `ci:local:project` script in `package.json` when a project
   defines one for extra path-filtered PR workflows outside `ci.yml`.
+
+On a new commit or after a partial failure, `pr:ready check` reuses earlier
+passed hashes for unchanged jobs so a late UI edit skips `test:app` and
+`test:live-start` locally. An explicit `pr:ready check` rerun on a `HEAD` that
+already passed re-verifies against `origin/main`.
 
 `pnpm run check` stays fast (`pnpm run ci:checks`) for quick checks during
 development and template sync.
@@ -143,22 +165,21 @@ title, and description), print any non-blocking black box coverage or open
 [the agent review](agent-review.md#sign-off-of-a-local-review) reads), push
 `HEAD`, wait for GitHub to reflect a newly pushed draft commit and (up to 30
 seconds, warning and continuing on timeout) finish its draft `ci.yml`
-synchronize run, and mark a draft ready so CI runs `Checks`, `Script tests`,
-`Tests`, and `Browser tests and live start` together in one wave.
+synchronize run, and mark a draft ready so CI runs `Checks` plus any uncached
+jobs together in one wave.
 
 `pnpm run pr:ready evidence` (and its compatibility alias `browser`) remains
 available to verify remote browser status on a published ready pull request
 using read-only `gh` `GET` requests. It compares local `HEAD` with the open
 pull request's `head.sha`, reads the newest ten `ci.yml` runs of the pull
 request, and requires `Browser tests and live start (<full source HEAD SHA>)`
-to be complete and successful. The workflow checks out that source SHA
-explicitly, and the consumer does not substitute a merge SHA for the source
-SHA. Missing, pending, failed, cancelled, skipped, stale, and unreadable
-evidence exit nonzero. Only a run that skipped the job for the same head uses
-the pass of an earlier run. A later run that failed cannot borrow it. The
-consumer records `head`, `checks.evidence.sourceHead`, `runId`, and `runUrl` in
-the Git directory's `pr-ready.json`, and `report` re-reads remote evidence
-rather than trusting a saved pass.
+to be complete and successful, or skipped on a run where `CI passed` succeeded
+(or on a head whose earlier run succeeded). A later run that failed cannot
+borrow an earlier pass. Missing, pending, failed, cancelled, unverified skipped,
+stale, and unreadable evidence exit nonzero. The consumer records `head`,
+`checks.evidence.sourceHead`, `runId`, and `runUrl` in the Git directory's
+`pr-ready.json`, and `report` re-reads remote evidence rather than trusting a
+saved pass.
 
 `pnpm run test:e2e` runs the full black box scenario suite with the official
 runner in `black-box-suite.yml`. That job uses one worker, a run-specific temporary

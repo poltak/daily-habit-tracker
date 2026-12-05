@@ -35,18 +35,18 @@ Draft pull requests run no CI. Complete the local CI loop and mechanical
 finalization before shipping a ready pull request.
 
 `pr:ship` merges `origin/main`, runs `review:local`, and runs the local CI
-checks that mirror `ci.yml` (`ci:checks` or `ci:checks:fast`, `test:app`
-unless only Markdown outside `client`, `server`, and `common` changed,
-`test:browser --forbid-only`, `test:live-start`, and an optional
-`ci:local:project` script in `package.json`), reusing a pass of review or
-checks at the same head (and for review the same pull request title and
-description). It then surfaces non-blocking warnings for black box coverage
-gaps or open scheduled `black-box-failure` issues, posts the sign-off of the
-local review so CI skips its models for that head, pushes `HEAD`, and marks a
-draft pull request ready so CI runs checks, tests, and browser verification
-together in one pass. `pr:push` does the same for a new head on a pull request
-that is already ready. Neither command replaces CI browser verification as the
-merge gate.
+checks that mirror `ci.yml` (`ci:checks` or `ci:checks:fast`, plus `test:app`,
+`test:browser --forbid-only`, and `test:live-start` whenever their input hash
+in `scripts/ci-inputs.ts` differs from `origin/main` and earlier passed hashes,
+plus an optional `ci:local:project` script in `package.json`), reusing a pass
+of review or checks at the same head (and for review the same pull request
+title and description). It then surfaces non-blocking warnings for black box
+coverage gaps or open scheduled `black-box-failure` issues, posts the sign-off
+of the local review so CI skips its models for that head, pushes `HEAD`, and
+marks a draft pull request ready so CI runs checks, tests, and browser
+verification together in one pass. `pr:push` does the same for a new head on a
+pull request that is already ready. Neither command replaces CI verification as
+the merge gate.
 
 `pr:ready evidence` remains available to read the CI browser proof of a
 published ready pull request. Pending evidence stays pending; missing, failed,

@@ -74,6 +74,7 @@ function setup(t: TestContext) {
   for (const file of [
     "pr-ready.ts",
     "pr-ready-checks.ts",
+    "ci-inputs.ts",
     "agent-review-local-pass.ts",
     "template-files.ts",
     "check-black-box-coverage.ts",
