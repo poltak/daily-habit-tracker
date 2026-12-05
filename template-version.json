@@ -167,5 +167,75 @@
       "subject": "Stop a fixed calendar date in an expected test value",
       "reason": "Its conflict was only in a test of the component library, which Daymark leaves out. Its lint rule, its tests and its skill text came in by hand with c1c880c, and its rule entry in .oxlintrc.json too"
     }
+  ],
+  "ownPaths": [
+    {
+      "path": "backend/src/features/auth/",
+      "reason": "Daymark runs on a Cloudflare Worker with D1 and passkey sign-in. It replaced the template's Better Auth, Node server, PostgreSQL errors storage, color-scheme service, component gallery and ui:screens tool with its own code"
+    },
+    {
+      "path": "frontend/src/features/auth/",
+      "reason": "Daymark runs on a Cloudflare Worker with D1 and passkey sign-in. It replaced the template's Better Auth, Node server, PostgreSQL errors storage, color-scheme service, component gallery and ui:screens tool with its own code"
+    },
+    {
+      "path": "client/src/features/component-library/",
+      "reason": "Daymark runs on a Cloudflare Worker with D1 and passkey sign-in. It replaced the template's Better Auth, Node server, PostgreSQL errors storage, color-scheme service, component gallery and ui:screens tool with its own code"
+    },
+    {
+      "path": "client/src/features/color-scheme/",
+      "reason": "Daymark runs on a Cloudflare Worker with D1 and passkey sign-in. It replaced the template's Better Auth, Node server, PostgreSQL errors storage, color-scheme service, component gallery and ui:screens tool with its own code"
+    },
+    {
+      "path": "server/src/features/errors/",
+      "reason": "Daymark runs on a Cloudflare Worker with D1 and passkey sign-in. It replaced the template's Better Auth, Node server, PostgreSQL errors storage, color-scheme service, component gallery and ui:screens tool with its own code"
+    },
+    {
+      "path": "server/src/features/core/database/migrations/1794837199-create-tracked-error.ts",
+      "reason": "Daymark runs on a Cloudflare Worker with D1 and passkey sign-in. It replaced the template's Better Auth, Node server, PostgreSQL errors storage, color-scheme service, component gallery and ui:screens tool with its own code"
+    },
+    {
+      "path": "server/src/features/core/server/start.ts",
+      "reason": "Daymark runs on a Cloudflare Worker with D1 and passkey sign-in. It replaced the template's Better Auth, Node server, PostgreSQL errors storage, color-scheme service, component gallery and ui:screens tool with its own code"
+    },
+    {
+      "path": "scripts/check-live-start.ts",
+      "reason": "Daymark runs on a Cloudflare Worker with D1 and passkey sign-in. It replaced the template's Better Auth, Node server, PostgreSQL errors storage, color-scheme service, component gallery and ui:screens tool with its own code"
+    },
+    {
+      "path": "scripts/dev-database.ts",
+      "reason": "Daymark runs on a Cloudflare Worker with D1 and passkey sign-in. It replaced the template's Better Auth, Node server, PostgreSQL errors storage, color-scheme service, component gallery and ui:screens tool with its own code"
+    },
+    {
+      "path": "scripts/ui-screens.ts",
+      "reason": "Daymark runs on a Cloudflare Worker with D1 and passkey sign-in. It replaced the template's Better Auth, Node server, PostgreSQL errors storage, color-scheme service, component gallery and ui:screens tool with its own code"
+    },
+    {
+      "path": "scripts/ui-screens.test.ts",
+      "reason": "Daymark runs on a Cloudflare Worker with D1 and passkey sign-in. It replaced the template's Better Auth, Node server, PostgreSQL errors storage, color-scheme service, component gallery and ui:screens tool with its own code"
+    },
+    {
+      "path": "workflows/workflow-ui-screens.yaml",
+      "reason": "Daymark runs on a Cloudflare Worker with D1 and passkey sign-in. It replaced the template's Better Auth, Node server, PostgreSQL errors storage, color-scheme service, component gallery and ui:screens tool with its own code"
+    },
+    {
+      "path": "docs/agents/ui-screens.md",
+      "reason": "Daymark runs on a Cloudflare Worker with D1 and passkey sign-in. It replaced the template's Better Auth, Node server, PostgreSQL errors storage, color-scheme service, component gallery and ui:screens tool with its own code"
+    },
+    {
+      "path": "client/playwright.screens.config.ts",
+      "reason": "Daymark runs on a Cloudflare Worker with D1 and passkey sign-in. It replaced the template's Better Auth, Node server, PostgreSQL errors storage, color-scheme service, component gallery and ui:screens tool with its own code"
+    },
+    {
+      "path": "client/src/features/core/tests/browser/screens.ts",
+      "reason": "Daymark runs on a Cloudflare Worker with D1 and passkey sign-in. It replaced the template's Better Auth, Node server, PostgreSQL errors storage, color-scheme service, component gallery and ui:screens tool with its own code"
+    },
+    {
+      "path": "client/src/features/core/tests/browser/origins.ts",
+      "reason": "Daymark runs on a Cloudflare Worker with D1 and passkey sign-in. It replaced the template's Better Auth, Node server, PostgreSQL errors storage, color-scheme service, component gallery and ui:screens tool with its own code"
+    },
+    {
+      "path": "client/src/features/core/tests/browser/color-scheme.spec.ts",
+      "reason": "Daymark runs on a Cloudflare Worker with D1 and passkey sign-in. It replaced the template's Better Auth, Node server, PostgreSQL errors storage, color-scheme service, component gallery and ui:screens tool with its own code"
+    }
   ]
 }
