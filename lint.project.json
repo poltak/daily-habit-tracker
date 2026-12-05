@@ -1,4 +1,5 @@
 {
-  "roles": ["api-tests"],
+  "roles": ["api-tests", "black-box-tests"],
+  "sharedRoles": ["black-box-tests"],
   "compositionFiles": ["features/core/api-tests/api-test.ts"]
 }
