@@ -246,6 +246,82 @@
     {
       "path": "client/src/features/core/tests/browser/color-scheme.spec.ts",
       "reason": "Daymark runs on a Cloudflare Worker with D1 and passkey sign-in. It replaced the template's Better Auth, Node server, PostgreSQL errors storage, color-scheme service, component gallery and ui:screens tool with its own code"
+    },
+    {
+      "path": "client/src/features/core/tests/browser/browser-test.ts",
+      "reason": "Daymark runs on one Worker with D1 and passkeys, with no component gallery, Node test server, Better Auth or Tailwind; its error fallback keeps its own stylesheet, and knip and prettier need its own entries"
+    },
+    {
+      "path": "client/src/features/core/tests/browser/audio-rendering.spec.ts",
+      "reason": "Daymark runs on one Worker with D1 and passkeys, with no component gallery, Node test server, Better Auth or Tailwind; its error fallback keeps its own stylesheet, and knip and prettier need its own entries"
+    },
+    {
+      "path": "client/src/features/core/tests/browser/coss-css.spec.ts",
+      "reason": "Daymark runs on one Worker with D1 and passkeys, with no component gallery, Node test server, Better Auth or Tailwind; its error fallback keeps its own stylesheet, and knip and prettier need its own entries"
+    },
+    {
+      "path": "client/src/features/core/tests/browser/coss-css-page.ts",
+      "reason": "Daymark runs on one Worker with D1 and passkeys, with no component gallery, Node test server, Better Auth or Tailwind; its error fallback keeps its own stylesheet, and knip and prettier need its own entries"
+    },
+    {
+      "path": "client/src/features/core/tests/browser/screen-capture.spec.ts",
+      "reason": "Daymark runs on one Worker with D1 and passkeys, with no component gallery, Node test server, Better Auth or Tailwind; its error fallback keeps its own stylesheet, and knip and prettier need its own entries"
+    },
+    {
+      "path": "client/src/features/core/tests/browser/screen-steps.ts",
+      "reason": "Daymark runs on one Worker with D1 and passkeys, with no component gallery, Node test server, Better Auth or Tailwind; its error fallback keeps its own stylesheet, and knip and prettier need its own entries"
+    },
+    {
+      "path": "client/src/features/core/tests/browser/sortable-list.spec.ts",
+      "reason": "Daymark runs on one Worker with D1 and passkeys, with no component gallery, Node test server, Better Auth or Tailwind; its error fallback keeps its own stylesheet, and knip and prettier need its own entries"
+    },
+    {
+      "path": "client/src/features/core/tests/browser/component-library.spec.ts",
+      "reason": "Daymark runs on one Worker with D1 and passkeys, with no component gallery, Node test server, Better Auth or Tailwind; its error fallback keeps its own stylesheet, and knip and prettier need its own entries"
+    },
+    {
+      "path": "client/src/features/core/tests/browser/component-library-page-object.ts",
+      "reason": "Daymark runs on one Worker with D1 and passkeys, with no component gallery, Node test server, Better Auth or Tailwind; its error fallback keeps its own stylesheet, and knip and prettier need its own entries"
+    },
+    {
+      "path": "client/src/features/core/tests/browser/containers.spec.ts",
+      "reason": "Daymark runs on one Worker with D1 and passkeys, with no component gallery, Node test server, Better Auth or Tailwind; its error fallback keeps its own stylesheet, and knip and prettier need its own entries"
+    },
+    {
+      "path": "scripts/ui-screens-coverage.ts",
+      "reason": "Daymark runs on one Worker with D1 and passkeys, with no component gallery, Node test server, Better Auth or Tailwind; its error fallback keeps its own stylesheet, and knip and prettier need its own entries"
+    },
+    {
+      "path": "scripts/ui-screens-coverage.test.ts",
+      "reason": "Daymark runs on one Worker with D1 and passkeys, with no component gallery, Node test server, Better Auth or Tailwind; its error fallback keeps its own stylesheet, and knip and prettier need its own entries"
+    },
+    {
+      "path": "client/src/features/core/ui/registry/errors/errors-logic.test.ts",
+      "reason": "Daymark runs on one Worker with D1 and passkeys, with no component gallery, Node test server, Better Auth or Tailwind; its error fallback keeps its own stylesheet, and knip and prettier need its own entries"
+    },
+    {
+      "path": "client/src/features/core/ui/registry/errors/errors-logic-delivery.test.ts",
+      "reason": "Daymark runs on one Worker with D1 and passkeys, with no component gallery, Node test server, Better Auth or Tailwind; its error fallback keeps its own stylesheet, and knip and prettier need its own entries"
+    },
+    {
+      "path": "client/src/features/core/ui/registry/errors/error-history-logic.test.ts",
+      "reason": "Daymark runs on one Worker with D1 and passkeys, with no component gallery, Node test server, Better Auth or Tailwind; its error fallback keeps its own stylesheet, and knip and prettier need its own entries"
+    },
+    {
+      "path": "scripts/server-imports.test.ts",
+      "reason": "Daymark runs on one Worker with D1 and passkeys, with no component gallery, Node test server, Better Auth or Tailwind; its error fallback keeps its own stylesheet, and knip and prettier need its own entries"
+    },
+    {
+      "path": "client/src/features/core/ui/error-fallbacks.tsx",
+      "reason": "Daymark runs on one Worker with D1 and passkeys, with no component gallery, Node test server, Better Auth or Tailwind; its error fallback keeps its own stylesheet, and knip and prettier need its own entries"
+    },
+    {
+      "path": "knip.jsonc",
+      "reason": "Daymark runs on one Worker with D1 and passkeys, with no component gallery, Node test server, Better Auth or Tailwind; its error fallback keeps its own stylesheet, and knip and prettier need its own entries"
+    },
+    {
+      "path": ".prettierignore",
+      "reason": "Daymark runs on one Worker with D1 and passkeys, with no component gallery, Node test server, Better Auth or Tailwind; its error fallback keeps its own stylesheet, and knip and prettier need its own entries"
     }
   ],
   "conflicts": [
@@ -818,6 +894,59 @@
         "server/src/features/core/tests/index.ts",
         "server/src/features/core/types.ts"
       ]
+    },
+    {
+      "commit": "e668ae070ce071df47c863674c64e3617493ef2b",
+      "files": [
+        "client/src/features/core/live/index.ts",
+        "client/src/features/core/tests/index.ts",
+        "client/src/features/core/types.ts"
+      ]
+    },
+    {
+      "commit": "66edcb8fda541c96c21ea672ad90a11e05501fc2",
+      "files": [".agents/skills/remove-example/SKILL.md"]
+    },
+    {
+      "commit": "a6994e1fbfda0e4c2fdb9b2e7f56409594723b2e",
+      "files": [
+        ".agents/skills/remove-example/SKILL.md",
+        "testing/e2e/black-box-coverage.json",
+        "testing/e2e/page-objects/sign-up-page-object.ts",
+        "testing/e2e/scenarios/sign-up.e2e.ts"
+      ]
+    },
+    {
+      "commit": "ebf00e157ad275af2c6ff78742d05a21e8dae4bf",
+      "files": [
+        ".agents/skills/remove-example/SKILL.md",
+        "client/playwright.config.ts",
+        "client/src/features/auth/screens/passkey-recovery.spec.ts",
+        "client/src/features/auth/screens/passkey-sign-in-page-object.ts",
+        "client/src/features/auth/screens/passkey-sign-in.spec.ts",
+        "client/src/features/core/screens/app-shell.screens.ts",
+        "client/src/features/core/screens/navigation-page-object.ts",
+        "client/src/features/core/screens/navigation.spec.ts",
+        "client/src/features/core/screens/offline-shell-page-object.ts",
+        "client/src/features/core/screens/offline-shell.spec.ts",
+        "client/src/features/core/tests/browser/browser-test.ts",
+        "client/src/features/core/tests/browser/component-library-page-object.ts",
+        "client/src/features/core/tests/browser/component-library.spec.ts",
+        "client/src/features/core/tests/browser/containers.spec.ts",
+        "client/src/features/notes/screens/notes.screens.ts"
+      ]
+    },
+    {
+      "commit": "5ee105c8a68212afa5af3e03f9a6ddea56124607",
+      "files": ["testing/e2e/page-objects/sign-up-page-object.ts"]
+    },
+    {
+      "commit": "cc5189ac952d318de063a64fc14d2cb521a6adc8",
+      "files": ["server/src/features/core/tests/index.ts"]
+    },
+    {
+      "commit": "6331959df810b24a2de8154f0471db91b3ec6bd6",
+      "files": [".agents/skills/remove-example/SKILL.md"]
     }
   ],
   "unchanged": [
@@ -840,6 +969,7 @@
     "1bff9a154a7087aa93afd5f3d9132026d04d4bf6",
     "fef828671ed3fca1d5955e905bc5dd05e620ea94",
     "4f8d85b86866f8aff3560f5cc7360f747336ac78",
-    "ae85fbc82f7c77be7c596634712b99e3b42057f1"
+    "ae85fbc82f7c77be7c596634712b99e3b42057f1",
+    "9c6cf73b5745854dc94f8f468f5116ea49998bd3"
   ]
 }
