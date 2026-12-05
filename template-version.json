@@ -330,6 +330,10 @@
     {
       "path": "client/src/features/core/tests/browser/error-capture.spec.ts",
       "reason": "Daymark signs in with passkeys and shows no coss error UI, so these tests need the template's password sign-in and error sheet"
+    },
+    {
+      "path": "client/src/features/core/tests/api-change-routes.test.ts",
+      "reason": "Daymark has no password sign-in, so the template's no-cache list names routes that Daymark does not have"
     }
   ],
   "conflicts": [
