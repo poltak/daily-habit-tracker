@@ -1,6 +1,5 @@
 import { Hono } from "hono";
 import { z } from "zod";
-import type { AuthEnvironment } from "../../auth/handlers/types.js";
 import { validator } from "../../core/handlers/validator.js";
 import type { BackendLogic } from "../../core/types.js";
 
@@ -20,7 +19,7 @@ export function createErrorsHandlers({
 }: {
   logic: Pick<BackendLogic, "errors">;
 }) {
-  return new Hono<AuthEnvironment>()
+  return new Hono()
     .get(
       "/",
       validator(
@@ -35,7 +34,6 @@ export function createErrorsHandlers({
         context.json({
           errors: await logic.errors.list({
             ...context.req.valid("query"),
-            user: context.get("auth").user,
           }),
         }),
     )
@@ -44,17 +42,13 @@ export function createErrorsHandlers({
         {
           error: await logic.errors.capture({
             ...context.req.valid("json"),
-            user: context.get("auth").user,
           }),
         },
         201,
       ),
     )
     .post("/resolve", validator("json", z.object({ key })), async (context) => {
-      await logic.errors.resolve({
-        ...context.req.valid("json"),
-        user: context.get("auth").user,
-      });
+      await logic.errors.resolve(context.req.valid("json"));
       return context.body(null, 204);
     })
     .post(
@@ -64,7 +58,6 @@ export function createErrorsHandlers({
         context.json({
           error: await logic.errors.dismiss({
             id: context.req.valid("param").errorId,
-            user: context.get("auth").user,
           }),
         }),
     );

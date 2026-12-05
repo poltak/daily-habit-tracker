@@ -13,6 +13,7 @@ import { createOAuthHandlers } from "../../auth/handlers/oauth-handlers.js";
 import { createMcpHandlers } from "../../mcp/handlers/mcp-handlers.js";
 import { createAuthHandlers } from "../../auth/handlers/auth-handlers.js";
 import { requireTrustedOrigin } from "../../auth/handlers/require-trusted-origin.js";
+import { createErrorsHandlers } from "../../errors/handlers/errors-handlers.js";
 import { requireSession } from "../../auth/handlers/require-session.js";
 import { resolveSession } from "../../auth/handlers/resolve-session.js";
 import type { AuthEnvironment } from "../../auth/handlers/types.js";
@@ -46,6 +47,7 @@ function createBusinessHttpApp({ app }: ApiHttpAppProps) {
   return new Hono<AuthEnvironment>()
     .use("*", requireSession())
     .get("/health", (context) => context.json({ ok: true as const }, 200))
+    .route("/errors", createErrorsHandlers({ logic: app.logic }))
     .route("/settings", createSettingsHandlers({ logic: app.logic }))
     .route("/catalog", createCatalogHandlers({ logic: app.logic }))
     .route("/insights", createInsightsHandlers({ logic: app.logic }))

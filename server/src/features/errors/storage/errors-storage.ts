@@ -1,37 +1,35 @@
 import type { ErrorReport } from "@app/common/features/core/errors/types";
-import { sql } from "kysely";
+import { sql, type Selectable } from "kysely";
 import type { BackendStorageProps } from "../../core/storage/types.js";
-import type { ErrorFilters, TrackedError } from "./types.js";
+import type { ErrorFilters, ErrorsTables, TrackedError } from "./types.js";
 
-const COLUMNS = [
-  "id",
-  "level",
-  "key",
-  "title",
-  "message",
-  "source",
-  "path",
-  "details",
-  "count",
-  "firstSeenAt",
-  "lastSeenAt",
-  "resolvedAt",
-  "dismissedAt",
-  "createdAt",
-  "updatedAt",
-] as const;
+type TrackedErrorRow = Selectable<ErrorsTables["trackedError"]>;
+
+function isoTime(time: number): string {
+  return new Date(time).toISOString();
+}
+
+function toTrackedError(row: TrackedErrorRow): TrackedError {
+  return {
+    ...row,
+    details:
+      row.details === null
+        ? null
+        : (JSON.parse(row.details) as Record<string, unknown>),
+    firstSeenAt: isoTime(row.firstSeenAt),
+    lastSeenAt: isoTime(row.lastSeenAt),
+    resolvedAt: row.resolvedAt === null ? null : isoTime(row.resolvedAt),
+    dismissedAt: row.dismissedAt === null ? null : isoTime(row.dismissedAt),
+    createdAt: isoTime(row.createdAt),
+    updatedAt: isoTime(row.updatedAt),
+  };
+}
 
 export class ErrorsStorage {
   constructor(private readonly deps: BackendStorageProps) {}
 
-  list({
-    userId,
-    ...filters
-  }: ErrorFilters & { userId: string }): Promise<TrackedError[]> {
-    let query = this.deps.db
-      .selectFrom("trackedError")
-      .select(COLUMNS)
-      .where("userId", "=", userId);
+  async list(filters: ErrorFilters): Promise<TrackedError[]> {
+    let query = this.deps.db.selectFrom("trackedError").selectAll();
     if (filters.level) {
       query = query.where("level", "=", filters.level);
     }
@@ -45,77 +43,92 @@ export class ErrorsStorage {
       query = query.where("dismissedAt", "is not", null);
     }
     if (filters.since) {
-      query = query.where("lastSeenAt", ">=", new Date(filters.since));
+      query = query.where("lastSeenAt", ">=", Date.parse(filters.since));
     }
-    return query.orderBy("lastSeenAt", "desc").orderBy("id").execute();
+    const rows = await query
+      .orderBy("lastSeenAt", "desc")
+      .orderBy("id")
+      .execute();
+    return rows.map(toTrackedError);
   }
 
-  capture({
-    userId,
-    ...report
-  }: ErrorReport & { userId: string }): Promise<TrackedError> {
-    return this.deps.db
+  /** Add the error, or count it again when an open error has its key. */
+  async capture({
+    id,
+    now,
+    report,
+  }: {
+    id: string;
+    now: number;
+    report: ErrorReport;
+  }): Promise<TrackedError> {
+    const changes = {
+      level: report.level,
+      title: report.title,
+      message: report.message,
+      source: report.source,
+      path: report.path ?? null,
+      details:
+        report.details === undefined || report.details === null
+          ? null
+          : JSON.stringify(report.details),
+    };
+    const row = await this.deps.db
       .insertInto("trackedError")
       .values({
-        ...report,
-        userId,
-        path: report.path ?? null,
-        details: report.details ?? null,
+        ...changes,
+        id,
+        key: report.key,
+        firstSeenAt: now,
+        lastSeenAt: now,
         resolvedAt: null,
         dismissedAt: null,
+        createdAt: now,
+        updatedAt: now,
       })
+      // The target names the partial unique index on the key of open errors.
       .onConflict((conflict) =>
         conflict
-          .columns(["userId", "key"])
+          .column("key")
           .where("resolvedAt", "is", null)
           .where("dismissedAt", "is", null)
           .doUpdateSet({
-            level: report.level,
-            title: report.title,
-            message: report.message,
-            source: report.source,
-            path: report.path ?? null,
-            details: report.details ?? null,
-            count: sql`tracked_error.count + 1`,
-            lastSeenAt: sql`clock_timestamp()`,
+            ...changes,
+            count: sql<number>`tracked_error.count + 1`,
+            lastSeenAt: now,
+            updatedAt: now,
           }),
       )
-      .returning(COLUMNS)
+      .returningAll()
       .executeTakeFirstOrThrow();
+    return toTrackedError(row);
   }
 
-  async resolve({
-    userId,
-    key,
-  }: {
-    userId: string;
-    key: string;
-  }): Promise<void> {
+  async resolve({ key, now }: { key: string; now: number }): Promise<void> {
     await this.deps.db
       .updateTable("trackedError")
-      .set({ resolvedAt: sql`clock_timestamp()` })
-      .where("userId", "=", userId)
+      .set({ resolvedAt: now, updatedAt: now })
       .where("key", "=", key)
       .where("resolvedAt", "is", null)
       .where("dismissedAt", "is", null)
       .execute();
   }
 
-  dismiss({
-    userId,
+  async dismiss({
     id,
+    now,
   }: {
-    userId: string;
     id: string;
+    now: number;
   }): Promise<TrackedError | undefined> {
-    return this.deps.db
+    const row = await this.deps.db
       .updateTable("trackedError")
-      .set({ dismissedAt: sql`clock_timestamp()` })
-      .where("userId", "=", userId)
+      .set({ dismissedAt: now, updatedAt: now })
       .where("id", "=", id)
       .where("resolvedAt", "is", null)
       .where("dismissedAt", "is", null)
-      .returning(COLUMNS)
+      .returningAll()
       .executeTakeFirst();
+    return row && toTrackedError(row);
   }
 }

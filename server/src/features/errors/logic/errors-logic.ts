@@ -1,34 +1,39 @@
 import type { ErrorFilters } from "../storage/types.js";
 import { Logic } from "@app/common/features/core/logic/logic";
 import type { ErrorReport } from "@app/common/features/core/errors/types";
-import type { AuthUser } from "../../auth/services/types.js";
 import { AppError } from "../../core/errors/app-error.js";
 import type { BackendLogicProps } from "../../core/logic/types.js";
 
-export class ErrorsLogic extends Logic<
-  BackendLogicProps<"errors">,
-  Record<string, never>
-> {
-  constructor(deps: BackendLogicProps<"errors">) {
+type ErrorsProps = BackendLogicProps<"errors", "clock">;
+
+export class ErrorsLogic extends Logic<ErrorsProps, Record<string, never>> {
+  constructor(deps: ErrorsProps) {
     super({ deps, initialState: {} });
   }
 
-  list({ user, ...filters }: ErrorFilters & { user: AuthUser }) {
-    return this.deps.storage.errors.list({ ...filters, userId: user.id });
+  list(filters: ErrorFilters) {
+    return this.deps.storage.errors.list(filters);
   }
 
-  capture({ user, ...report }: ErrorReport & { user: AuthUser }) {
-    return this.deps.storage.errors.capture({ ...report, userId: user.id });
+  capture(report: ErrorReport) {
+    return this.deps.storage.errors.capture({
+      id: crypto.randomUUID(),
+      now: this.deps.services.clock.now(),
+      report,
+    });
   }
 
-  resolve({ user, key }: { user: AuthUser; key: string }) {
-    return this.deps.storage.errors.resolve({ userId: user.id, key });
+  resolve({ key }: { key: string }) {
+    return this.deps.storage.errors.resolve({
+      key,
+      now: this.deps.services.clock.now(),
+    });
   }
 
-  async dismiss({ user, id }: { user: AuthUser; id: string }) {
+  async dismiss({ id }: { id: string }) {
     const error = await this.deps.storage.errors.dismiss({
-      userId: user.id,
       id,
+      now: this.deps.services.clock.now(),
     });
     if (!error) {
       throw new AppError({

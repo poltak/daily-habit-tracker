@@ -2,6 +2,7 @@ import { Kysely, type KyselyPlugin } from "kysely";
 import type { AuthTables } from "../../auth/storage/types.js";
 import type { CatalogTables } from "../../catalog/storage/types.js";
 import type { DaysTables } from "../../days/storage/types.js";
+import type { ErrorsTables } from "../../errors/storage/types.js";
 import type { ImportTables } from "../../import/storage/types.js";
 import type { SettingsTables } from "../../settings/storage/types.js";
 import type { D1Binding } from "./d1-binding.js";
@@ -18,7 +19,13 @@ import type { AdoptedTable, BaseTable } from "./table-kinds.js";
  * paths, see docs/agents/project/decisions.md).
  */
 export interface DatabaseSchema
-  extends AuthTables, CatalogTables, DaysTables, ImportTables, SettingsTables {}
+  extends
+    AuthTables,
+    CatalogTables,
+    DaysTables,
+    ErrorsTables,
+    ImportTables,
+    SettingsTables {}
 
 /** The tables that are not in `ADOPTED_TABLES` and lack the columns of `BaseTable`. */
 type TablesWithoutStandardColumns = {

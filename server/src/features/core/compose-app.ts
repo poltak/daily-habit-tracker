@@ -15,6 +15,8 @@ import { DaysStorage } from "../days/storage/days-storage.js";
 import { ExportLogic } from "../export/logic/export-logic.js";
 import { ImportLogic } from "../import/logic/import-logic.js";
 import { ImportStorage } from "../import/storage/import-storage.js";
+import { ErrorsLogic } from "../errors/logic/errors-logic.js";
+import { ErrorsStorage } from "../errors/storage/errors-storage.js";
 import { SettingsLogic } from "../settings/logic/settings-logic.js";
 import { SettingsStorage } from "../settings/storage/settings-storage.js";
 import { HealthLogic } from "../health/logic/health-logic.js";
@@ -47,6 +49,7 @@ function createStorage(db: Database): BackendStorage {
     days: new DaysStorage({ db }),
     health: new HealthStorage({ db }),
     imports: new ImportStorage({ db }),
+    errors: new ErrorsStorage({ db }),
     settings: new SettingsStorage({ db }),
   };
 }
@@ -82,6 +85,7 @@ export function composeApp({
     exports: new ExportLogic({ storage, services }),
     health: new HealthLogic({ storage, services }),
     imports: new ImportLogic({ storage, services, atomic }),
+    errors: new ErrorsLogic({ storage, services }),
     settings: new SettingsLogic({ storage, services }),
   };
 

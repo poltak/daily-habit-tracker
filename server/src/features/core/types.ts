@@ -17,6 +17,8 @@ import type { BlackBoxStorage } from "../black-box/storage/black-box-storage.js"
 import type { ExportLogic } from "../export/logic/export-logic.js";
 import type { ImportLogic } from "../import/logic/import-logic.js";
 import type { ImportStorage } from "../import/storage/import-storage.js";
+import type { ErrorsLogic } from "../errors/logic/errors-logic.js";
+import type { ErrorsStorage } from "../errors/storage/errors-storage.js";
 import type { SettingsLogic } from "../settings/logic/settings-logic.js";
 import type { SettingsStorage } from "../settings/storage/settings-storage.js";
 import type { HealthLogic } from "../health/logic/health-logic.js";
@@ -29,6 +31,7 @@ export interface BackendStorage {
   blackBox: BlackBoxStorage;
   catalog: CatalogStorage;
   days: DaysStorage;
+  errors: ErrorsStorage;
   health: HealthStorage;
   imports: ImportStorage;
   settings: SettingsStorage;
@@ -59,6 +62,7 @@ export interface BackendLogic {
   catalog: CatalogLogic;
   catalogChange: CatalogChangeLogic;
   days: DaysLogic;
+  errors: ErrorsLogic;
   exports: ExportLogic;
   health: HealthLogic;
   imports: ImportLogic;
