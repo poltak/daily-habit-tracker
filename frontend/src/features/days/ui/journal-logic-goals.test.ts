@@ -155,7 +155,6 @@ describe("JournalLogic tapping the switch of a goal", () => {
     const app = await setupTest();
     const { backend, logic } = app;
     await logic.toggleMood({ moodId: "mood-good" });
-    await logic.saveEntry();
 
     await logic.toggleGoal({ goalId: "goal-move" });
 

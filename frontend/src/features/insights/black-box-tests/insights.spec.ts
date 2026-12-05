@@ -170,7 +170,7 @@ test.describe("insights", () => {
     await expect(insights.summary).toBeHidden();
   });
 
-  test("should not count a day that was chosen but not saved", async ({
+  test("should not count a day that has only activity taps and no mood", async ({
     page,
   }) => {
     const log = new LogPageObject(page);
@@ -178,7 +178,7 @@ test.describe("insights", () => {
     await log.goto();
     await log.logDay({ mood: "Good" });
     await log.goToPreviousDay();
-    await log.chooseMood("Bad");
+    await log.toggleActivity({ group: "Health", name: "Walk" });
 
     await insights.open();
 

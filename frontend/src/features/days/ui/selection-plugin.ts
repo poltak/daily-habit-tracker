@@ -1,6 +1,7 @@
 import { LogicPlugin } from "@app/common/features/core/logic/logic-plugin";
 import type {
   DayActivitySelection,
+  Entry,
   GoalCompletion,
 } from "@app/common/features/days/types";
 import {
@@ -116,7 +117,7 @@ export class SelectionPlugin extends LogicPlugin<
   }: {
     logicalDate: string;
     moodId: string;
-  }): Promise<Outcome<void>> {
+  }): Promise<Outcome<Entry>> {
     return this.run({ keys: [MOOD_KEY] }, async () => {
       const response = await this.deps.api["day-selections"][
         ":logicalDate"
@@ -128,12 +129,11 @@ export class SelectionPlugin extends LogicPlugin<
         { init: { signal: this.signal } },
       );
       await requireApiSuccess(response);
-      if (
-        response.status !== 200 ||
-        (await response.json()).selection.moodId !== moodId
-      ) {
+      const body = response.status === 200 ? await response.json() : null;
+      if (!body || body.selection.moodId !== moodId) {
         throw new Error("The mood update was out of date.");
       }
+      return body.entry;
     });
   }
 

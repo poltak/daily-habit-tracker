@@ -2,9 +2,7 @@
 
 .log-form { display: flex; flex-direction: column; min-width: 0; margin: 0; padding: 0; border: 0; }
 .log-form[aria-busy="true"] { opacity: .8; }
-.log-form > .mood-panel { order: 1; }
-.log-form > .goals-panel { order: 2; }
-.log-form > .activities-panel { order: 3; }
+.log-side { display: flex; flex-direction: column; min-width: 0; }
 .log-form > .secondary-button { align-self: flex-start; margin-top: 14px; }
 
 .mood-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
@@ -83,29 +81,48 @@ details:not([open]) > summary .add-activity-button { display: none; }
 .activity-button.selected .activity-icon { background: var(--positive); color: var(--ink-inverse); box-shadow: none; }
 .check-mark { position: absolute; right: 11px; top: 50%; display: grid; place-items: center; transform: translateY(-50%); color: var(--positive); font-size: 15px; }
 
-/* ---------- Log: save bar ---------- */
+/* ---------- Log: status bar and back to top ---------- */
 
 .save-bar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 14px;
+  gap: 12px;
   margin-top: 16px;
-  padding: 18px 18px 18px 22px;
+  padding: 14px 16px 14px 20px;
   border-radius: var(--radius);
   background: var(--save-bg);
   color: var(--save-foreground);
-  box-shadow: var(--shadow-lg);
+  box-shadow: var(--shadow);
 }
 .save-bar > div:first-child { display: grid; gap: 2px; min-width: 0; }
-.save-bar strong { font-family: var(--font-display); font-size: 19px; font-weight: 500; letter-spacing: -.01em; }
+.save-bar strong { font-family: var(--font-display); font-size: 16px; font-weight: 500; letter-spacing: -.01em; }
 .save-bar span { color: var(--save-muted); font-size: 12.5px; }
 .save-actions { display: flex; align-items: center; gap: 8px; margin-left: auto; }
-.save-bar .primary-button { background: var(--brand); color: var(--brand-ink); box-shadow: var(--accent-shadow); }
-.save-bar .primary-button.is-saved { background: color-mix(in srgb, var(--save-foreground) 12%, transparent); color: var(--save-foreground); box-shadow: none; opacity: 1; }
 .save-bar .ghost-button { color: var(--save-foreground); }
 .save-bar .ghost-button.danger { color: #f7b3a3; }
+
+.scroll-top-button {
+  position: fixed;
+  right: 16px;
+  bottom: calc(96px + env(safe-area-inset-bottom));
+  z-index: 19;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 16px 0 12px;
+  border: 1px solid color-mix(in srgb, var(--ink-inverse) 14%, transparent);
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--ink-inverse);
+  font-size: 13px;
+  font-weight: 650;
+  box-shadow: var(--shadow-lg);
+  animation: rise .2s ease both;
+}
+.scroll-top-button > .material-symbols-rounded { font-size: 18px; }
 
 /* ---------- Calendar ---------- */
 

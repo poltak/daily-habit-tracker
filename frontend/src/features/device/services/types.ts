@@ -12,6 +12,10 @@ export interface DeviceServiceInterface {
    * a save in progress turns it on.
    */
   setLeaveWarning(active: boolean): void;
+  /** Vertical scroll offset of the window, in pixels. */
+  scrollY(): number;
+  /** Calls `listener` when the window scrolls. */
+  listenScroll(listener: () => void): Unsubscribe;
   /** Scroll the page to its top. */
-  scrollToTop(): void;
+  scrollToTop(options?: { smooth?: boolean }): void;
 }

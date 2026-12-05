@@ -71,12 +71,10 @@ export function createDayHandlers({ logic }: DayHandlerProps) {
       validator("json", moodSelectionSchema),
       async (context) =>
         context.json(
-          {
-            selection: await logic.days.setMood({
-              ...context.req.valid("param"),
-              ...context.req.valid("json"),
-            }),
-          },
+          await logic.days.setMood({
+            ...context.req.valid("param"),
+            ...context.req.valid("json"),
+          }),
           200,
         ),
     )

@@ -201,23 +201,18 @@ export class LogPageObject {
     return this.page.getByLabel("Completed goals");
   }
 
-  get saveButton(): Locator {
-    return this.page.getByRole("button", { name: "Save entry" });
-  }
-
-  /** The disabled button that replaces the save button once the entry is saved. */
-  get savedButton(): Locator {
-    return this.page.getByRole("button", { name: "Saved", exact: true });
-  }
-
   get deleteButton(): Locator {
     return this.page.getByRole("button", { name: "Delete", exact: true });
   }
 
-  /** "Ready to save your day?" or "Your entry is saved". */
+  get backToTopButton(): Locator {
+    return this.page.getByRole("button", { name: "Back to top", exact: true });
+  }
+
+  /** "Pick a mood to log this day" or "Your entry is saved". */
   get saveTitle(): Locator {
     return this.page.getByText(
-      /^(Ready to save your day\?|Your entry is saved)$/,
+      /^(Pick a mood to log this day|Your entry is saved)$/,
     );
   }
 
@@ -351,11 +346,6 @@ export class LogPageObject {
   async openGoal(name: string): Promise<void> {
     await this.goalOpenButton(name).click();
     await this.goalOpenButton(name).waitFor({ state: "hidden" });
-  }
-
-  async save(): Promise<void> {
-    await this.saveButton.click();
-    await this.savedButton.waitFor();
   }
 
   /** Ask to delete the saved entry of the open day, and agree to the question. */
@@ -495,18 +485,18 @@ export class LogPageObject {
   }
 
   /**
-   * Record a day: pick the mood and the activities, then save. The page
-   * must show that day already.
+   * Record a day: pick the mood (which saves the entry) and the activities.
+   * The page must show that day already.
    */
   async logDay(input: {
     mood: string;
     activities?: ActivityRef[];
   }): Promise<void> {
     await this.chooseMood(input.mood);
+    await this.deleteButton.waitFor();
     for (const activity of input.activities ?? []) {
       await this.toggleActivity(activity);
       await this.selectedActivity(activity.name).waitFor();
     }
-    await this.save();
   }
 }

@@ -89,11 +89,13 @@ describe("JournalLogic taps that wait at the same time", () => {
       moodId: "mood-good",
       activityIds: ["activity-walk"],
     });
+    expect(logic.state.entry).toMatchObject({
+      moodId: "mood-good",
+      activityIds: ["activity-walk"],
+      version: 1,
+    });
     expect(
-      await backend.db
-        .selectFrom("dayMoodSelections")
-        .select("moodId")
-        .execute(),
+      await backend.db.selectFrom("entries").select("moodId").execute(),
     ).toEqual([{ moodId: "mood-good" }]);
     expect(
       await backend.db

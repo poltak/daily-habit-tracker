@@ -109,8 +109,8 @@ describe("JournalLogic refreshing the open day", () => {
       JSON.stringify({
         logicalDate: today,
         draft: {
-          moodId: "mood-meh",
-          activityIds: [],
+          moodId: "",
+          activityIds: ["activity-walk"],
           completedGoalIds: [],
           localTime: "23:00",
         },
@@ -124,7 +124,7 @@ describe("JournalLogic refreshing the open day", () => {
     await logic.refreshDay();
 
     expect(logic.state.refreshDayState).toEqual("pristine");
-    expect(logic.state.draft.moodId).toEqual("mood-meh");
+    expect(logic.state.draft.activityIds).toEqual(["activity-walk"]);
   });
 
   it("should show a sync issue when the day cannot be read, and recover on the next read", async () => {

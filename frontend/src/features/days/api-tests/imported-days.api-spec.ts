@@ -62,7 +62,7 @@ test.describe("days from an imported backup", () => {
 
     await expect(log.chosenMood("Good")).toBeVisible();
     await expect(log.selectedActivity("Imported book")).toBeVisible();
-    await expect(log.savedButton).toBeVisible();
+    await expect(log.saveTitle).toHaveText("Your entry is saved");
     await log.goToDay(second);
     await expect(log.chosenMood("Rad")).toBeVisible();
     await expect(log.selectedActivitiesEmpty).toBeVisible();

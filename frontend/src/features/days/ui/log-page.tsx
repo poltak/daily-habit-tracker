@@ -1,6 +1,9 @@
+import { useMemo } from "react";
 import { formatLogicalDate } from "@app/common/features/core/utils/logical-date";
-import { useLogicInstance } from "../../core/logic/use-logic.js";
+import { useLogic, useLogicInstance } from "../../core/logic/use-logic.js";
+import { useFrontendApp } from "../../core/ui/frontend-app-context.js";
 import { JournalLoadingShell } from "../../core/ui/journal-loading-shell.js";
+import { MaterialIcon } from "../../core/ui/material-icon.js";
 import { noticeText } from "../utils/journal-messages.js";
 import { activityKey, goalKey, MOOD_KEY } from "../utils/selection-keys.js";
 import { ActivitiesPanel } from "./activities-panel.js";
@@ -9,6 +12,7 @@ import { GoalsPanel } from "./goals-panel.js";
 import { useJournal } from "./journal-context.js";
 import { MoodPanel } from "./mood-panel.js";
 import { SaveBar } from "./save-bar.js";
+import { ScrollTopLogic } from "./scroll-top-logic.js";
 
 interface LogPageProps {
   onOpenGoal: (goalId: string) => void;
@@ -33,8 +37,17 @@ function heading({
   return `How was ${formatLogicalDate({ date: selectedDate, style: "long" })}?`;
 }
 
-/** The daily entry: the goals, the mood, the activities, and the save bar. */
+/** The daily entry: the mood, the goals, the activities, and the status bar. */
 export function LogPage({ onOpenGoal, onAddActivity }: LogPageProps) {
+  const app = useFrontendApp();
+  const scrollDeps = useMemo(
+    () => ({ storage: {}, services: { device: app.services.device }, api: {} }),
+    [app],
+  );
+  const { logic: scrollTop, state: scrollState } = useLogic({
+    LogicClass: ScrollTopLogic,
+    deps: scrollDeps,
+  });
   const { logic, state } = useJournal();
   const catalog = useLogicInstance(logic.plugins.catalog);
   const selection = useLogicInstance(logic.plugins.selection);
@@ -100,22 +113,24 @@ export function LogPage({ onOpenGoal, onAddActivity }: LogPageProps) {
             Retry day
           </button>
         )}
-        <GoalsPanel
-          goals={catalog.goals}
-          activities={catalog.activities}
-          completedGoalIds={draft.completedGoalIds}
-          pendingGoalIds={pendingGoalIds}
-          loading={loading || !ready}
-          onOpen={onOpenGoal}
-          onToggle={(goalId) => void logic.toggleGoal({ goalId })}
-        />
-        <MoodPanel
-          moods={catalog.moods}
-          chosenMoodId={draft.moodId}
-          busy={loading || pendingMood}
-          unavailable={loading || !ready || pendingMood}
-          onChoose={(moodId) => void logic.toggleMood({ moodId })}
-        />
+        <div className="log-side">
+          <MoodPanel
+            moods={catalog.moods}
+            chosenMoodId={draft.moodId}
+            busy={loading || pendingMood}
+            unavailable={loading || !ready || pendingMood}
+            onChoose={(moodId) => void logic.toggleMood({ moodId })}
+          />
+          <GoalsPanel
+            goals={catalog.goals}
+            activities={catalog.activities}
+            completedGoalIds={draft.completedGoalIds}
+            pendingGoalIds={pendingGoalIds}
+            loading={loading || !ready}
+            onOpen={onOpenGoal}
+            onToggle={(goalId) => void logic.toggleGoal({ goalId })}
+          />
+        </div>
         <ActivitiesPanel
           groups={catalog.groups}
           activities={catalog.activities}
@@ -135,12 +150,20 @@ export function LogPage({ onOpenGoal, onAddActivity }: LogPageProps) {
         logicalDate={selectedDate}
         activityCount={draft.activityIds.length}
         saved={state.entry !== null}
-        saving={saving}
         deleting={deleting}
-        blocked={!ready || loading || selecting}
-        onSave={() => void logic.saveEntry()}
+        blocked={!ready || loading || selecting || saving}
         onDelete={() => void logic.deleteEntry()}
       />
+      {scrollState.visible && (
+        <button
+          type="button"
+          className="scroll-top-button"
+          onClick={() => scrollTop.scrollToTop()}
+        >
+          <MaterialIcon name="arrow_upward" />
+          <span>Back to top</span>
+        </button>
+      )}
     </>
   );
 }

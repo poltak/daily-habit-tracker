@@ -95,50 +95,67 @@ test.describe("owner export", () => {
     ]);
   });
 
-  test("should hold the choices of a day that has no saved entry", async ({
+  test("should hold pending selections for an unsaved day and mood changes on a saved day", async ({
     ownerRequest,
     apiOrigin,
   }) => {
-    const date = "2026-02-01";
-    await ownerRequest.put(`${apiOrigin}/api/day-selections/${date}/mood`, {
-      data: { moodId: "mood-rad" },
-    });
+    const unsavedDate = "2026-02-01";
+    const savedDate = "2026-02-02";
     await ownerRequest.put(
-      `${apiOrigin}/api/day-selections/${date}/activities/activity-walk`,
+      `${apiOrigin}/api/day-selections/${unsavedDate}/activities/activity-walk`,
       { data: { selected: false } },
     );
     await ownerRequest.put(
-      `${apiOrigin}/api/goal-completions/${date}/goal-move`,
+      `${apiOrigin}/api/goal-completions/${unsavedDate}/goal-move`,
       {
         data: { completed: true },
       },
+    );
+    await ownerRequest.put(
+      `${apiOrigin}/api/day-selections/${savedDate}/mood`,
+      { data: { moodId: "mood-good" } },
+    );
+    await ownerRequest.put(
+      `${apiOrigin}/api/day-selections/${savedDate}/mood`,
+      { data: { moodId: "mood-rad" } },
     );
 
     const file = (await (
       await ownerRequest.get(`${apiOrigin}/api/export`)
     ).json()) as ExportFile;
 
-    expect(file.tables["entries"]).toEqual([]);
+    expect(file.tables["entries"]).toEqual([
+      expect.objectContaining({
+        logical_date: savedDate,
+        mood_id: "mood-good",
+      }),
+    ]);
     expect(file.tables["day_mood_selections"]).toEqual([
-      expect.objectContaining({ logical_date: date, mood_id: "mood-rad" }),
+      expect.objectContaining({
+        logical_date: savedDate,
+        mood_id: "mood-rad",
+      }),
     ]);
     // Completing the goal also selects its activity, Gym.
     expect(file.tables["day_activity_selections"]).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
-          logical_date: date,
+          logical_date: unsavedDate,
           activity_id: "activity-walk",
           selected: 0,
         }),
         expect.objectContaining({
-          logical_date: date,
+          logical_date: unsavedDate,
           activity_id: "activity-gym",
           selected: 1,
         }),
       ]),
     );
     expect(file.tables["goal_completions"]).toEqual([
-      expect.objectContaining({ logical_date: date, goal_id: "goal-move" }),
+      expect.objectContaining({
+        logical_date: unsavedDate,
+        goal_id: "goal-move",
+      }),
     ]);
   });
 

@@ -257,13 +257,12 @@ activities, goals }` in the JSON of the old `/api/bootstrap`, without
   same body when the day has no entry. A refusal has the shared error body
   (`error.code`, `error.message`): 400 for a bad value, and 409 `CONFLICT` for
   a save or a delete with a stale version.
-- **A save writes the entry in one batch.** The statement of the entry sets
-  the version to `NULL` when the row has another version than the caller read.
-  `NOT NULL` then stops the whole batch, and `DaysStorage.isVersionConflict`
-  turns that into the 409. `saveEntry` is the save of the page. `saveDay` is the
-  save of a whole day, with the goals that follow the activities. It has no
-  route: the MCP tool `save_day` calls it. `goal_completions` rows are written
-  by the day selections, by `saveDay` and by the goal route.
+- **A save writes the entry in one batch.** The statement sets the version to
+  `NULL` on a stale version, and `DaysStorage.isVersionConflict` maps that to 409. Tapping a mood on an unsaved day creates the entry via
+  `PUT /api/day-selections/:date/mood` with any tapped activities; there is no
+  Save entry button. `saveEntry` backs draft recovery and API writes; `saveDay`
+  backs MCP `save_day`. `goal_completions` are written by day selections,
+  `saveDay`, and the goal route.
 - **The log is one `JournalLogic` for the whole session.** `JournalProvider`
   owns it above the routes, so that the open day and the search stay when the
   owner opens the calendar and comes back. The Logic has four plugins: the

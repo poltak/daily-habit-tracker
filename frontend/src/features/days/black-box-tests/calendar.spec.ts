@@ -14,7 +14,7 @@ test.describe("calendar", () => {
     const yesterday = LogPageObject.addDays(today, -1);
     await log.logDay({ mood: "Rad" });
     await log.goToPreviousDay();
-    await log.chooseMood("Bad");
+    await log.toggleActivity({ group: "Health", name: "Walk" });
 
     await calendar.open();
 

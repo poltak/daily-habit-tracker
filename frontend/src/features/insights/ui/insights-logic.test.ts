@@ -42,10 +42,11 @@ describe("InsightsLogic loading the history", () => {
       activityId: "activity-cook",
       selected: true,
     });
-    // A day that the owner only tapped has no entry yet.
-    await backend.logic.days.setMood({
+    // A day where the owner only tapped an activity has no entry yet.
+    await backend.logic.days.setActivity({
       logicalDate: addDays(today, -2),
-      moodId: "mood-bad",
+      activityId: "activity-walk",
+      selected: true,
     });
     const held = transport.holdNextRequest();
 

@@ -40,10 +40,7 @@ import {
   infoNotice,
   OFFLINE_DELETE,
   OFFLINE_GOAL,
-  OFFLINE_SAVE,
-  PICK_MOOD,
   WAIT_BEFORE_DELETE,
-  WAIT_BEFORE_SAVE,
   WAIT_FOR_ENTRY,
   WAIT_FOR_SELECTION,
 } from "../utils/journal-messages.js";
@@ -269,21 +266,22 @@ export class JournalLogic extends Logic<
     let { draft } = opened;
     let entry = state.entry;
     let recoveryError: string | null = null;
-    if (entry && opened.restored) {
+    if (opened.restored && (entry || draft.moodId)) {
       // The draft has choices that the server lacks, so save them now.
-      const saved = draftMatchesEntry(draft, entry)
-        ? entry
-        : await entryActions.save({ logicalDate, draft });
+      const saved =
+        entry && draftMatchesEntry(draft, entry)
+          ? entry
+          : await entryActions.save({ logicalDate, draft });
       if (saved) {
         storage.days.clearDraft({ logicalDate });
         entry = saved;
         draft = draftFromEntry(saved);
       } else {
-        draft = draftFromEntry(entry);
+        draft = entry ? draftFromEntry(entry) : draftFromDayState(state);
         recoveryError = `Could not restore your last choice. ${entryActions.state.saveError}`;
       }
     }
-    this.hasLocalDraft = opened.restored && !state.entry;
+    this.hasLocalDraft = opened.restored && !entry;
     this.setState({
       draft,
       entry,
@@ -336,10 +334,13 @@ export class JournalLogic extends Logic<
     }
   }
 
-  /** Tap a mood. The server keeps it at once, also before the day is saved. */
+  /** Tap a mood. Creates the day's entry when none exists, or updates the mood on it. */
   async toggleMood({ moodId }: { moodId: string }): Promise<void> {
-    const { selectedDate: logicalDate, draft } = this.state;
-    if (!this.canChangeSelection([MOOD_KEY]) || draft.moodId === moodId) {
+    const { selectedDate: logicalDate, draft, entry } = this.state;
+    if (
+      !this.canChangeSelection([MOOD_KEY]) ||
+      (draft.moodId === moodId && entry !== null)
+    ) {
       return;
     }
     await this.changeSelection({
@@ -347,9 +348,13 @@ export class JournalLogic extends Logic<
       undo: (current) => ({ ...current, moodId: draft.moodId }),
       failure: "The mood was restored.",
       send: () => this.plugins.selection.chooseMood({ logicalDate, moodId }),
-      apply: (current) => ({
-        draft: current,
-        entry: this.state.entry && { ...this.state.entry, moodId },
+      apply: (current, savedEntry) => ({
+        draft: {
+          ...current,
+          localTime: savedEntry.localTime,
+          version: savedEntry.version,
+        },
+        entry: savedEntry,
       }),
     });
   }
@@ -467,50 +472,6 @@ export class JournalLogic extends Logic<
     this.setState({
       connection: this.offlineOrError(),
       notice: errorNotice(`${outcome.message} ${failure}`),
-    });
-  }
-
-  async saveEntry(): Promise<void> {
-    const { selectedDate: logicalDate, draft } = this.state;
-    const { storage, services } = this.deps;
-    if (!this.canChangeEntry()) {
-      return;
-    }
-    if (this.waitsForTap(WAIT_BEFORE_SAVE)) {
-      return;
-    }
-    if (!draft.moodId) {
-      this.setState({ notice: errorNotice(PICK_MOOD) });
-      return;
-    }
-    if (!services.device.isOnline()) {
-      this.setState({
-        notice: errorNotice(OFFLINE_SAVE),
-        connection: "offline",
-      });
-      return;
-    }
-    this.localMutationEpoch += 1;
-    this.setState({ connection: "checking", notice: null });
-    const { entryActions } = this.plugins;
-    const entry = await entryActions.save({ logicalDate, draft });
-    if (!entry) {
-      this.setState({
-        connection: this.offlineOrError(),
-        notice: errorNotice(`${entryActions.state.saveError} Try again.`),
-      });
-      return;
-    }
-    storage.days.clearDraft({ logicalDate });
-    this.hasLocalDraft = false;
-    this.setState({
-      entry,
-      draft: draftFromEntry(entry),
-      connection: "online",
-      notice: {
-        kind: "success",
-        text: `Saved ${formatLogicalDate({ date: logicalDate, style: "short" })}.`,
-      },
     });
   }
 

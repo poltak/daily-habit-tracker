@@ -21,16 +21,17 @@ import type {
   BackendLogicProps,
   PlanningStorage,
 } from "../../core/logic/types.js";
-import type { EntryPageRows } from "../storage/entry-read-storage.js";
-import type { ActivitySelectionRow, EntryWrite } from "../storage/types.js";
-import { applySelections, toDayState, toEntry } from "../utils/day-rows.js";
+import type { EntryRow } from "../storage/types.js";
+import {
+  buildEntryWrite,
+  toDayState,
+  toEffectiveDays,
+  toEntries,
+} from "../utils/day-rows.js";
 import type { DayInput, EntryInput } from "../utils/entry-input.js";
 import { planDaySave } from "../utils/plan-day-save.js";
 
 type DaysProps = BackendLogicProps<"days", "clock"> & BackendAtomicProps;
-
-/** The time an entry has when the save names none. */
-const DEFAULT_LOCAL_TIME = "23:00";
 
 /** The bounds of a read of the whole journal. */
 const EARLIEST_DATE = "0001-01-01";
@@ -49,32 +50,6 @@ function versionConflict(): AppError {
 
 function idOf(map: ReadonlyMap<string, string>, sourceId: string): string {
   return map.get(sourceId) ?? sourceId;
-}
-
-function toEntries(page: EntryPageRows): Entry[] {
-  const linksOf = new Map<string, string[]>();
-  for (const link of page.links) {
-    linksOf.set(link.entryId, [
-      ...(linksOf.get(link.entryId) ?? []),
-      link.activityId,
-    ]);
-  }
-  return page.entries.map((row) => {
-    const activityIds = applySelections({
-      saved: linksOf.get(row.id) ?? [],
-      selections: page.selections.filter(
-        (selection) => selection.logicalDate === row.logicalDate,
-      ),
-    });
-    return toEntry({
-      row,
-      activityIds: [...activityIds],
-      completedGoalIds: page.completions
-        .filter((completion) => completion.logicalDate === row.logicalDate)
-        .map((completion) => completion.goalId),
-      moodId: row.effectiveMoodId,
-    });
-  });
 }
 
 export interface SelectionResult {
@@ -169,34 +144,12 @@ export class DaysLogic extends Logic<DaysProps, Record<string, never>> {
     if (!isLogicalDate(startDate) || !isLogicalDate(endDate)) {
       throw invalid("Choose a valid date.");
     }
-    const rows = await this.deps.storage.days.readEffectiveDayRows({
-      startDate,
-      endDate,
-    });
-    const linksOf = new Map<string, string[]>();
-    for (const link of rows.links) {
-      linksOf.set(link.entryId, [
-        ...(linksOf.get(link.entryId) ?? []),
-        link.activityId,
-      ]);
-    }
-    const selectionsOf = new Map<string, ActivitySelectionRow[]>();
-    for (const selection of rows.selections) {
-      selectionsOf.set(selection.logicalDate, [
-        ...(selectionsOf.get(selection.logicalDate) ?? []),
-        selection,
-      ]);
-    }
-    return rows.entries.map((row) => ({
-      logicalDate: row.logicalDate,
-      moodId: row.effectiveMoodId,
-      activityIds: [
-        ...applySelections({
-          saved: linksOf.get(row.id) ?? [],
-          selections: selectionsOf.get(row.logicalDate) ?? [],
-        }),
-      ],
-    }));
+    return toEffectiveDays(
+      await this.deps.storage.days.readEffectiveDayRows({
+        startDate,
+        endDate,
+      }),
+    );
   }
 
   /** The day as the owner sees it. The entry is `null` for a day without one. */
@@ -291,29 +244,58 @@ export class DaysLogic extends Logic<DaysProps, Record<string, never>> {
         version: existing.version,
         timestamp,
       }),
+      ...planning.days.planClearSelectionsOfDeletedEntry({ logicalDate }),
     ]);
     if (deletion.changes === 0) {
       throw versionConflict();
     }
   }
 
-  /** The owner taps a mood. It stays until the day is saved. */
+  /**
+   * The owner taps a mood. When the day has no entry yet, this creates the
+   * entry with the mood and any tapped activities; otherwise it updates the
+   * mood selection on top of the entry.
+   */
   async setMood({
     logicalDate,
     moodId,
   }: {
     logicalDate: string;
     moodId: string;
-  }): Promise<{ logicalDate: string; moodId: string }> {
+  }): Promise<{
+    selection: { logicalDate: string; moodId: string };
+    entry: Entry;
+  }> {
     this.requireStartedDate(logicalDate);
-    if (!(await this.deps.storage.days.moodExists({ id: moodId }))) {
+    const { storage } = this.deps;
+    const [exists, persisted] = await Promise.all([
+      storage.days.moodExists({ id: moodId }),
+      storage.days.findEntryRow({ logicalDate }),
+    ]);
+    if (!exists) {
       throw invalid("Choose one of the five moods.");
     }
     const timestamp = this.timestamp();
-    await this.deps.atomic((planning) => [
-      planning.days.planUpsertMoodSelection({ logicalDate, moodId, timestamp }),
-    ]);
-    return { logicalDate, moodId };
+    if (persisted && !persisted.deletedAt) {
+      await this.deps.atomic((planning) => [
+        planning.days.planUpsertMoodSelection({
+          logicalDate,
+          moodId,
+          timestamp,
+        }),
+      ]);
+    } else {
+      await this.createEntryFromMood({
+        logicalDate,
+        moodId,
+        persisted,
+        timestamp,
+      });
+    }
+    return {
+      selection: { logicalDate, moodId },
+      entry: await this.readSavedEntry({ logicalDate }),
+    };
   }
 
   /**
@@ -535,6 +517,60 @@ export class DaysLogic extends Logic<DaysProps, Record<string, never>> {
     }
   }
 
+  private async createEntryFromMood({
+    logicalDate,
+    moodId,
+    persisted,
+    timestamp,
+  }: {
+    logicalDate: string;
+    moodId: string;
+    persisted: EntryRow | undefined;
+    timestamp: string;
+  }): Promise<void> {
+    const write = buildEntryWrite({
+      logicalDate,
+      input: { moodId },
+      persisted,
+      timestamp,
+    });
+    const entryId = write.id;
+    try {
+      await this.deps.atomic((planning) => [
+        planning.days.planClearMoodSelection({ logicalDate }),
+        planning.days.planUpsertEntry(write),
+        planning.days.planDeleteEntryActivities({ entryId }),
+        planning.days.planInsertEntryActivities({
+          entryId,
+          logicalDate,
+          activityIds: [],
+        }),
+        planning.days.planLinkCompletionsToEntry({
+          logicalDate,
+          entryId,
+          timestamp,
+        }),
+        ...planning.days.planClearSelections({ logicalDate }),
+      ]);
+    } catch (error) {
+      if (!this.deps.storage.days.isVersionConflict(error)) {
+        throw error;
+      }
+      // Another device created the entry while this tap ran, so keep the mood on top of it.
+      const latest = await this.deps.storage.days.findEntryRow({ logicalDate });
+      if (!latest || latest.deletedAt) {
+        throw versionConflict();
+      }
+      await this.deps.atomic((planning) => [
+        planning.days.planUpsertMoodSelection({
+          logicalDate,
+          moodId,
+          timestamp,
+        }),
+      ]);
+    }
+  }
+
   private async readSavedEntry({
     logicalDate,
   }: {
@@ -576,25 +612,13 @@ export class DaysLogic extends Logic<DaysProps, Record<string, never>> {
       throw versionConflict();
     }
     const timestamp = this.timestamp();
-    const entryId = persisted?.id ?? `entry-${crypto.randomUUID()}`;
-    const write: EntryWrite = {
-      id: entryId,
+    const write = buildEntryWrite({
       logicalDate,
-      localTime: input.localTime ?? existing?.localTime ?? DEFAULT_LOCAL_TIME,
-      timezone: input.timezone ?? existing?.timezone ?? "",
-      timezoneOffsetMinutes:
-        input.timezoneOffsetMinutes ?? existing?.timezoneOffsetMinutes ?? null,
-      moodId: input.moodId,
-      legacyNoteTitle:
-        input.legacyNoteTitle ?? existing?.legacyNoteTitle ?? null,
-      legacyNote: input.legacyNote ?? existing?.legacyNote ?? null,
-      createdAt: existing?.createdAt ?? timestamp,
-      updatedAt: timestamp,
-      replaces: {
-        version: persisted?.version ?? 0,
-        deletedAt: persisted?.deletedAt ?? null,
-      },
-    };
+      input,
+      persisted,
+      timestamp,
+    });
+    const entryId = write.id;
     try {
       await atomic((planning) => [
         ...before(planning),

@@ -336,7 +336,6 @@ button:disabled { cursor: wait; opacity: .6; }
 
 .primary-button, .secondary-button, .ghost-button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 46px; padding: 11px 20px; border: 0; border-radius: 999px; font-size: 14px; font-weight: 650; white-space: nowrap; }
 .primary-button { background: var(--accent); color: var(--ink-inverse); }
-.primary-button.is-saved:disabled { cursor: default; }
 .secondary-button { background: var(--surface-muted); color: var(--ink); }
 .ghost-button { background: color-mix(in srgb, currentColor 10%, transparent); color: var(--ink); }
 .ghost-button.danger { color: var(--danger-soft); }

@@ -8,31 +8,30 @@ const SLEEP = { group: "Health", name: "Sleep" };
 const MUSIC = { group: "Leisure", name: "Music" };
 
 test.describe("log a day", () => {
-  test("should save the mood, the activities, and the goals of today", async ({
+  test("should auto-save the entry once a mood is picked, keeping earlier activities", async ({
     page,
   }) => {
     const log = new LogPageObject(page);
     await log.goto();
     const today = await log.currentDate();
     await expect(log.heading).toHaveText("How was your day?");
-    await expect(log.saveTitle).toHaveText("Ready to save your day?");
+    await expect(log.saveTitle).toHaveText("Pick a mood to log this day");
+    await expect(log.deleteButton).toBeHidden();
     await expect(
       log.saveDetail(`${LogPageObject.friendlyDate(today)} · 0 activities`),
     ).toBeVisible();
 
-    await log.chooseMood("Good");
     await log.toggleActivity(WALK);
     await log.toggleActivity(MUSIC);
     await expect(log.selectedCount("2 selected")).toBeVisible();
     await expect(log.selectedActivity("Walk")).toBeVisible();
     await expect(log.selectedActivity("Music")).toBeVisible();
-    await log.save();
+    await expect(log.saveTitle).toHaveText("Pick a mood to log this day");
+    await expect(log.deleteButton).toBeHidden();
 
-    await expect(
-      log.notice(`Saved ${LogPageObject.shortDate(today)}.`),
-    ).toBeVisible();
+    await log.chooseMood("Good");
+
     await expect(log.saveTitle).toHaveText("Your entry is saved");
-    await expect(log.savedButton).toBeDisabled();
     await expect(log.deleteButton).toBeVisible();
     await expect(
       log.saveDetail(`${LogPageObject.friendlyDate(today)} · 2 activities`),
@@ -50,44 +49,33 @@ test.describe("log a day", () => {
     await expect(log.chosenMood("Good")).toBeHidden();
     await expect(log.selectedActivity("Walk")).toBeVisible();
     await expect(log.selectedActivity("Music")).toBeVisible();
-    await expect(log.savedButton).toBeVisible();
+    await expect(log.deleteButton).toBeVisible();
     await expect(log.saveTitle).toHaveText("Your entry is saved");
   });
 
-  test("should refuse to save a day with no mood", async ({ page }) => {
-    const log = new LogPageObject(page);
-    await log.goto();
-    await log.toggleActivity(WALK);
-    await log.selectedActivity("Walk").waitFor();
-
-    await log.saveButton.click();
-
-    await expect(
-      log.notice("Pick the mood that best sums up the day."),
-    ).toBeVisible();
-    await expect(log.saveTitle).toHaveText("Ready to save your day?");
-    await expect(log.saveButton).toBeEnabled();
-    await log.chooseMood("Rad");
-    await log.save();
-    await expect(log.saveTitle).toHaveText("Your entry is saved");
-  });
-
-  test("should keep a choice at once, also before the day is saved", async ({
+  test("should keep an activity tap before a mood is chosen, then save when a mood is picked", async ({
     page,
   }) => {
     const log = new LogPageObject(page);
     await log.goto();
-    await log.chooseMood("Bad");
     await log.toggleActivity(GYM);
     await log.selectedActivity("Gym").waitFor();
 
     await log.goto();
 
-    await expect(log.chosenMood("Bad")).toBeVisible();
     await expect(log.selectedActivity("Gym")).toBeVisible();
     await expect(log.doneGoalSwitch("Move your body")).toBeVisible();
-    await expect(log.saveTitle).toHaveText("Ready to save your day?");
-    await expect(log.saveButton).toBeEnabled();
+    await expect(log.saveTitle).toHaveText("Pick a mood to log this day");
+    await expect(log.deleteButton).toBeHidden();
+
+    await log.chooseMood("Rad");
+    await expect(log.saveTitle).toHaveText("Your entry is saved");
+    await expect(log.deleteButton).toBeVisible();
+
+    await log.goto();
+    await expect(log.chosenMood("Rad")).toBeVisible();
+    await expect(log.selectedActivity("Gym")).toBeVisible();
+    await expect(log.saveTitle).toHaveText("Your entry is saved");
   });
 
   test("should keep activities that the owner taps one after the other without waiting", async ({
@@ -114,7 +102,7 @@ test.describe("log a day", () => {
     await log.deleteEntry();
 
     await expect(log.notice("Entry deleted.")).toBeVisible();
-    await expect(log.saveTitle).toHaveText("Ready to save your day?");
+    await expect(log.saveTitle).toHaveText("Pick a mood to log this day");
     await expect(log.chosenMood("Rad")).toBeHidden();
     await log.goto();
     await expect(log.chosenMood("Rad")).toBeHidden();
@@ -139,5 +127,24 @@ test.describe("log a day", () => {
     );
     await expect(log.saveTitle).toHaveText("Your entry is saved");
     await expect(log.chosenMood("Rad")).toBeVisible();
+  });
+
+  test("should show a back to top button after scrolling down on mobile and return to the top", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 700 });
+    const log = new LogPageObject(page);
+    await log.goto();
+    await expect(log.backToTopButton).toBeHidden();
+
+    await log.openGroup(WALK);
+    await log.openGroup(MUSIC);
+    await log.saveTitle.scrollIntoViewIfNeeded();
+
+    await expect(log.backToTopButton).toBeVisible();
+    await log.backToTopButton.click();
+
+    await expect(log.backToTopButton).toBeHidden();
+    await expect(log.heading).toBeInViewport();
   });
 });

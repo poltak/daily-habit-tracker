@@ -20,7 +20,7 @@ function setupTest(params: LogicTestParams = {}) {
 }
 
 describe("JournalLogic tapping a mood", () => {
-  it("should keep the mood on the server at once, before the day is saved", async () => {
+  it("should create the entry at once when the day has none", async () => {
     const app = await setupTest();
     const { backend, frontend, logic, transport } = app;
     const today = todayOf(app);
@@ -36,7 +36,7 @@ describe("JournalLogic tapping a mood", () => {
     expect(frontend.services.device.leaveWarning).toEqual(true);
     await held.reached;
     expect(
-      await backend.db.selectFrom("dayMoodSelections").selectAll().execute(),
+      await backend.db.selectFrom("entries").selectAll().execute(),
     ).toEqual([]);
     held.release();
     await tapP;
@@ -44,16 +44,24 @@ describe("JournalLogic tapping a mood", () => {
     expect(logic.plugins.selection.state.pendingKeys).toEqual([]);
     expect(frontend.services.device.leaveWarning).toEqual(false);
     expect(logic.state).toMatchObject({ connection: "online", notice: null });
-    expect(logic.state.draft.moodId).toEqual("mood-good");
+    expect(logic.state.entry).toMatchObject({
+      logicalDate: today,
+      moodId: "mood-good",
+      version: 1,
+    });
+    expect(logic.state.draft).toMatchObject({
+      moodId: "mood-good",
+      version: 1,
+    });
     expect(frontend.browserStorage.getItem(draftKey(today))).toEqual(null);
     expect(
       await backend.db
-        .selectFrom("dayMoodSelections")
-        .select(["logicalDate", "moodId"])
+        .selectFrom("entries")
+        .select(["logicalDate", "moodId", "version"])
         .execute(),
-    ).toEqual([{ logicalDate: today, moodId: "mood-good" }]);
+    ).toEqual([{ logicalDate: today, moodId: "mood-good", version: 1 }]);
     expect(
-      await backend.db.selectFrom("entries").selectAll().execute(),
+      await backend.db.selectFrom("dayMoodSelections").selectAll().execute(),
     ).toEqual([]);
   });
 
@@ -97,11 +105,11 @@ describe("JournalLogic tapping a mood", () => {
       null,
     );
     expect(
-      await backend.db
-        .selectFrom("dayMoodSelections")
-        .select("moodId")
-        .execute(),
+      await backend.db.selectFrom("entries").select("moodId").execute(),
     ).toEqual([{ moodId: "mood-good" }]);
+    expect(
+      await backend.db.selectFrom("dayMoodSelections").selectAll().execute(),
+    ).toEqual([]);
   });
 
   it("should refuse a mood that was deleted, and put the previous mood back", async () => {
@@ -147,7 +155,11 @@ describe("JournalLogic tapping a mood", () => {
     await logic.chooseDate({ logicalDate: earlier });
 
     expect(logic.state.draft.moodId).toEqual("mood-meh");
-    expect(logic.state.entry).toEqual(null);
+    expect(logic.state.entry).toMatchObject({
+      logicalDate: earlier,
+      moodId: "mood-meh",
+      version: 1,
+    });
   });
 
   it("should refuse a second tap on the mood, and a change of the day, while a tap waits", async () => {
@@ -331,8 +343,8 @@ describe("JournalLogic tapping an activity", () => {
       JSON.stringify({
         logicalDate: today,
         draft: {
-          moodId: "mood-meh",
-          activityIds: [],
+          moodId: "",
+          activityIds: ["activity-gym"],
           completedGoalIds: [],
           localTime: "23:00",
         },
@@ -348,6 +360,6 @@ describe("JournalLogic tapping an activity", () => {
     expect(
       JSON.parse(frontend.browserStorage.getItem(draftKey(today)) ?? "{}")
         .draft,
-    ).toMatchObject({ moodId: "mood-meh", activityIds: [] });
+    ).toMatchObject({ moodId: "", activityIds: ["activity-gym"] });
   });
 });

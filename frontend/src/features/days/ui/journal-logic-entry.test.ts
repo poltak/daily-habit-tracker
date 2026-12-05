@@ -18,31 +18,32 @@ function setupTest(params: LogicTestParams = {}) {
 }
 
 async function tapSomething(logic: JournalLogic) {
-  await logic.toggleMood({ moodId: "mood-good" });
   await logic.toggleActivity({ activityId: "activity-gym" });
   await logic.toggleActivity({ activityId: "activity-walk" });
+  await logic.toggleMood({ moodId: "mood-good" });
 }
 
-describe("JournalLogic saving the entry", () => {
-  it("should save the mood and the activities, and take the taps into the entry", async () => {
+describe("JournalLogic auto-saving on mood selection", () => {
+  it("should create the entry when a mood is tapped, taking earlier activity taps into the entry", async () => {
     const app = await setupTest();
     const { backend, frontend, logic, transport } = app;
     const today = todayOf(app);
-    await tapSomething(logic);
+    await logic.toggleActivity({ activityId: "activity-gym" });
+    await logic.toggleActivity({ activityId: "activity-walk" });
+    expect(logic.state.entry).toEqual(null);
     const held = transport.holdNextRequest();
 
-    const saveP = logic.saveEntry();
-    expect(logic.plugins.entryActions.state.saveState).toEqual("running");
-    expect(logic.state.connection).toEqual("checking");
+    const moodP = logic.toggleMood({ moodId: "mood-good" });
+    expect(logic.plugins.selection.state.pendingKeys).toEqual(["mood"]);
     expect(frontend.services.device.leaveWarning).toEqual(true);
     await held.reached;
     expect(
       await backend.db.selectFrom("entries").selectAll().execute(),
     ).toEqual([]);
     held.release();
-    await saveP;
+    await moodP;
 
-    expect(logic.plugins.entryActions.state.saveState).toEqual("success");
+    expect(logic.plugins.selection.state.pendingKeys).toEqual([]);
     expect(frontend.services.device.leaveWarning).toEqual(false);
     expect(logic.state.entry).toMatchObject({
       logicalDate: today,
@@ -59,8 +60,7 @@ describe("JournalLogic saving the entry", () => {
       moodId: "mood-good",
     });
     expect(logic.state.connection).toEqual("online");
-    expect(logic.state.notice?.kind).toEqual("success");
-    expect(logic.state.notice?.text).toMatch(/^Saved [A-Z][a-z]{2} \d{1,2}\.$/);
+    expect(logic.state.notice).toEqual(null);
     const [row] = await backend.db.selectFrom("entries").selectAll().execute();
     expect(row).toMatchObject({
       logicalDate: today,
@@ -96,155 +96,45 @@ describe("JournalLogic saving the entry", () => {
     ).toEqual([{ entryId: row?.id }]);
   });
 
-  it("should change the entry of a saved day with the next save", async () => {
+  it("should update the mood selection when the entry already exists", async () => {
     const app = await setupTest();
     const { backend, logic } = app;
     await tapSomething(logic);
-    await logic.saveEntry();
+
     await logic.toggleMood({ moodId: "mood-bad" });
 
     expect(logic.state.entry?.moodId).toEqual("mood-bad");
-    const rowBefore = await backend.db
+    const row = await backend.db
       .selectFrom("entries")
       .select("version")
       .executeTakeFirst();
-    expect(rowBefore?.version).toEqual(1);
-  });
-
-  it("should ask for a mood, and send nothing, when the day has none", async () => {
-    const app = await setupTest();
-    const { backend, logic } = app;
-    await logic.toggleActivity({ activityId: "activity-walk" });
-
-    await logic.saveEntry();
-
-    expect(logic.plugins.entryActions.state.saveState).toEqual("pristine");
-    expect(logic.state.notice).toEqual({
-      kind: "error",
-      text: "Pick the mood that best sums up the day.",
-    });
+    expect(row?.version).toEqual(1);
     expect(
-      await backend.db.selectFrom("entries").selectAll().execute(),
-    ).toEqual([]);
+      await backend.db
+        .selectFrom("dayMoodSelections")
+        .select("moodId")
+        .execute(),
+    ).toEqual([{ moodId: "mood-bad" }]);
   });
 
-  it("should not save while the device is offline, and save after it is back", async () => {
-    const app = await setupTest();
-    const { backend, frontend, logic } = app;
-    await logic.toggleMood({ moodId: "mood-meh" });
-    frontend.services.device.setOnline(false);
-
-    await logic.saveEntry();
-
-    expect(logic.state.notice).toEqual({
-      kind: "error",
-      text: "You’re offline. Reconnect to save this entry.",
-    });
-    expect(logic.state.connection).toEqual("offline");
-    expect(logic.state.entry).toEqual(null);
-    expect(
-      await backend.db.selectFrom("entries").selectAll().execute(),
-    ).toEqual([]);
-    frontend.services.device.setOnline(true);
-
-    await logic.saveEntry();
-
-    expect(logic.state.entry?.moodId).toEqual("mood-meh");
-  });
-
-  it("should keep the form and say so when the save does not reach the server", async () => {
-    const app = await setupTest();
-    const { backend, logic, transport } = app;
-    await logic.toggleMood({ moodId: "mood-meh" });
-    transport.goOffline();
-
-    await logic.saveEntry();
-
-    expect(logic.plugins.entryActions.state.saveState).toEqual("error");
-    expect(logic.state.notice).toEqual({
-      kind: "error",
-      text: "No connection. Check your internet connection and try again. Try again.",
-    });
-    expect(logic.state.connection).toEqual("error");
-    expect(logic.state.entry).toEqual(null);
-    expect(logic.state.draft.moodId).toEqual("mood-meh");
-    expect(
-      await backend.db.selectFrom("entries").selectAll().execute(),
-    ).toEqual([]);
-  });
-
-  it("should refuse a save over an entry that another device changed", async () => {
-    const app = await setupTest({ skipInitialization: true });
-    const { backend, logic } = app;
-    const today = todayOf(app);
-    await saveOnAnotherDevice(app, { logicalDate: today, moodId: "mood-good" });
-    await logic.initialize();
-    await saveOnAnotherDevice(app, {
-      logicalDate: today,
-      moodId: "mood-bad",
-      expectedVersion: 1,
-    });
-    await logic.toggleMood({ moodId: "mood-rad" });
-
-    await logic.saveEntry();
-
-    expect(logic.plugins.entryActions.state.saveState).toEqual("error");
-    expect(logic.state.notice?.text).toEqual(
-      "This entry changed on another device. Try again.",
-    );
-    const row = await backend.db
-      .selectFrom("entries")
-      .select(["moodId", "version"])
-      .executeTakeFirst();
-    expect(row).toEqual({ moodId: "mood-bad", version: 2 });
-  });
-
-  it("should keep one of two saves at the same time, and refuse the other", async () => {
+  it("should keep both taps succeeding when two devices pick a mood on an unsaved day at the same time", async () => {
     const app = await setupTest({ skipInitialization: true });
     const { backend, frontend, logic } = app;
     const second = new JournalLogic(frontend);
-    await saveOnAnotherDevice(app, {
-      logicalDate: todayOf(app),
-      moodId: "mood-good",
-      activityIds: ["activity-walk"],
-    });
     await logic.initialize();
     await second.initialize();
-    await logic.toggleMood({ moodId: "mood-rad" });
-    await second.toggleMood({ moodId: "mood-meh" });
 
-    await Promise.all([logic.saveEntry(), second.saveEntry()]);
+    await Promise.all([
+      logic.toggleMood({ moodId: "mood-rad" }),
+      second.toggleMood({ moodId: "mood-meh" }),
+    ]);
 
-    const states = [logic, second].map(
-      (item) => item.plugins.entryActions.state.saveState,
-    );
-    expect(states.toSorted()).toEqual(["error", "success"]);
-    const winner = states[0] === "success" ? logic : second;
-    const row = await backend.db
-      .selectFrom("entries")
-      .select(["moodId", "version"])
-      .executeTakeFirst();
-    expect(row).toEqual({ moodId: winner.state.entry?.moodId, version: 2 });
+    expect(logic.state.entry).not.toEqual(null);
+    expect(second.state.entry).not.toEqual(null);
+    expect(
+      await backend.db.selectFrom("entries").select("version").execute(),
+    ).toEqual([{ version: 1 }]);
     await second.cleanup();
-  });
-
-  it("should wait for a tap before it saves", async () => {
-    const app = await setupTest();
-    const { logic, transport } = app;
-    await logic.toggleMood({ moodId: "mood-good" });
-    const held = transport.holdNextRequest();
-
-    const tapP = logic.toggleActivity({ activityId: "activity-walk" });
-    await logic.saveEntry();
-    expect(logic.state.notice).toEqual({
-      kind: "info",
-      text: "Wait for the mood, activity, or goal update to finish before saving the entry.",
-    });
-    await held.reached;
-    held.release();
-    await tapP;
-
-    expect(logic.state.entry).toEqual(null);
   });
 
   it("should refuse a day that has not started anywhere, and put the mood back", async () => {
@@ -260,6 +150,10 @@ describe("JournalLogic saving the entry", () => {
       "That day has not started yet. Choose today or an earlier day. The mood was restored.",
     );
     expect(logic.state.draft.moodId).toEqual("");
+    expect(logic.state.entry).toEqual(null);
+    expect(
+      await backend.db.selectFrom("entries").selectAll().execute(),
+    ).toEqual([]);
     expect(
       await backend.db.selectFrom("dayMoodSelections").selectAll().execute(),
     ).toEqual([]);
@@ -267,11 +161,12 @@ describe("JournalLogic saving the entry", () => {
 });
 
 describe("JournalLogic deleting the entry", () => {
-  it("should delete the entry after the owner agrees, and keep its row", async () => {
+  it("should delete the entry after the owner agrees, clear pending taps, and keep its row", async () => {
     const app = await setupTest();
     const { backend, frontend, logic, transport } = app;
-    await tapSomething(logic);
-    await logic.saveEntry();
+    await logic.toggleMood({ moodId: "mood-good" });
+    await logic.toggleActivity({ activityId: "activity-gym" });
+    await logic.toggleMood({ moodId: "mood-rad" });
     const held = transport.holdNextRequest();
 
     const deleteP = logic.deleteEntry();
@@ -309,17 +204,24 @@ describe("JournalLogic deleting the entry", () => {
       .executeTakeFirstOrThrow();
     expect(row.version).toEqual(2);
     expect(row.deletedAt).not.toEqual(null);
+    expect(
+      await backend.db.selectFrom("dayMoodSelections").selectAll().execute(),
+    ).toEqual([]);
+    expect(
+      await backend.db
+        .selectFrom("dayActivitySelections")
+        .selectAll()
+        .execute(),
+    ).toEqual([]);
   });
 
   it("should save the day again after the delete, on the same row", async () => {
     const app = await setupTest();
     const { backend, logic } = app;
     await logic.toggleMood({ moodId: "mood-good" });
-    await logic.saveEntry();
     await logic.deleteEntry();
-    await logic.toggleMood({ moodId: "mood-bad" });
 
-    await logic.saveEntry();
+    await logic.toggleMood({ moodId: "mood-bad" });
 
     expect(logic.state.entry).toMatchObject({ moodId: "mood-bad", version: 3 });
     expect(
@@ -331,7 +233,6 @@ describe("JournalLogic deleting the entry", () => {
     const app = await setupTest();
     const { backend, frontend, logic } = app;
     await logic.toggleMood({ moodId: "mood-good" });
-    await logic.saveEntry();
     frontend.services.dialogs.answerWith(false);
 
     await logic.deleteEntry();
@@ -352,7 +253,6 @@ describe("JournalLogic deleting the entry", () => {
     const app = await setupTest();
     const { frontend, logic } = app;
     await logic.toggleMood({ moodId: "mood-good" });
-    await logic.saveEntry();
     frontend.services.device.setOnline(false);
 
     await logic.deleteEntry();

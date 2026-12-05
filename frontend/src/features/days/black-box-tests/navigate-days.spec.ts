@@ -71,7 +71,7 @@ test.describe("move between days", () => {
       activities: [{ group: "Health", name: "Walk" }],
     });
     await log.goToPreviousDay();
-    await expect(log.saveTitle).toHaveText("Ready to save your day?");
+    await expect(log.saveTitle).toHaveText("Pick a mood to log this day");
     await expect(log.chosenMood("Good")).toBeHidden();
     await log.logDay({ mood: "Bad" });
 
@@ -84,7 +84,7 @@ test.describe("move between days", () => {
     await expect(log.saveTitle).toHaveText("Your entry is saved");
   });
 
-  test("should keep a mood that the owner chose on an earlier day before the entry is saved", async ({
+  test("should save an earlier day as soon as the owner picks a mood", async ({
     page,
   }) => {
     const log = new LogPageObject(page);
@@ -97,7 +97,7 @@ test.describe("move between days", () => {
     await log.goToDay(earlier);
 
     await expect(log.chosenMood("Meh")).toBeVisible();
-    await expect(log.saveTitle).toHaveText("Ready to save your day?");
+    await expect(log.saveTitle).toHaveText("Your entry is saved");
   });
 
   test("should open today again after a reload of an earlier day", async ({

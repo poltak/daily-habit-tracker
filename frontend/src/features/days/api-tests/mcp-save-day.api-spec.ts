@@ -48,7 +48,7 @@ test.describe("save a day through MCP", () => {
     await expect(log.selectedActivity("Gym")).toBeVisible();
     await expect(log.selectedActivity("Walk")).toBeVisible();
     await expect(log.doneGoalSwitch("Move your body")).toBeVisible();
-    await expect(log.savedButton).toBeVisible();
+    await expect(log.saveTitle).toHaveText("Your entry is saved");
   });
 
   test("should complete a goal with no activity when the agent names it", async ({

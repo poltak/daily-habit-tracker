@@ -97,7 +97,7 @@
 
 @media (hover: hover) {
   .primary-button:hover:not(:disabled) { background: var(--accent-hover); }
-  .save-bar .primary-button:hover:not(:disabled) { background: var(--brand-strong); }
+  .scroll-top-button:hover { background: var(--accent-hover); }
   .secondary-button:hover:not(:disabled) { background: var(--surface-raised); }
   .back-button:hover, .tiny-button:hover:not(:disabled), .topbar-date-switcher button:hover, .topbar-actions button:hover { background: color-mix(in srgb, var(--ink) 8%, transparent); color: var(--ink); }
   .tiny-button.danger:hover:not(:disabled) { background: var(--surface-error); color: var(--danger); }
@@ -124,7 +124,7 @@
   .calendar-day { border-radius: 18px; font-size: 13px; }
   .calendar-mood-emoji { width: 30px; }
   .goal-calendar-grid .calendar-day, .goal-calendar-grid .calendar-blank { height: 54px; border-radius: 16px; }
-  .save-bar { padding: 22px 22px 22px 28px; }
+  .save-bar { padding: 16px 20px 16px 24px; }
   .icon-picker-backdrop { place-items: center; padding: 20px; }
   .icon-picker { max-height: min(88vh, 780px); border-radius: 28px; }
   .icon-picker-grid { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); }
@@ -152,16 +152,17 @@
   .nav-footer { display: flex; align-items: center; gap: 10px; margin-top: auto; padding: 18px 16px 6px; border-top: 1px solid var(--line); color: var(--muted); font-family: var(--font-display); font-size: 14px; font-style: italic; line-height: 1.45; }
   .nav-footer > .material-symbols-rounded { color: var(--brand-strong); font-size: 26px; }
   .loading-panels { display: grid; grid-template-columns: 5fr 7fr; gap: 20px; }
+  .scroll-top-button { right: 24px; bottom: 24px; }
 }
 
 @media (min-width: 1100px) {
-  .log-form { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); grid-template-areas: "hero hero" "notice notice" "mood activities" "goals activities" ". activities"; gap: 0 20px; align-items: start; }
+  .log-form { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); grid-template-areas: "hero hero" "notice notice" "side activities"; gap: 0 20px; align-items: start; }
   .log-form > * { grid-column: 1 / -1; }
   .log-form > .hero-card { grid-area: hero; }
   .log-form > .notice { grid-area: notice; margin-bottom: 4px; }
-  .log-form > .mood-panel { grid-area: mood; }
-  .log-form > .goals-panel { grid-area: goals; }
+  .log-form > .log-side { grid-area: side; position: sticky; top: 20px; }
   .log-form > .activities-panel { grid-area: activities; }
+  .scroll-top-button { display: none; }
   .goal-detail-page { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 20px; align-items: start; }
   .goal-detail-page > .page-intro, .goal-detail-page > .goal-week-history { grid-column: 1 / -1; }
 }
@@ -179,8 +180,6 @@
 @media (max-width: 620px) {
   .theme-option-copy small { display: none; }
   .theme-preview { height: 70px; }
-  .save-actions { width: 100%; }
-  .save-actions .primary-button { flex: 1; }
   .inline-form.stacked-mobile { flex-direction: column; }
   .management-row { flex-wrap: wrap; }
   .management-row:has(> .tiny-select) .management-copy { flex-basis: 96px; }

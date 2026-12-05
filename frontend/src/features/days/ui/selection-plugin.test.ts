@@ -27,15 +27,18 @@ describe("SelectionPlugin tests", () => {
     held.release();
     const outcome = await tapP;
 
-    expect(outcome).toEqual({ ok: true, result: undefined });
+    expect(outcome).toMatchObject({
+      ok: true,
+      result: { logicalDate: today, moodId: "mood-bad", version: 1 },
+    });
     expect(logic.isRunning).toEqual(false);
     expect(logic.state.pendingKeys).toEqual([]);
     expect(
-      await backend.db
-        .selectFrom("dayMoodSelections")
-        .select("moodId")
-        .execute(),
+      await backend.db.selectFrom("entries").select("moodId").execute(),
     ).toEqual([{ moodId: "mood-bad" }]);
+    expect(
+      await backend.db.selectFrom("dayMoodSelections").selectAll().execute(),
+    ).toEqual([]);
   });
 
   it("should give the message when the server refuses a mood", async () => {
@@ -156,10 +159,7 @@ describe("SelectionPlugin tests", () => {
     expect(outcomes.map((outcome) => outcome.ok)).toEqual([true, true]);
     expect(logic.isRunning).toEqual(false);
     expect(
-      await backend.db
-        .selectFrom("dayMoodSelections")
-        .select("moodId")
-        .execute(),
+      await backend.db.selectFrom("entries").select("moodId").execute(),
     ).toEqual([{ moodId: "mood-bad" }]);
     expect(
       await backend.db.selectFrom("goalCompletions").select("goalId").execute(),

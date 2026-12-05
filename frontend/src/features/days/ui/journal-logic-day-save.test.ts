@@ -75,6 +75,7 @@ describe("JournalLogic showing a day that was saved as a whole", () => {
     const { backend, logic } = app;
     const date = todayOf(app);
     await logic.toggleMood({ moodId: "mood-rad" });
+    await logic.toggleMood({ moodId: "mood-good" });
     await logic.toggleActivity({ activityId: "activity-gym" });
 
     await backend.logic.days.saveDay({
@@ -82,7 +83,7 @@ describe("JournalLogic showing a day that was saved as a whole", () => {
       input: {
         moodId: "mood-bad",
         activityIds: ["activity-walk"],
-        expectedVersion: 0,
+        expectedVersion: 1,
       },
     });
     await logic.chooseDate({ logicalDate: daysAgo(app, 1) });

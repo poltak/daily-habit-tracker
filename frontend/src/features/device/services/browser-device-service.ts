@@ -25,8 +25,26 @@ export class BrowserDeviceService implements DeviceServiceInterface {
     };
   }
 
-  scrollToTop(): void {
-    window.scrollTo(0, 0);
+  scrollY(): number {
+    return window.scrollY;
+  }
+
+  listenScroll(listener: () => void): Unsubscribe {
+    window.addEventListener("scroll", listener, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", listener);
+    };
+  }
+
+  scrollToTop(options?: { smooth?: boolean }): void {
+    const reduceMotion =
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (options?.smooth && !reduceMotion) {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    } else {
+      window.scrollTo(0, 0);
+    }
   }
 
   setLeaveWarning(active: boolean): void {

@@ -26,23 +26,21 @@ test.describe("a lost connection", () => {
     await expect(navigation.connection).toHaveText(/online/);
   });
 
-  test("should not save a day while offline, and save it after the connection returns", async ({
+  test("should not create an entry while offline, and save it after the connection returns", async ({
     page,
     context,
   }) => {
     const log = new LogPageObject(page);
     await log.goto();
-    await log.chooseMood("Meh");
 
     await context.setOffline(true);
-    await log.saveButton.click();
+    await log.mood("Meh").click();
 
-    await expect(
-      log.notice("You’re offline. Reconnect to save this entry."),
-    ).toBeVisible();
-    await expect(log.saveTitle).toHaveText("Ready to save your day?");
+    await expect(log.notice("The mood was restored.")).toBeVisible();
+    await expect(log.chosenMood("Meh")).toBeHidden();
+    await expect(log.saveTitle).toHaveText("Pick a mood to log this day");
     await context.setOffline(false);
-    await log.save();
+    await log.chooseMood("Meh");
     await expect(log.saveTitle).toHaveText("Your entry is saved");
   });
 

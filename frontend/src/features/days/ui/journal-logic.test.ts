@@ -129,11 +129,18 @@ describe("JournalLogic opening the journal", () => {
 
     expect(logic.state.selectedDate).toEqual(earlier);
     expect(logic.state.loadedDate).toEqual(earlier);
-    expect(logic.state.entry).toEqual(null);
+    expect(logic.state.entry).toMatchObject({
+      logicalDate: earlier,
+      moodId: "mood-meh",
+      activityIds: ["activity-walk"],
+      localTime: "21:30",
+      version: 1,
+    });
     expect(logic.state.draft).toMatchObject({
       moodId: "mood-meh",
       activityIds: ["activity-walk"],
       localTime: "21:30",
+      version: 1,
     });
   });
 
