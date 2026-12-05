@@ -1,6 +1,6 @@
 import { defineConfig, devices } from "@playwright/test";
 /**
- * The black-box tests run on the app in `backend/` and `frontend/`, as one
+ * The black-box tests run on the app in `server/` and `client/`, as one
  * Worker that serves the API and the built frontend on one origin. See
  * `scripts/black-box-next.mjs`.
  */

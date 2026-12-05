@@ -1,6 +1,6 @@
 // `pnpm run dev`: the Worker on the local D1, and the Vite dev server in front
 // of it. The browser uses the Vite origin only, and Vite proxies the routes of
-// the Worker (see frontend/vite.config.ts). The D1 state stays in
+// the Worker (see client/vite.config.ts). The D1 state stays in
 // `.wrangler/state/` between runs. Neither process touches a Cloudflare resource.
 import { spawn, execFileSync } from "node:child_process";
 import { existsSync, mkdirSync } from "node:fs";

@@ -15,7 +15,6 @@ import { FakeThemeService } from "../../settings/services/fake-theme-service.js"
 import { SettingsStorage } from "../../settings/storage/settings-storage.js";
 import { FakeTimerService } from "../../timers/services/fake-timer-service.js";
 import { SoftPasskeyService } from "../../auth/services/soft-passkey-service.js";
-import type { ApiWriteEvent } from "../../api/client/write-events.js";
 import type { ApiChangeEvent } from "../../api/client/change-events.js";
 import { FakeClipboardService } from "../../clipboard/services/fake-clipboard-service.js";
 import { FakeWindowFocusService } from "../../window-focus/services/fake-window-focus-service.js";
@@ -92,7 +91,6 @@ export function createApp({
     catalogEvents: new EventEmitter<CatalogEvent>(),
     navigationLockEvents: new EventEmitter<NavigationLockEvent>(),
     pageNoticeEvents: new EventEmitter<PageNoticeEvent>(),
-    apiWriteEvents,
     apiChangeEvents,
     api: createApiClient({
       fetch,

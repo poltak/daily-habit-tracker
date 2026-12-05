@@ -125,7 +125,7 @@ export class NodeSqliteD1 implements D1Binding {
   }
 
   /**
-   * Run each file of `backend/migrations` in the order of its name, as
+   * Run each file of `server/migrations` in the order of its name, as
    * `wrangler d1 migrations apply` does. The old files hold
    * `--> statement-breakpoint` lines. Those are SQL comments, so SQLite reads
    * the whole file, as D1 does.

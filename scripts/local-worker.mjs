@@ -19,7 +19,7 @@ const wranglerEnv = {
   WRANGLER_LOG_PATH: path.join(root, ".wrangler", "logs"),
 };
 
-/** Make an empty database in `persistTo`, with each file of `backend/migrations`. */
+/** Make an empty database in `persistTo`, with each file of `server/migrations`. */
 export function prepareState({ persistTo }) {
   rmSync(persistTo, { recursive: true, force: true });
   execFileSync(

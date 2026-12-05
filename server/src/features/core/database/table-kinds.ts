@@ -12,7 +12,7 @@ export interface BaseTable {
 
 /**
  * The tables of the old app. Production data holds them, and D1 tracks a
- * migration by its name, so they keep their own columns: `backend/migrations`
+ * migration by its name, so they keep their own columns: `server/migrations`
  * holds the SQL of the old app under its old names. Do not add a new table
  * here. Give it the columns of `BaseTable`, in a migration from `0011` up.
  */

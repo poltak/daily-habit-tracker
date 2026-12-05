@@ -1,7 +1,7 @@
 import type { Selectable } from "kysely";
 
 /**
- * These tables come from the old app (`backend/migrations/0010`), and they
+ * These tables come from the old app (`server/migrations/0010`), and they
  * keep its columns, so the owner's passkeys, sessions and connected apps keep
  * working.
  */

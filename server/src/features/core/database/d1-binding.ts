@@ -2,7 +2,7 @@
  * The part of a Cloudflare D1 binding that this app uses. The dialect and
  * `atomic` depend on this shape, and not on a Cloudflare type, so that the test
  * root can give them the `node:sqlite` wrapper with the same shape. The public
- * type of `backend/testing` then also needs no Cloudflare type.
+ * type of `server/testing` then also needs no Cloudflare type.
  */
 export interface D1Outcome {
   results?: unknown[];

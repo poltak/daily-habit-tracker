@@ -19,7 +19,7 @@ lint rules and checks for them.
   versions.
 - **Daymark keeps the stylesheet of its production app.** The pages must look
   the same as before the port, so the old CSS is in
-  `frontend/src/features/core/ui/styles/` without change (see
+  `client/src/features/core/ui/styles/` without change (see
   [decisions](decisions.md)). No page, no `main.tsx` import and no CSS of the
   app uses the kit, and `vite.config.ts` has no Tailwind plugin. The built
   stylesheet is the same as before.

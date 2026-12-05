@@ -26,13 +26,10 @@ import { BrowserThemeService } from "../../settings/services/browser-theme-servi
 import { SettingsStorage } from "../../settings/storage/settings-storage.js";
 import { BrowserTimerService } from "../../timers/services/browser-timer-service.js";
 import { BrowserPasskeyService } from "../../auth/services/browser-passkey-service.js";
-import type { ApiWriteEvent } from "../../api/client/write-events.js";
 import type { ApiChangeEvent } from "../../api/client/change-events.js";
 import { BrowserClipboardService } from "../../clipboard/services/browser-clipboard-service.js";
 import { BrowserWindowFocusService } from "../../window-focus/services/browser-window-focus-service.js";
 import { BrowserWindowScrollService } from "../../window-scroll/services/browser-window-scroll-service.js";
-import type { BrowserKeyValueStore } from "../storage/types.js";
-import { BrowserColorSchemeService } from "../../color-scheme/services/browser-color-scheme-service.js";
 import { BrowserErrorCaptureService } from "../services/browser-error-capture-service.js";
 
 interface LiveAppProps extends ApiClientProps {
@@ -46,12 +43,15 @@ export function createApp({
   browserStorage,
   ...apiProps
 }: LiveAppProps): App {
+  const errorCapture = new BrowserErrorCaptureService();
+  errorCapture.start();
   const storage: FrontendStorage = {
     days: new DaysStorage({ store: browserStorage }),
     settings: new SettingsStorage({ store: browserStorage }),
   };
   const logger = new ConsoleLoggerService({ minLevel: logLevel });
   const services: FrontendServices = {
+    errorCapture,
     logger,
     clock: new BrowserClockService(),
     device: new BrowserDeviceService(),
@@ -76,10 +76,10 @@ export function createApp({
     catalogEvents: new EventEmitter<CatalogEvent>(),
     navigationLockEvents: new EventEmitter<NavigationLockEvent>(),
     pageNoticeEvents: new EventEmitter<PageNoticeEvent>(),
-    apiWriteEvents,
     apiChangeEvents,
     api: createApiClient({
       ...apiProps,
+      errorCapture,
       onSessionRejected: () =>
         apiAccessEvents.emitDetached({ type: "sessionRejected" }),
       onChanges: (event) => apiChangeEvents.emitDetached(event),

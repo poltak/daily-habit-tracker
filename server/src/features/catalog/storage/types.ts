@@ -1,7 +1,7 @@
 import type { Generated, Selectable } from "kysely";
 
 /**
- * These tables come from the old app (`backend/migrations/0000` and later),
+ * These tables come from the old app (`server/migrations/0000` and later),
  * and they keep its columns. A time is the text that `CURRENT_TIMESTAMP` or
  * `toISOString()` writes.
  */

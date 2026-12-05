@@ -1,7 +1,7 @@
 import type { Generated, Selectable } from "kysely";
 
 /**
- * This table comes from the old app (`backend/migrations/0000`), and it keeps
+ * This table comes from the old app (`server/migrations/0000`), and it keeps
  * its columns. A time is the text that `toISOString()` writes.
  */
 interface ImportRunTable {
