@@ -322,6 +322,14 @@
     {
       "path": ".prettierignore",
       "reason": "Daymark runs on one Worker with D1 and passkeys, with no component gallery, Node test server, Better Auth or Tailwind; its error fallback keeps its own stylesheet, and knip and prettier need its own entries"
+    },
+    {
+      "path": "client/src/features/core/ui/global-logic.test.ts",
+      "reason": "Daymark signs in with passkeys and shows no coss error UI, so these tests need the template's password sign-in and error sheet"
+    },
+    {
+      "path": "client/src/features/core/tests/browser/error-capture.spec.ts",
+      "reason": "Daymark signs in with passkeys and shows no coss error UI, so these tests need the template's password sign-in and error sheet"
     }
   ],
   "conflicts": [
