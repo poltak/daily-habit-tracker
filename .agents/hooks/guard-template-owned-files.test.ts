@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, globSync } from "node:fs";
 import {
   mkdir,
   mkdtemp,
@@ -397,12 +397,21 @@ test("does not guard the version file in the template", async (context) => {
   );
 });
 
-test("each template-owned path of this repository exists", async () => {
+test("each template-owned path of this repository exists", async (context) => {
+  // A project leaves out some template-owned files on purpose, and it cannot
+  // change this test, because `own` refuses a gate path.
+  if (existsSync(path.join(repoRoot, "template-version.json"))) {
+    context.skip("a project can leave out template-owned files");
+    return;
+  }
   const { templateOwned } = JSON.parse(
     await readFile(path.join(repoRoot, "scripts/template-paths.json"), "utf8"),
   );
 
   for (const entry of templateOwned) {
-    assert.ok(existsSync(path.join(repoRoot, entry)), `${entry} is missing`);
+    assert.ok(
+      globSync(entry, { cwd: repoRoot }).length > 0,
+      `${entry} is missing`,
+    );
   }
 });

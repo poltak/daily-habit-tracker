@@ -5,7 +5,7 @@
 // `.agents/review/project-rules.md`, which a sync never changes. The workflow
 // runs one command in each job:
 //
-//   node scripts/agent-review.ts plan              review, label, or skip
+//   node scripts/agent-review.ts plan              review, local, label, or skip
 //   node scripts/agent-review.ts claude            the review with Claude Code
 //   node scripts/agent-review.ts codex             the review with Codex
 //   node scripts/agent-review.ts save-codex-login  keep Codex's new login
@@ -24,10 +24,10 @@
 // that GitHub sends a notification. The summary says what changed, and links
 // each issue to its entry in the master comment.
 //
-// A maintainer accepts only findings whose rules permit approval. The
-// `agent-review-accepted` label accepts those findings for one head. Findings
-// that require a fix and failed review jobs still block it. A later review
-// removes the label, so it is for the findings that the maintainer saw. A draft gets its
+// A maintainer accepts a finding with its checkbox, and only when its rule
+// permits approval. The `agent-review-accepted` label makes the verdict read
+// the boxes again, with no model run, and the run removes the label. Findings
+// that require a fix and failed review jobs still block it. A draft gets its
 // review when it is ready, and a dependency update gets none.
 //
 // The master comment also stores the newest commit that each model read. When

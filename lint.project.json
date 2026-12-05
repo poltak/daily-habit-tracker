@@ -1,4 +1,113 @@
 {
-  "roles": ["api-tests"],
-  "compositionFiles": ["features/core/api-tests/api-test.ts"]
+  "roles": ["api-tests", "black-box-tests"],
+  "sharedRoles": ["black-box-tests"],
+  "compositionFiles": ["features/core/api-tests/api-test.ts"],
+  "noCacheRoutes": [
+    {
+      "route": "POST /api/mcp",
+      "reason": "Outside clients, such as ChatGPT and Claude, send it. No page of the app sends it."
+    },
+    {
+      "route": "POST /oauth/register",
+      "reason": "OAuth for an outside client. It changes no data that a page caches."
+    },
+    {
+      "route": "POST /oauth/token",
+      "reason": "OAuth for an outside client. It changes no data that a page caches."
+    },
+    {
+      "route": "POST /oauth/authorize",
+      "reason": "The consent page of the server sends it. The list of connections is a local load of ConnectionsLogic."
+    },
+    {
+      "route": "POST /api/auth/register/options",
+      "reason": "Starts a passkey ceremony. The server keeps only a challenge."
+    },
+    {
+      "route": "POST /api/auth/register/verify",
+      "reason": "Adds a passkey. The list of passkeys is a local load of PasskeysLogic, and the session result goes to the auth plugin."
+    },
+    {
+      "route": "POST /api/auth/login/options",
+      "reason": "Starts a passkey ceremony. The server keeps only a challenge."
+    },
+    {
+      "route": "POST /api/auth/login/verify",
+      "reason": "Sign-in. The auth plugin sets the session from the result, and the user change resets each cache."
+    },
+    {
+      "route": "POST /api/auth/logout",
+      "reason": "Sign-out. The user change resets each cache."
+    },
+    {
+      "route": "DELETE /api/auth/passkeys/:id",
+      "reason": "The list of passkeys is a local load of PasskeysLogic, which removes the row from its own list."
+    },
+    {
+      "route": "DELETE /api/auth/connections/:id",
+      "reason": "The list of connections is a local load of ConnectionsLogic, which removes the row from its own list."
+    },
+    {
+      "route": "POST /api/import",
+      "reason": "Only the import script sends it. No page sends it, and the owner opens the app again after an import."
+    },
+    {
+      "route": "PATCH /api/catalog/:kind/:id",
+      "reason": "The server refuses each request to this route, because no catalog item has another kind. It changes no data."
+    },
+    {
+      "route": "DELETE /api/catalog/:kind/:id",
+      "reason": "The server refuses each request to this route, because no catalog item has another kind. It changes no data."
+    },
+    {
+      "route": "PUT /api/entries/:logicalDate",
+      "reason": "No global cache holds the days. The log keeps the open day with its draft and version checks, and takes the server state from the response. The calendar, Insights and the goal page load on each visit."
+    },
+    {
+      "route": "DELETE /api/entries/:logicalDate",
+      "reason": "No global cache holds the days. The log keeps the open day with its draft and version checks, and takes the server state from the response. The calendar, Insights and the goal page load on each visit."
+    },
+    {
+      "route": "PUT /api/day-selections/:logicalDate/mood",
+      "reason": "No global cache holds the days. The log keeps the open day with its draft and version checks, and takes the server state from the response. The calendar, Insights and the goal page load on each visit."
+    },
+    {
+      "route": "PUT /api/day-selections/:logicalDate/activities/:activityId",
+      "reason": "No global cache holds the days. The log keeps the open day with its draft and version checks, and takes the server state from the response. The calendar, Insights and the goal page load on each visit."
+    },
+    {
+      "route": "PUT /api/goal-completions/:logicalDate/:goalId",
+      "reason": "No global cache holds the days. The log keeps the open day with its draft and version checks, and takes the server state from the response. The calendar, Insights and the goal page load on each visit."
+    }
+  ],
+  "localLoads": [
+    {
+      "file": "client/src/features/days/utils/fetch-day-state.ts",
+      "reason": "The log reads the open day again every 15 seconds and on each return to the window, so that a change from another device shows. It keeps its own draft and version checks over the server state, so a cache adds nothing."
+    },
+    {
+      "file": "client/src/features/insights/ui/insights-logic.ts",
+      "reason": "The server computes the insights from all entries, and each entry save changes them. The page loads them on each visit."
+    },
+    {
+      "file": "client/src/features/days/ui/calendar-logic.ts",
+      "reason": "The server computes the month from the entries, and each entry save changes it. The page loads the month on each visit."
+    },
+    {
+      "file": "client/src/features/goals/ui/goal-logic.ts",
+      "reason": "The server computes the goal history from all completions, and each completion changes it. The page loads it on each visit."
+    },
+    {
+      "file": "client/src/features/settings/ui/export-logic.ts",
+      "reason": "The export is one short task. The file goes to the owner, and no page keeps it."
+    },
+    {
+      "file": "client/src/features/auth/ui/passkeys-logic.ts",
+      "reason": "Only the account section shows the passkeys. It loads them on each visit and changes its own list."
+    },
+    {
+      "file": "client/src/features/auth/ui/connections-logic.ts",
+      "reason": "Only the account section shows the connections. It loads them on each visit and changes its own list."
+    }
+  ]
 }

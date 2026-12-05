@@ -11,19 +11,23 @@ import {
   sameRepository,
 } from "./template-files.ts";
 import {
+  SYNC_TIP_REF,
   TEMPLATE_BRANCH,
   holds,
   list,
   read,
   readStopped,
+  readTarget,
   root,
   short,
+  writeTarget,
 } from "./sync-template-common.ts";
 import type {
   Plan,
   PlanCommit,
   TemplatePaths,
 } from "./sync-template-common.ts";
+import { currentPath, isRootMove } from "./sync-template-roots.ts";
 
 const entryFor = ({ entries, file }: { entries: string[]; file: string }) =>
   entries.find((entry) => matchesPath({ entry, file }));
@@ -40,9 +44,11 @@ const entryFor = ({ entries, file }: { entries: string[]; file: string }) =>
 export function loadPlan({
   fetch,
   before = readStopped()?.before ?? "HEAD",
+  target,
 }: {
   fetch: boolean;
   before?: string;
+  target?: string;
 }): Plan {
   const version = readVersionFile({ root });
   if (!version) {
@@ -77,21 +83,64 @@ export function loadPlan({
   if (!remote) {
     fail("No remote has the template's URL. Run `plan` first.");
   }
-  if (fetch) {
-    read("fetch", "--quiet", remote);
+  // A step before the first plan, or a sync that an older script started, has
+  // no ref of the sync yet.
+  const saved = readTarget();
+  if (saved && saved.template !== version.template) {
+    fail(
+      "The persisted target belongs to another template. Inspect template-sync-target.json in the Git directory.",
+    );
+  }
+  if (target !== undefined && !/^[0-9a-f]{40}$/.test(target)) {
+    fail("Use a full 40-character commit SHA with plan --target.");
+  }
+  if (
+    saved &&
+    target &&
+    target !== saved.commit &&
+    (version.commit !== saved.commit ||
+      readStopped() ||
+      read("status", "--porcelain"))
+  ) {
+    fail(
+      "Finish the pinned sync at a clean checkpoint before choosing another target.",
+    );
+  }
+  if (
+    fetch ||
+    !saved ||
+    !holds("rev-parse", "--verify", "--quiet", SYNC_TIP_REF)
+  ) {
+    read(
+      "fetch",
+      "--quiet",
+      remote,
+      `+refs/heads/${TEMPLATE_BRANCH}:${SYNC_TIP_REF}`,
+    );
   }
 
-  const tipRef = `refs/remotes/${remote}/${TEMPLATE_BRANCH}`;
+  const tipRef = SYNC_TIP_REF;
   if (!holds("rev-parse", "--verify", "--quiet", `${tipRef}^{commit}`)) {
     fail(
       `The remote "${remote}" has no "${TEMPLATE_BRANCH}" branch here. Run \`plan\` first.`,
     );
   }
-  const tip = read("rev-parse", tipRef);
+  const tip = target ?? saved?.commit ?? read("rev-parse", tipRef);
+  if (
+    !holds("cat-file", "-e", `${tip}^{commit}`) ||
+    !holds("merge-base", "--is-ancestor", tip, tipRef)
+  ) {
+    fail(
+      `Commit ${short(tip)} is not in the "${TEMPLATE_BRANCH}" branch of the template.`,
+    );
+  }
   if (!holds("merge-base", "--is-ancestor", version.commit, tip)) {
     fail(
       `${VERSION_FILE} names commit ${short(version.commit)}, which is not in the "${TEMPLATE_BRANCH}" branch of the template.`,
     );
+  }
+  if (!saved || tip !== saved.commit) {
+    writeTarget({ template: version.template, commit: tip });
   }
 
   // A cherry-pick with `-x` names its source in the message. The project's
@@ -131,16 +180,31 @@ export function loadPlan({
   if (pathsFile.status !== 0) {
     fail(`The template has no ${PATHS_FILE} at commit ${short(tip)}.`);
   }
-  const paths = JSON.parse(pathsFile.stdout) as TemplatePaths;
+  // Each path is compared in the layout after the rename of the roots, so a
+  // template commit from before the rename and a project that has not moved
+  // its roots yet get the same rules.
+  const parsed = JSON.parse(pathsFile.stdout) as TemplatePaths;
+  const paths = {
+    templateOnly: parsed.templateOnly.map(currentPath),
+    example: parsed.example.map(currentPath),
+    withExample: parsed.withExample.map(currentPath),
+    projectOwned: parsed.projectOwned.map(currentPath),
+  };
+  const ownPaths = version.ownPaths?.map((entry) => ({
+    ...entry,
+    path: currentPath(entry.path),
+  }));
   // The files at the start of the sync. After a stop, HEAD also has the files
   // that this sync gave the project, and a later commit must still reach them.
-  const projectFiles = list("ls-tree", "-r", "--name-only", before);
+  const projectFiles = list("ls-tree", "-r", "--name-only", before).map(
+    currentPath,
+  );
   const lastTemplateFiles = list(
     "ls-tree",
     "-r",
     "--name-only",
     version.commit,
-  );
+  ).map(currentPath);
   const projectHas = (entry: string) =>
     projectFiles.some((file) => matchesPath({ entry, file }));
 
@@ -149,8 +213,9 @@ export function loadPlan({
   // example, such as a new migration, is in no project before the sync.
   const hasExample = paths.example.some(projectHas);
 
-  const leftOut = (file: string): boolean => {
-    if (isProjectPath({ ownPaths: version.ownPaths, file })) {
+  const leftOut = (commitFile: string): boolean => {
+    const file = currentPath(commitFile);
+    if (isProjectPath({ ownPaths, file })) {
       return true;
     }
     if (entryFor({ entries: paths.projectOwned, file })) {
@@ -241,6 +306,14 @@ export function loadPlan({
       if (skipped) {
         return { ...base, action: "skipped", detail: skipped.reason };
       }
+      if (isRootMove(commit)) {
+        return {
+          ...base,
+          action: "take",
+          detail:
+            "it moves the template's roots, so the sync moves the project's roots, with each file in them",
+        };
+      }
       if (files.every(leftOut)) {
         return {
           ...base,
@@ -288,16 +361,27 @@ export function requireApplied({
   }
 }
 
-export function showPlan() {
-  const plan = loadPlan({ fetch: true });
+export function showPlan(target?: string) {
+  const plan = loadPlan({ fetch: true, ...(target ? { target } : {}) });
   console.log(
     `Template: ${plan.version.template} (remote "${plan.remote}", branch "${TEMPLATE_BRANCH}")`,
   );
   console.log(
     `Last template commit that this project has: ${short(plan.version.commit)} ${read("log", "-1", "--format=%s", plan.version.commit)}`,
   );
+  console.log(
+    `Pinned template target: ${plan.tip}. Later main updates do not change this target.`,
+  );
+  const latest = read("rev-parse", SYNC_TIP_REF);
+  if (latest !== plan.tip) {
+    console.log(
+      `Template main is now ${latest}. After finalizing this sync, start a separately authorized update with \`pnpm run template:sync plan --target ${latest}\`.`,
+    );
+  }
   if (plan.commits.length === 0 && plan.tip === plan.version.commit) {
-    console.log("The project is up to date with the template.");
+    console.log(
+      "The project is up to date with the template at its pinned target.",
+    );
     return;
   }
   console.log(`\nNew template commits: ${plan.commits.length}\n`);

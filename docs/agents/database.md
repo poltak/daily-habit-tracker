@@ -44,7 +44,7 @@ return this.deps.transaction(async (storage) => {
 ## Database schema
 
 A change to the schema is a migration: one file in
-`backend/src/features/core/database/migrations/`. Create it with
+`server/src/features/core/database/migrations/`. Create it with
 `pnpm run db:migration:create <name>`. The script names the file with the
 current time, and rewrites the list in `migrations.ts`. Do not edit that list
 by hand.
@@ -53,8 +53,9 @@ by hand.
   each `sql` call. The test database rejects a call that holds several.
 - The database has snake_case names, and TypeScript has camelCase names.
   `DatabaseNames` in `core/database/database-names.ts` changes each name in a
-  query and in its result, also for the tables of the auth SDK. Raw SQL gets
-  no change. So a migration writes `user_id`, and the table type and each
+  query and in its result. The auth SDK gets the query builder without it,
+  and the column maps in `BetterAuthService` give the SDK the snake_case
+  names. Raw SQL gets no change. So a migration writes `user_id`, and the table type and each
   query write `userId`.
 - Put `"user"` in quotes in SQL, because `user` is a reserved word in
   PostgreSQL. Quotes around each other name are optional.
@@ -68,13 +69,21 @@ by hand.
   request then has one migration for each new table or group of tables, and
   no migration that changes them again. `pnpm run check` fails on a migration
   that changes a table that another migration of the branch creates.
-- After the merge, do not change, rename, or delete a migration. A database
-  that already ran it does not get the change. Write a new migration. The
-  exception is a project with no deployed database. Its `hasDeployedDatabase`
+- After the merge, do not change the SQL of a migration, rename it, or delete
+  it. A database that already ran it does not get the change. Write a new
+  migration. A change that sends the same SQL is allowed, as the next point
+  says. The other exception is a project with no deployed database. Its `hasDeployedDatabase`
   in `core/database/deployment.json` is `false`, and the check then allows a
   change to a merged migration. Each developer then runs `pnpm run db:reset`.
   Set the value to `true` before the first deploy of a database with data.
   `pnpm run check` then fails on such a change.
+- A change to the file of a merged migration that sends the same SQL is
+  allowed, also after a deploy. An example is a new comment in the code. The
+  check runs `up` of the file on `main` and of the file in the working tree
+  against a driver that sends nothing, the same way as the hash of the
+  database, and compares the statements and their parameters. A comment inside
+  the SQL text is part of the statement, so it is a change. When one of the two
+  files does not load, the check counts the file as changed.
 - A database keeps a hash of the SQL of each migration that it ran. The
   migration of a database stops, and applies nothing, when the file of one of
   those migrations changed or is gone.

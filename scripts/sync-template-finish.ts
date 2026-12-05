@@ -1,4 +1,6 @@
 // The last command of a sync: compare the owned files, and record the version.
+import { readFileSync, writeFileSync } from "node:fs";
+import path from "node:path";
 import {
   PATHS_FILE,
   VERSION_FILE,
@@ -8,11 +10,15 @@ import {
 } from "./template-files.ts";
 import {
   LOCKFILE,
+  SYNC_TIP_REF,
+  TEMPLATE_BRANCH,
   changedFiles,
+  holds,
   list,
   read,
   root,
   short,
+  writeTarget,
 } from "./sync-template-common.ts";
 import type {
   Plan,
@@ -67,9 +73,67 @@ function differingOwnedFiles({
   return differing;
 }
 
+const OLD_REASONS = "docs/agents/project/template-changes.json";
+const OLD_BASELINE = "template-baseline.json";
+const OLD_CHECK = "scripts/check-starter.ts";
+
+/**
+ * Stages the removal of the records of the shared starter check, which the
+ * template dropped. The "Template-owned files" job runs the check of the
+ * project's default branch, and the old check fails a pull request whose
+ * baseline does not name the new template commit. So while `origin/main`
+ * still has the old check, or is not there, the baseline names the new commit
+ * and lists no files, which the old check accepts. A sync after the default
+ * branch dropped the old check removes the baseline.
+ */
+function retireStarterRecords(tip: string): void {
+  if (holds("ls-files", "--error-unmatch", "--", OLD_REASONS)) {
+    read("rm", "--quiet", "--", OLD_REASONS);
+  }
+  if (!holds("ls-files", "--error-unmatch", "--", OLD_BASELINE)) {
+    return;
+  }
+  if (
+    holds("rev-parse", "--verify", "--quiet", "origin/main") &&
+    !holds("cat-file", "-e", `origin/main:${OLD_CHECK}`)
+  ) {
+    read("rm", "--quiet", "--", OLD_BASELINE);
+    return;
+  }
+  const file = path.join(root, OLD_BASELINE);
+  writeFileSync(
+    file,
+    `${JSON.stringify({ commit: tip, files: {} }, null, 2)}\n`,
+  );
+  read("add", "--", OLD_BASELINE);
+}
+
+// `finish` records the version, so it fetches the template's branch again and
+// does not trust the ref of `plan`: a ref that something else wrote would let
+// the project record commits of an unmerged template branch.
+function requireOnTemplateBranch(plan: Plan): void {
+  const checkRef = `${SYNC_TIP_REF}-check`;
+  read(
+    "fetch",
+    "--quiet",
+    plan.remote,
+    `+refs/heads/${TEMPLATE_BRANCH}:${checkRef}`,
+  );
+  const onBranch = holds("merge-base", "--is-ancestor", plan.tip, checkRef);
+  read("update-ref", "-d", checkRef);
+  if (!onBranch) {
+    fail(
+      `Commit ${short(plan.tip)} is not in the "${TEMPLATE_BRANCH}" branch of the template. ` +
+        `A project takes template changes only from that branch. ` +
+        `Merge the template's pull request first, then run the sync again.`,
+    );
+  }
+}
+
 export async function finish() {
   const plan = loadPlan({ fetch: false });
   requireApplied({ plan, command: "finish" });
+  requireOnTemplateBranch(plan);
 
   const changed = changedFiles();
   const other = changed.filter((file) => file !== LOCKFILE);
@@ -111,6 +175,7 @@ export async function finish() {
 
   if (plan.tip === plan.version.commit) {
     console.log("The project is up to date with the template.");
+    recordFinalized(plan);
     return;
   }
   const labels: [PlanCommit["action"], string][] = [
@@ -140,11 +205,14 @@ export async function finish() {
   // those lists end. A project's other fields stay, also a field that this
   // script does not know.
   const { unchanged: _unchanged, conflicts = [], ...version } = plan.version;
+  const versionText = readFileSync(path.join(root, VERSION_FILE), "utf8");
   await writeVersionFile({ root, version: { ...version, commit: plan.tip } });
   read("add", "--", VERSION_FILE);
-  git({
+  retireStarterRecords(plan.tip);
+  const committed = git({
     root,
-    args: ["commit", "--quiet", "--file=-", "--", VERSION_FILE],
+    allowFailure: true,
+    args: ["commit", "--quiet", "--file=-"],
     input:
       `Record template version ${short(plan.tip)}\n\n` +
       `- The project has the template up to: ${read("log", "-1", "--format=%s", plan.tip)}\n` +
@@ -156,7 +224,42 @@ export async function finish() {
         )
         .join(""),
   });
+  if (committed.status !== 0) {
+    // `plan` reads the version from the working tree. With the new commit
+    // there, the next `finish` says that the project is up to date, and the
+    // version file stays without a commit.
+    const records = [OLD_REASONS, OLD_BASELINE].filter((file) =>
+      holds("cat-file", "-e", `HEAD:${file}`),
+    );
+    read("restore", "--staged", "--", VERSION_FILE);
+    if (records.length > 0) {
+      read(
+        "restore",
+        "--source=HEAD",
+        "--staged",
+        "--worktree",
+        "--",
+        ...records,
+      );
+    }
+    writeFileSync(path.join(root, VERSION_FILE), versionText);
+    fail(
+      `git commit failed:\n${`${committed.stdout}\n${committed.stderr}`.trim()}\n\n` +
+        `\`finish\` put back ${VERSION_FILE} as it was. Fix the cause, then run \`finish\` again.`,
+    );
+  }
+  console.log(`The project has the template up to ${short(plan.tip)}.`);
+  recordFinalized(plan);
+}
+
+function recordFinalized(plan: Plan): void {
+  const finalizedHead = read("rev-parse", "HEAD");
+  writeTarget({
+    template: plan.version.template,
+    commit: plan.tip,
+    finalizedHead,
+  });
   console.log(
-    `The project has the template up to ${short(plan.tip)}. Push the branch when it is ready.`,
+    `Sync finalized locally at ${finalizedHead}. Ship as a ready pull request with \`pnpm run pr:ship\` when authorized.`,
   );
 }

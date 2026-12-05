@@ -63,6 +63,14 @@ export function modelLines({
     ...models.map(
       (model) => `- ${model.name} (${model.model}): ${states(model)}`,
     ),
+    ...(deleted.generated > 0
+      ? [`- Deleted: ${count(deleted.generated, "issue")} in generated files.`]
+      : []),
+    ...(deleted.synced && deleted.synced > 0
+      ? [
+          `- Deleted: ${count(deleted.synced, "issue")} in synced template files.`,
+        ]
+      : []),
     ...(deleted.quote > 0
       ? [
           `- Deleted: ${count(deleted.quote, "issue")} whose ${deleted.quote === 1 ? "quote" : "quotes"} ${are(deleted.quote)} not in the named file.`,
@@ -114,7 +122,7 @@ function rulesText({
   const projectText = existsSync(path.join(root, PROJECT_RULES_FILE))
     ? ` The rules of ${repository} only are in ${view.link({ file: PROJECT_RULES_FILE })}.`
     : "";
-  return `${generalText}${projectText} The \`${LABEL}\` label accepts only findings whose rules permit maintainer approval, for this head. Findings that require a fix and failed review jobs still fail the check. A later review with open rule violations removes the label.`;
+  return `${generalText}${projectText} A configured maintainer accepts a finding whose rule permits maintainer approval with its checkbox. The \`${LABEL}\` label makes the check read the boxes now, with no model run. Findings that require a fix and failed review jobs still fail the check.`;
 }
 
 function openEntry({

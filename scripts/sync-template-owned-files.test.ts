@@ -19,16 +19,77 @@ import {
 } from "./sync-template-fixtures.ts";
 
 const GUIDE = "docs/agents/guide.md";
-const OWNED = [GUIDE, "docs/agents/tests/", "backend/src/features/notes/"];
+const OWNED = [GUIDE, "docs/agents/tests/", "server/src/features/notes/"];
 
-test("keeps project shadcn files and their list while protecting template shadcn files", async (context) => {
+test("keeps project registries, vendor source and licenses through a template sync", async (context) => {
   const { template, project } = await createProject(context);
   const paths = JSON.parse(
     await readFile(path.join(scriptsDirectory, "template-paths.json"), "utf8"),
   );
-  const button = "frontend/src/features/core/ui/shadcn/button.tsx";
-  const avatar = "frontend/src/features/core/ui/shadcn/avatar.tsx";
-  const projectList = "scripts/shadcn-components.project.json";
+  const vendor = "client/src/features/core/ui/vendor/audiocn/";
+  const source = `${vendor}use-audio.ts`;
+  const license = `${vendor}LICENSE`;
+  const ownSource = "client/src/features/core/ui/project-registry/audio.tsx";
+  const ownRegistry = "registry.project.json";
+  const ownList = "scripts/vendor-components.project.json";
+  await templateCommit({
+    template,
+    message: "Add vendor ownership rules",
+    files: { "scripts/template-paths.json": json(paths) },
+  });
+  sync(project, "plan");
+  assert.equal(sync(project, "apply").status, 0);
+  assert.equal(sync(project, "finish").status, 0);
+  await write(project, {
+    [source]: "upstream audio hook\n",
+    [license]: "upstream license\n",
+    [ownSource]: "project audio control\n",
+    [ownRegistry]: '{"items":[{"name":"project-audio"}]}\n',
+    [ownList]: '["@audiocn/use-audio"]\n',
+  });
+  commit(project, "Copy licensed audio hooks");
+  const tip = await templateCommit({
+    template,
+    message: "Change the application and add vendor examples",
+    files: {
+      "src/app.txt": "one\ntwo\nthree\nfour\nfive\n",
+      [source]: "a different upstream version\n",
+      [license]: "a different upstream license\n",
+      [ownSource]: "a different project control\n",
+      [ownRegistry]: '{"items":[]}\n',
+      [ownList]: "[]\n",
+    },
+  });
+  sync(project, "plan", "--target", git(template, "rev-parse", "HEAD"));
+  const applied = sync(project, "apply");
+  assert.equal(applied.status, 0, applied.output);
+  const finished = sync(project, "finish");
+  assert.equal(finished.status, 0, finished.output);
+  assert.equal((await readVersion(project)).commit, tip);
+  assert.equal(await readProjectFile(project, source), "upstream audio hook\n");
+  assert.equal(await readProjectFile(project, license), "upstream license\n");
+  assert.equal(
+    await readProjectFile(project, ownSource),
+    "project audio control\n",
+  );
+  assert.equal(
+    await readProjectFile(project, ownRegistry),
+    '{"items":[{"name":"project-audio"}]}\n',
+  );
+  assert.equal(
+    await readProjectFile(project, ownList),
+    '["@audiocn/use-audio"]\n',
+  );
+});
+
+test("keeps project coss files and their list while protecting template coss files", async (context) => {
+  const { template, project } = await createProject(context);
+  const paths = JSON.parse(
+    await readFile(path.join(scriptsDirectory, "template-paths.json"), "utf8"),
+  );
+  const button = "client/src/features/core/ui/coss/button.tsx";
+  const avatar = "client/src/features/core/ui/coss/project-control.tsx";
+  const projectList = "scripts/coss-components.project.json";
   await templateCommit({
     template,
     message: "Add component ownership rules",
@@ -52,7 +113,7 @@ test("keeps project shadcn files and their list while protecting template shadcn
     message: "Change the template project list",
     files: { [projectList]: '["kbd"]\n' },
   });
-  sync(project, "plan");
+  sync(project, "plan", "--target", tip);
   assert.equal(sync(project, "apply").status, 0);
   const rejected = sync(project, "finish");
   assert.equal(rejected.status, 1, rejected.output);
@@ -87,7 +148,7 @@ async function createSyncedProject(context: TestContext) {
       "docs/agents/tests/a.md": "test a\n",
     },
   });
-  sync(project, "plan");
+  sync(project, "plan", "--target", git(template, "rev-parse", "HEAD"));
   assert.equal(sync(project, "apply").status, 0);
   assert.equal(sync(project, "finish").status, 0);
   assert.equal((await readVersion(project)).commit, first);
@@ -104,7 +165,7 @@ test("stops finish at an owned file that differs from the template, and goes on 
     message: "Change the last line",
     files: { [GUIDE]: "one\ntwo\nthree\nfour of the template\n" },
   });
-  sync(project, "plan");
+  sync(project, "plan", "--target", tip);
   assert.equal(sync(project, "apply").status, 0);
   const head = git(project, "rev-parse", "HEAD");
 
@@ -134,7 +195,7 @@ test("finishes when each owned file is the same as the template", async (context
       "docs/agents/tests/b.md": "test b\n",
     },
   });
-  sync(project, "plan");
+  sync(project, "plan", "--target", tip);
   assert.equal(sync(project, "apply").status, 0);
 
   const result = sync(project, "finish");
@@ -152,7 +213,7 @@ test("reports a file that only one side has in an owned directory", async (conte
     message: "Change the guide",
     files: { [GUIDE]: "one\ntwo\nthree\nfour\nfive\n" },
   });
-  sync(project, "plan");
+  sync(project, "plan", "--target", git(template, "rev-parse", "HEAD"));
   assert.equal(sync(project, "apply").status, 0);
   await rm(path.join(project, "docs/agents/tests/a.md"));
   commit(project, "Delete a test");
@@ -190,7 +251,7 @@ test("does not report a path in ownPaths", async (context) => {
     message: "Change the application",
     files: { "src/app.txt": "one\ntwo\nthree\nfour\n" },
   });
-  sync(project, "plan");
+  sync(project, "plan", "--target", tip);
   assert.equal(sync(project, "apply").status, 0);
 
   const result = sync(project, "finish");
@@ -201,17 +262,17 @@ test("does not report a path in ownPaths", async (context) => {
 
 test("does not report an owned example file after the project removed the example", async (context) => {
   const { template, project } = await createSyncedProject(context);
-  await rm(path.join(project, "backend"), { recursive: true });
+  await rm(path.join(project, "server"), { recursive: true });
   commit(project, "Remove the example");
   const tip = await templateCommit({
     template,
     message: "Add a file to the example, and change the guide",
     files: {
-      "backend/src/features/notes/owned.txt": "the example\n",
+      "server/src/features/notes/owned.txt": "the example\n",
       [GUIDE]: "one\ntwo\nthree\nfour\nfive\n",
     },
   });
-  sync(project, "plan");
+  sync(project, "plan", "--target", tip);
   assert.equal(sync(project, "apply").status, 0);
 
   const result = sync(project, "finish");
@@ -219,6 +280,6 @@ test("does not report an owned example file after the project removed the exampl
   assert.equal(result.status, 0, result.output);
   assert.equal((await readVersion(project)).commit, tip);
   await assert.rejects(
-    readProjectFile(project, "backend/src/features/notes/owned.txt"),
+    readProjectFile(project, "server/src/features/notes/owned.txt"),
   );
 });

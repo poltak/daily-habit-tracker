@@ -84,6 +84,10 @@ export const featureBoundaries: Rule<ArchitectureOptions> = {
     }
 
     const shared = options.sharedFeatures ?? [];
+    const sharedRoles = [
+      ...(options.sharedRoles ?? []),
+      ...projectOptions.sharedRoles,
+    ];
     const feature = file.feature;
     return importVisitors((node, source) => {
       const target = importedFile(context, source);
@@ -91,10 +95,7 @@ export const featureBoundaries: Rule<ArchitectureOptions> = {
         !target?.feature ||
         target.workspace !== file.workspace ||
         target.feature === file.feature ||
-        // Black box tests follow a workflow across features, so they may use
-        // the page objects of every feature.
-        (target.role === file.role &&
-          (options.sharedRoles ?? []).includes(file.role))
+        (target.role === file.role && sharedRoles.includes(file.role))
       ) {
         return;
       }
@@ -246,6 +247,48 @@ export const layerImports: Rule<ArchitectureOptions> = {
         }
       },
     };
+  },
+};
+
+export const globalPluginImports: Rule<ArchitectureOptions> = {
+  meta: {
+    type: "problem",
+    docs: {
+      description:
+        "A local Logic or LogicPlugin imports nothing from a global plugin module; it gets the reader of the plugin in deps.",
+    },
+    schema: [{ type: "object" }],
+    messages: {
+      global:
+        "'{{file}}' must not import '{{target}}', a global plugin. A local Logic gets only the reader of a global plugin in `deps`. Import its reader type from types.ts. " +
+        DOC +
+        " (Dependency flow).",
+    },
+  },
+  create(context) {
+    const file = currentFile(context);
+    if (
+      !file?.feature ||
+      file.isTest ||
+      !file.workspace.endsWith("/client") ||
+      !(
+        file.base.endsWith("-logic") ||
+        (file.base.endsWith("-plugin") && !file.base.endsWith("-global-plugin"))
+      )
+    ) {
+      return {};
+    }
+
+    return importVisitors((node, source) => {
+      const target = importedFile(context, source);
+      if (target?.base.endsWith("-global-plugin")) {
+        context.report({
+          node,
+          messageId: "global",
+          data: { file: file.file, target: target.file },
+        });
+      }
+    });
   },
 };
 

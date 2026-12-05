@@ -268,15 +268,13 @@ export const fileLayout: Rule<ArchitectureOptions> = {
   },
 };
 
-const startOf = (node: AstNode) => node.range?.[0] ?? node.start;
-
 const isTransactionCall = (node: CallExpression) =>
   isDepsMember(node.callee, "transaction");
 
 /** True for `this.deps.<name>`. */
-function isDepsMember(node: AstNode, name: string): boolean {
+function isDepsMember(node: AstNode | undefined, name: string): boolean {
   return (
-    node.type === "MemberExpression" &&
+    node?.type === "MemberExpression" &&
     !node.computed &&
     node.property?.name === name &&
     node.object?.type === "MemberExpression" &&
@@ -308,11 +306,10 @@ export const transactionScope: Rule<ArchitectureOptions> = {
   create(context) {
     const options = context.options[0] ?? {};
     const file = currentFile(context);
+    if (!file?.workspace.endsWith("/server")) {
+      return {};
+    }
     let enclosingTransactionCalls = 0;
-    // `this.deps.services.logger` is visited as its object after the member
-    // that names the Service, so the allowed objects are found by position.
-    const allowedServices = new Set<number | undefined>();
-
     return {
       CallExpression(node: CallExpression) {
         if (isTransactionCall(node)) {
@@ -322,7 +319,8 @@ export const transactionScope: Rule<ArchitectureOptions> = {
           file?.role === "storage" &&
           node.callee.type === "MemberExpression" &&
           !node.callee.computed &&
-          node.callee.property?.name === "transaction"
+          node.callee.property?.name === "transaction" &&
+          isDepsMember(node.callee.object, "db")
         ) {
           context.report({ node, messageId: "storage" });
         }
@@ -339,19 +337,32 @@ export const transactionScope: Rule<ArchitectureOptions> = {
         if (isDepsMember(node, "storage")) {
           context.report({ node, messageId: "outside" });
         }
-        if (isDepsMember(node.object, "services") && !node.computed) {
-          const name = node.property.name;
-          if (
-            (options.coreServices ?? []).some((service) => service === name)
-          ) {
-            allowedServices.add(startOf(node.object));
+        const parent = node.parent as AstNode | undefined;
+        if (isDepsMember(node, "services")) {
+          if (parent?.type !== "MemberExpression" || parent.object !== node) {
+            context.report({ node, messageId: "service" });
           }
         }
         if (
-          isDepsMember(node, "services") &&
-          !allowedServices.has(startOf(node))
+          isDepsMember(node.object, "services") &&
+          (node.computed ||
+            !(options.coreServices ?? []).includes(node.property.name))
         ) {
-          context.report({ node, messageId: "service" });
+          let access: AstNode = node;
+          let consumer = parent;
+          while (
+            consumer?.type === "MemberExpression" &&
+            consumer.object === access
+          ) {
+            access = consumer;
+            consumer = consumer.parent as AstNode | undefined;
+          }
+          if (
+            access === node ||
+            (consumer?.type === "CallExpression" && consumer.callee === access)
+          ) {
+            context.report({ node, messageId: "service" });
+          }
         }
       },
     };

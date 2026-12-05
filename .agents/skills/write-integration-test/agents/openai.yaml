@@ -1,4 +1,4 @@
 interface:
     display_name: 'Write Integration Test'
-    short_description: 'Test a UI Logic operation against the full application'
-    default_prompt: 'Use $write-integration-test to add integration tests for this UI Logic operation.'
+    short_description: 'Protect cross-layer outcomes through real application entries'
+    default_prompt: 'Use $write-integration-test to protect this behavior through a real UI Logic, API, or backend entry.'

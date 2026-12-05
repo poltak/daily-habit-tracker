@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import {
   BOT_LOGINS,
   DEPENDENCY_BOTS,
@@ -10,10 +11,17 @@ import {
   OLD_MARKER,
   REVIEW_ACTIONS,
 } from "./agent-review-constants.ts";
-import { reviewIssues } from "./agent-review-rules.ts";
+import {
+  LOCAL_PASS_MARKER,
+  parseLocalPass,
+  pullTextHash,
+} from "./agent-review-local-pass.ts";
+import { sameFinding } from "./agent-review-findings.ts";
+import { permitsApproval, reviewIssues } from "./agent-review-rules.ts";
 import {
   count,
   isMaintainer,
+  kindOf,
   pack,
   readEvent,
   readPages,
@@ -22,8 +30,10 @@ import {
   writeOutputs,
 } from "./agent-review-shared.ts";
 import type {
+  EarlierReview,
   GithubComment,
   Issue,
+  LocalSignOff,
   MaintainerComment,
   ReviewEvent,
 } from "./agent-review-types.ts";
@@ -59,23 +69,133 @@ export function plan(): void {
     console.log("The pull request is a draft.");
   } else if (DEPENDENCY_BOTS.has(pull.user.login)) {
     console.log(`${pull.user.login} opened the pull request.`);
-  } else if (
-    (event.action !== undefined && REVIEW_ACTIONS.has(event.action)) ||
-    // A rule can ask for a reason in the description, so a new title or
-    // description needs a new review.
-    (event.action === "edited" && (event.changes?.title || event.changes?.body))
-  ) {
+  } else if (event.action !== undefined && REVIEW_ACTIONS.has(event.action)) {
     mode = "review";
   } else if (event.label?.name === LABEL) {
     mode = "label";
   } else {
     console.log(`A "${event.action}" event changes nothing for the review.`);
   }
+  const earlier = mode === "review" ? earlierReview(event) : "";
+  const signOff = mode === "review" ? localSignOff(event, earlier) : undefined;
+  if (signOff) {
+    mode = "local";
+  }
   console.log(`Mode: ${mode}`);
   writeOutputs({
     mode,
-    earlier: mode === "review" ? earlierReview(event) : "",
+    earlier,
+    local: signOff ? pack(signOff) : "",
   });
+}
+
+const refuse = (reason: string): undefined => {
+  console.log(`The models review the head, because ${reason}.`);
+  return undefined;
+};
+
+/**
+ * The sign-off of `pnpm run pr:ship` or `pnpm run pr:push` for this head: a
+ * comment of a maintainer that `review:local` passed at the head, on the same
+ * merge base, and with the same title and description. Then the models do not
+ * run, and the verdict runs only the checks of the scripts (and records any
+ * permitted approvals carried in the sign-off). An edited comment does not
+ * count, because a person with write access can edit the comment of another
+ * person. An open finding of a model in the master comment that the sign-off
+ * does not approve still needs the models.
+ */
+function localSignOff(
+  event: ReviewEvent,
+  earlier: string,
+): LocalSignOff | undefined {
+  const repository = event.repository.full_name;
+  const pull = event.pull_request;
+  const comment = readPages<GithubComment[]>(
+    `repos/${repository}/issues/${pull.number}/comments?per_page=100`,
+  )
+    .flat()
+    .filter(
+      (item) =>
+        isMaintainerComment(item) &&
+        item.body.startsWith(LOCAL_PASS_MARKER) &&
+        item.created_at === item.updated_at,
+    )
+    .findLast((item) => parseLocalPass(item.body)?.head === pull.head.sha);
+  const pass = parseLocalPass(comment?.body);
+  if (!comment || !pass) {
+    return undefined;
+  }
+  if (pass.text !== pullTextHash(pull)) {
+    return refuse(
+      "the title or the description changed after the local review",
+    );
+  }
+  const base = mergeBase({
+    repository,
+    base: pull.base.sha,
+    head: pull.head.sha,
+  });
+  if (pass.base !== base) {
+    return refuse(
+      `the local review had the merge base ${pass.base.slice(0, 7)}, and the pull request has ${base?.slice(0, 7) ?? "no merge base that GitHub gave"}`,
+    );
+  }
+  const open = (unpack<EarlierReview>(earlier)?.issues ?? []).filter(
+    (issue) =>
+      issue.status === "open" &&
+      kindOf(issue) === "F" &&
+      !issue.models.includes("script") &&
+      !(
+        permitsApproval(issue) &&
+        pass.approved?.some(
+          (approval) =>
+            approval.rule === issue.rule && sameFinding(issue, approval),
+        )
+      ),
+  );
+  if (open.length > 0) {
+    return refuse(
+      `the master comment has ${count(open.length, "open finding")} of the models`,
+    );
+  }
+  const login = comment.user?.login ?? "";
+  console.log(
+    `${login} signed off the local review of ${pull.head.sha}, so the models do not run.`,
+  );
+  return {
+    login,
+    url: comment.html_url ?? "",
+    ...(pass.approved?.length && { approved: pass.approved }),
+  };
+}
+
+// One request with no pages. The answer also lists the commits and the
+// files, and only the merge base is needed.
+function mergeBase({
+  repository,
+  base,
+  head,
+}: {
+  repository: string;
+  base: string;
+  head: string;
+}): string | undefined {
+  try {
+    return JSON.parse(
+      execFileSync(
+        "gh",
+        [
+          "api",
+          "--method",
+          "GET",
+          `repos/${repository}/compare/${base}...${head}?per_page=1`,
+        ],
+        { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
+      ),
+    ).merge_base_commit?.sha;
+  } catch {
+    return undefined;
+  }
 }
 
 function earlierReview(event: ReviewEvent): string {

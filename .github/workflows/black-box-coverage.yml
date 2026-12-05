@@ -1,0 +1,105 @@
+name: Black box coverage
+
+# Analyzes PR black box coverage using scripts from the trusted base branch
+# with read-only permissions, then posts or updates one sticky PR alert from
+# GitHub's hosted runner. Never executes PR-head code with write permissions.
+# Missing or unstable items never fail CI; only an invalid manifest fails.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+
+concurrency:
+  # Separate draft and ready groups so a late draft synchronize webhook never
+  # cancels the ready_for_review run.
+  group: black-box-coverage-${{ github.ref }}-${{ github.event.pull_request.draft && 'draft' || 'ready' }}
+  cancel-in-progress: true
+
+jobs:
+  analyze:
+    name: Analyze black box coverage
+    if: ${{ !github.event.pull_request.draft && github.event.pull_request.head.repo.full_name == github.repository }}
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 5
+    outputs:
+      ready: ${{ steps.check.outputs.ready }}
+    steps:
+      - name: Check out PR head as data only
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: pr
+          persist-credentials: false
+
+      - name: Check out trusted base scripts
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: trusted
+          persist-credentials: false
+          sparse-checkout: |
+            .nvmrc
+            scripts
+
+      - name: Set up the pinned Node
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: trusted/.nvmrc
+
+      - name: Analyze black box coverage with trusted script
+        id: check
+        run: |
+          if [ ! -f trusted/scripts/check-black-box-coverage.ts ]; then
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "Skipping PR comment until check-black-box-coverage.ts lands on the base branch."
+            exit 0
+          fi
+          node trusted/scripts/check-black-box-coverage.ts --root pr --json-out coverage-report.json
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+
+      - name: Upload rendered coverage report
+        if: ${{ steps.check.outputs.ready == 'true' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: black-box-coverage-${{ github.event.pull_request.head.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: coverage-report.json
+          retention-days: 1
+
+  comment:
+    name: Report black box coverage
+    needs: [analyze]
+    if: ${{ needs.analyze.outputs.ready == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - name: Check out trusted base scripts
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+          sparse-checkout: |
+            .nvmrc
+            scripts
+
+      - name: Set up the pinned Node
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+
+      - name: Download rendered coverage report
+        uses: actions/download-artifact@v8
+        with:
+          name: black-box-coverage-${{ github.event.pull_request.head.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: .
+
+      - name: Post or update sticky coverage comment
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: node scripts/black-box-coverage-comment.ts --report coverage-report.json

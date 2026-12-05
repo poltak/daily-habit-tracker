@@ -16,8 +16,15 @@
     "noEmit": true,
     "allowImportingTsExtensions": true,
     "erasableSyntaxOnly": true,
+    "skipLibCheck": true,
     "allowJs": true,
     "checkJs": false
   },
-  "include": ["*.ts", "../.agents/hooks/*.ts", "../lint/*.ts"]
+  "include": [
+    "*.ts",
+    "../.agents/hooks/*.ts",
+    "../lint/*.ts",
+    "../testing/**/*.ts",
+    "../e2e*.config.ts"
+  ]
 }

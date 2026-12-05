@@ -13,7 +13,7 @@ are in [template parts left out](template-parts-left-out.md).
 - The black-box tests were written against the old app first, so that the
   rebuild had a fixed target. They know only what a user sees, so they run on
   the new app with no change.
-- `frontend/playwright.config.ts` has one target: the app as one Worker. There
+- `client/playwright.config.ts` has one target: the app as one Worker. There
   is no target switch.
 - The import tool `scripts/daylio_import.py` came from the old app. It reads a
   `.daylio` backup only, and needs no file of the app.
@@ -55,8 +55,8 @@ are in [template parts left out](template-parts-left-out.md).
   Worker bindings.
 - **The tests run on `node:sqlite`.** `core/tests/node-sqlite-d1.ts` has the
   shape of a D1 binding, with the limits of D1. It runs the files of
-  `backend/migrations` in the order of their names.
-- **`backend/migrations/0000` to `0010` are the SQL files of the old app
+  `server/migrations` in the order of their names.
+- **`server/migrations/0000` to `0010` are the SQL files of the old app
   (its drizzle folder), under their old names.** The production D1 database
   `daylio-clone` recorded those names as applied. Its tables keep their old
   columns (`ADOPTED_TABLES` in `core/database/table-kinds.ts`). A new table or
@@ -77,7 +77,7 @@ are in [template parts left out](template-parts-left-out.md).
   signs in with a passkey.
 - **The PostgreSQL migration system stays on disk, unused.** The migration
   check reads it, and the project takes over those template paths later with
-  the template takeover of the D1 paths. `backend/tsconfig.json` leaves out the
+  the template takeover of the D1 paths. `server/tsconfig.json` leaves out the
   two files that no longer compile, and `knip.jsonc` lists the unused ones.
 
 ## One Worker on one origin
@@ -85,16 +85,16 @@ are in [template parts left out](template-parts-left-out.md).
 - **The new app is one Cloudflare Worker.** It serves the API and the built
   frontend (Workers static assets) on one origin. The page
   calls the API on its own origin, so a deployment sends no CORS headers and
-  the cookie is first-party. `frontend/dist` is the assets directory. A path
+  the cookie is first-party. `client/dist` is the assets directory. A path
   that is not a file gets `index.html`, and the Worker answers `/api/*`,
   `/health`, `/health/*`, `/oauth/*` and `/.well-known/*`.
 - **`wrangler.jsonc` is at the repository root.** The Deploy to Cloudflare
-  button reads the root, and `backend/` imports the workspace package
+  button reads the root, and `server/` imports the workspace package
   `common/`. The `cloudflare.bindings` description is in the root
   `package.json`, and `.dev.vars.example` lists the secret. The config has the
   same Worker name (`daylio-clone`) and the same D1 database as the old app
   had, so the new app replaced the old one on the same data. `migrations_dir`
-  is `backend/migrations`, which holds the old files under their old names. The hourly cron calls
+  is `server/migrations`, which holds the old files under their old names. The hourly cron calls
   `AuthSessionLogic.deleteExpired`, which removes expired sessions, challenges,
   attempts, OAuth codes and tokens, as the old `scheduled` handler does.
 - **The frontend is built with an empty `VITE_API_BASE_URL`.** `pnpm run build`
@@ -106,7 +106,7 @@ are in [template parts left out](template-parts-left-out.md).
   `/oauth/` is loaded as a new page, because the server draws the consent page.
 - **The Worker answers an unknown address with `index.html` and status 404.**
   `wrangler.jsonc` sets `assets.run_worker_first` to `true`, so the Worker
-  (`backend/src/features/core/server/worker.ts`) sees every request. It serves
+  (`server/src/features/core/server/worker.ts`) sees every request. It serves
   the files, the backend routes, and `index.html` with status 200 for the paths
   in `APP_PAGES`. For another path that no file or backend route answers, it
   sends `index.html` with status 404, and the router shows "Page not found".
@@ -157,7 +157,7 @@ are in [template parts left out](template-parts-left-out.md).
   activity is stored on the server at once, so a draft stays only when a
   request is lost, and the page clears it then. The UI Logic tests of the new
   app cover the storage.
-- The service worker (`frontend/public/sw.js`) registers only in a production
+- The service worker (`client/public/sw.js`) registers only in a production
   build, so the Vite dev server does not get it. The black-box Worker serves
   the built app, so `offline-shell.spec.ts` tests the offline shell there.
 - The refresh of the day when the window gets focus has no black-box test.
@@ -265,10 +265,10 @@ activities, goals }` in the JSON of the old `/api/bootstrap`, without
   `saveDay`, and the goal route.
 - **The log is one `JournalLogic` for the whole session.** `JournalProvider`
   owns it above the routes, so that the open day and the search stay when the
-  owner opens the calendar and comes back. The Logic has four plugins: the
-  catalog read, the taps (mood and activities), the save and the delete, and
-  the swipe on the date row. The calendar page owns a `CalendarLogic` for its
-  month.
+  owner opens the calendar and comes back. The Logic has three plugins: the
+  taps (mood and activities), the save and the delete, and the swipe on the
+  date row. It reads the catalog from the global `catalog` plugin. The
+  calendar page owns a `CalendarLogic` for its month.
 - **Four Services are new.** `clock` (the day on the clock of the device),
   `dialogs` (the question before a delete), `device` (online, in view, and the
   leave warning of the browser) and `timers` (the 15 second refresh and the one

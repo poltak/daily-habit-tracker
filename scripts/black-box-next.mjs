@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Serves the new app for the black-box tests in frontend/ (see
-// frontend/playwright.config.ts). It builds the frontend for the same origin,
+// Serves the new app for the black-box tests in client/ (see
+// client/playwright.config.ts). It builds the frontend for the same origin,
 // gives the Worker an empty local D1 with each migration, and starts the Worker
 // of the root wrangler.jsonc with a known setup code and the reset route on.
 //

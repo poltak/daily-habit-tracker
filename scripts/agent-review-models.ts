@@ -1,5 +1,11 @@
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import {
@@ -66,8 +72,12 @@ function tokenText({
 const codexHome = (): string =>
   path.join(process.env.RUNNER_TEMP ?? os.tmpdir(), "agent-review-codex");
 
+// `pnpm run review:local` sets this, so that the review runs with the login
+// of the developer's own Claude Code and Codex.
+const isLocal = (): boolean => process.env.AGENT_REVIEW_LOCAL === "1";
+
 export function claude(): void {
-  if (!process.env.CLAUDE_CODE_OAUTH_TOKEN) {
+  if (!isLocal() && !process.env.CLAUDE_CODE_OAUTH_TOKEN) {
     console.log("The CLAUDE_CODE_OAUTH_TOKEN secret is not set.");
     writeOutputs({ status: "not-configured" });
     return;
@@ -151,24 +161,38 @@ export function claude(): void {
 }
 
 export function codex(): void {
-  const seed = process.env.CODEX_AUTH_JSON;
-  if (!seed) {
-    console.log("The CODEX_AUTH_JSON secret is not set.");
-    writeOutputs({ status: "not-configured" });
-    return;
+  const local = isLocal();
+  const environment: NodeJS.ProcessEnv = { ...process.env };
+  let lastMessage: string;
+  if (local) {
+    // A copy of the developer's login in another Codex home would get
+    // refreshed there, and the refresh token in the developer's own login
+    // would then stop working. So the review uses the Codex home of the
+    // developer, and only the last message goes to a new directory.
+    lastMessage = path.join(
+      mkdtempSync(path.join(os.tmpdir(), "agent-review-codex-")),
+      "last-message.json",
+    );
+  } else {
+    const seed = process.env.CODEX_AUTH_JSON;
+    if (!seed) {
+      console.log("The CODEX_AUTH_JSON secret is not set.");
+      writeOutputs({ status: "not-configured" });
+      return;
+    }
+    const home = codexHome();
+    mkdirSync(home, { recursive: true, mode: 0o700 });
+    writeFileSync(path.join(home, "auth.json"), seed, { mode: 0o600 });
+    // Codex keeps the login in this file and not in a keyring, so that
+    // `save-codex-login` can read the refreshed login.
+    writeFileSync(
+      path.join(home, "config.toml"),
+      'cli_auth_credentials_store = "file"\n',
+    );
+    lastMessage = path.join(home, "last-message.json");
+    environment.CODEX_HOME = home;
+    delete environment.CODEX_AUTH_JSON;
   }
-  const home = codexHome();
-  mkdirSync(home, { recursive: true, mode: 0o700 });
-  writeFileSync(path.join(home, "auth.json"), seed, { mode: 0o600 });
-  // Codex keeps the login in this file and not in a keyring, so that
-  // `save-codex-login` can read the refreshed login.
-  writeFileSync(
-    path.join(home, "config.toml"),
-    'cli_auth_credentials_store = "file"\n',
-  );
-  const lastMessage = path.join(home, "last-message.json");
-  const environment: NodeJS.ProcessEnv = { ...process.env, CODEX_HOME: home };
-  delete environment.CODEX_AUTH_JSON;
   const result = spawnSync(
     "codex",
     [
@@ -183,6 +207,9 @@ export function codex(): void {
       "read-only",
       "--skip-git-repo-check",
       "--ephemeral",
+      // The config.toml of the developer, with its MCP servers and profiles,
+      // must not change the review.
+      ...(local ? ["--ignore-user-config"] : []),
       "--cd",
       root,
       "--output-schema",

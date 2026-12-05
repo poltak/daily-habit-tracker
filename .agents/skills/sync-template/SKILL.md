@@ -13,22 +13,28 @@ in common with the template.
 the same steps and the same result. One step needs your judgment. That step
 is a conflict that no rule of the script resolves.
 
+A sync takes commits only from the template's `main`. When the project needs
+a change of an open template pull request, merge that pull request first.
+Use the approved full SHA with `plan --target <SHA>`. The script persists it
+across apply, verification, conflicts, and restarts. Later ref updates do not
+advance it. `finish` fetches `main` again to check membership, not to change
+the target. [Sync](../../../docs/agents/sync.md) documents the persisted state.
+
 ## Workflow
 
 1. Check that the working tree has no changes.
-2. Run the workflow with Swamp:
+2. Pin the approved template commit, then run the local phase with Swamp:
    ```sh
+   pnpm run template:sync plan --target <full approved SHA>
    swamp workflow run sync-template
    ```
    When Swamp is not installed, run the steps of the workflow yourself, in
    this order:
    ```sh
-   pnpm run template:sync plan
+   pnpm run template:sync plan --target <full approved SHA>
    pnpm run template:sync apply
    pnpm run template:sync verify install
    pnpm run template:sync verify check
-   pnpm run template:sync verify browser
-   pnpm run template:sync verify live-start
    pnpm run template:sync finish
    ```
 3. Read the plan that the first step prints. It lists each new template
@@ -45,11 +51,97 @@ is a conflict that no rule of the script resolves.
    the failed step.
    `finish` is also a check. It compares each file in `templateOwned` with the
    template, and it stops at a difference. Read the files that it names. A
-   file of the project must be the same as the template's file, so run
+   file owned by the template must be the same as the template's file. First
+   move project code as the next section describes. Then run
    `git checkout <commit> -- <path>` with the commit that `finish` prints,
-   commit the result, and run `finish` again. When the project must keep its
-   file, ask the person to take the path over with `own`.
-6. Show the person the new commits. Push only when the person asks for it.
+   commit the result, and run `finish` again. Use `own` only when no template
+   input fits and the person agrees.
+6. Show the person the final commits.
+   `finish` must commit the lockfile and version before publication. Push and
+   open a pull request only when authorized. Use `pnpm run pr:ship` to run
+   local checks, post local review sign-off, push, and mark the pull request
+   ready in one pass so CI collects browser and live-start evidence.
+7. After CI finishes on that ready pull request, you can consume its remote
+   evidence with:
+   ```sh
+   pnpm run template:sync verify evidence
+   ```
+   This uses authenticated read-only `gh` checks, not local E2E. Report the
+   source head and run URL. Pending, stale, missing, or failed evidence is not
+   a pass. A later source commit requires another `finish`, publication, and
+   evidence check. Do not add a source commit merely to record remote proof.
+
+## Move project code out of newly owned files
+
+When `finish` reports differences in files that the template now owns, move
+project code to the matching input before you restore the template file:
+
+- List project parts in root `registry.project.json` and put their source in
+  `client/src/features/core/ui/project-registry/`.
+- Put project theme rules in `client/src/features/core/ui/project.css`.
+- Pass project gallery examples through `ComponentLibraryPage`'s `sections`
+  input. Pass a project header through `header`, or `null` for no header.
+- Put project documentation in `docs/agents/project/`.
+
+When the project replaces a project part with a template part, delete the part's example from the project gallery.
+
+Keep the project's behavior. Use `own` only when none of these inputs fits,
+after the person agrees. Do not take a path over only to pass `finish`.
+
+## Template versions
+
+Older versions can have a project registry at `client/registry.json`, or
+project parts mixed into root `registry.json` and `core/ui/registry/`.
+Move project items to root `registry.project.json` in the same registry
+format. Move their source from
+`client/src/features/core/ui/registry/<group>/` to
+`client/src/features/core/ui/project-registry/<group>/`. Update each
+`files[].path`, each explicit `files[].target`, and source imports. Remove
+`client/registry.json` after the move. Keep template items and source in
+root `registry.json` and `core/ui/registry/`. Run `pnpm run check:registry`.
+The checker rejects the old layout. It does not load arbitrary registry paths.
+
+## Old black box tests
+
+When a template commit removes `client/src/features/*/black-box-tests/`, or
+`check:black-box-coverage` stops on a `"legacy"` entry, ask the person if the
+project keeps its old Playwright specs for a time. A project that keeps no old
+spec removes each `"legacy"` entry from `testing/e2e/black-box-coverage.json`
+or marks it `"unstable"` with a beads issue.
+
+When the person keeps old Playwright specs:
+
+1. Ask the person to take the old directories over before `apply` reaches the
+   template commit that removed them:
+   ```sh
+   pnpm run template:sync own "client/src/features/*/black-box-tests/**" -- "<reason>"
+   ```
+   The sync keeps the old files and adds the moved files at their new paths.
+2. Delete the old copies of the moved files: each `*.screens.ts` file and
+   `client/src/features/component-library/black-box-tests/`. Update each kept
+   spec to import `test` from `core/tests/browser/browser-test.ts`, add any
+   needed project fixture such as `failDismissal` to `browser-test.ts`, and
+   delete `core/black-box-tests/black-box-test.ts`.
+3. Ask the person to add `"roles": ["black-box-tests"]` and
+   `"sharedRoles": ["black-box-tests"]` to `lint.project.json`.
+4. Remove each `"legacy"` entry from `testing/e2e/black-box-coverage.json` or
+   mark it `"unstable"` with a beads issue.
+5. Ask the person where the old specs run:
+   - In `pnpm run test:browser`, on each pull request: keep
+     `client/playwright.config.ts` rooted at `src/features`.
+   - On the schedule only: set `testDir` of `client/playwright.config.ts` to
+     `src/features/core/tests/browser`. Add a config such as
+     `client/playwright.legacy.config.ts` that spreads the base config, with
+     `testDir: "src/features"`, `testMatch: "**/black-box-tests/*.spec.ts"`,
+     and its own `outputDir`. Add a `test:browser:legacy` script for it, and
+     a job that runs the script to `.github/workflows/black-box-schedule.yml`,
+     which the project owns. `check:types` checks the new config, because
+     `client/tsconfig.json` includes `playwright.*.config.ts`.
+   - A project that already made this choice keeps its own `testDir` when a
+     sync gives a conflict in `client/playwright.config.ts`.
+
+See [old black box tests of a project](../../../docs/agents/sync.md#old-black-box-tests-of-a-project)
+for the system facts behind these steps.
 
 ## Resolve a conflict
 
@@ -146,13 +238,15 @@ the project, its data, or a secret in the issue.
 - A project can have a template commit before an older one. The change of
   the older commit can then go to only one of several equal lines, with no
   conflict. After a sync that changed a configuration file, compare the file
-  with the template's file: `git diff <template remote>/main -- <file>`.
+  with the pinned template file: `git diff <approved SHA> -- <file>`.
 - A template migration has a timestamp. The project's migrator accepts one
   that is older than a migration that already ran, so take it as it is. Do not
   rename it.
 - A Better Auth update can change its tables. Compare `AuthTables` in
-  `backend/src/features/auth/storage/types.ts` with the new schema. The
-  `verify live-start` step starts the server on a real database.
+  `server/src/features/auth/storage/types.ts` and the column maps in
+  `server/src/features/auth/services/better-auth-service.ts` with the new
+  schema. Required remote evidence includes the live-start check against
+  a real database.
 - A project's own text in `docs/agents/decisions.md`, `docs/agents/setup.md`,
   or `docs/agents/README.md` conflicts in a sync. Those files come from the
   template. In a separate commit, move that text to `docs/agents/project/`.

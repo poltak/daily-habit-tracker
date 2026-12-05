@@ -32,15 +32,19 @@ export interface AstNode extends Node {
   types?: AstNode[];
   superClass?: AstNode | null;
   properties?: ObjectMember[];
+  argument?: AstNode | null;
+  body?: AstNode;
+  id?: AstNode | null;
 }
 
 /** A property or a spread element of an object expression. */
 interface ObjectMember extends Node {
+  argument?: AstNode;
   key?: Name;
   value?: AstNode;
 }
 
-export interface Template extends Node {
+interface Template extends Node {
   value: { raw: string };
 }
 
@@ -126,7 +130,7 @@ export interface Property extends Node {
   value?: AstNode;
 }
 
-export interface Literal extends Node {
+interface Literal extends Node {
   value: unknown;
 }
 
@@ -135,10 +139,15 @@ export interface VariableDeclarator extends Node {
   init?: AstNode | null;
 }
 
-interface JsxAttribute extends Node {
+export interface JsxAttribute extends Node {
   parent?: Node & { name?: Name };
   name: Name;
   value?: AstNode | null;
+}
+
+export interface JsxOpeningElement extends Node {
+  name: AstNode;
+  attributes?: JsxAttribute[];
 }
 
 export interface Visitors {
@@ -160,6 +169,9 @@ export interface Visitors {
   Literal?(node: Literal): void;
   TemplateElement?(node: Template): void;
   JSXAttribute?(node: JsxAttribute): void;
+  FunctionDeclaration?(node: AstNode): void;
+  JSXOpeningElement?(node: JsxOpeningElement): void;
+  Identifier?(node: AstNode): void;
 }
 
 export interface RuleContext<Options extends object = object> {
@@ -217,6 +229,7 @@ export interface Vendor {
 export interface StackOptions {
   vendors?: Vendor[];
   hooks?: Lookup;
+  memoHooks?: Lookup;
   spacing?: string[];
 }
 

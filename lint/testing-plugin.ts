@@ -1,10 +1,8 @@
 /**
- * Lint rules for the UI Logic integration tests and the black box tests
- * described in docs/agents/testing.md. They use the standard ESLint rule API,
+ * Lint rules for the UI Logic integration tests, the black box tests, and the
+ * screen captures described in docs/agents/testing.md. They use the standard ESLint rule API,
  * like the architecture and stack plugins.
  */
-import { existsSync } from "node:fs";
-import path from "node:path";
 import {
   describeFile,
   importVisitors,
@@ -17,7 +15,6 @@ import type {
   CallExpression,
   MemberExpression,
   Plugin,
-  Property,
   Rule,
   TestingOptions,
 } from "./plugin-types.ts";
@@ -37,22 +34,15 @@ const TEST_DOUBLES = [
 const TEST_FUNCTIONS = ["it", "test", "describe"];
 
 const BLACK_BOX_DOC = "See docs/agents/testing.md (Black box tests)";
-const BLACK_BOX_ROLE = "black-box-tests";
-/** The methods of Playwright that find elements. */
-const LOCATOR_METHODS = [
+const SCREENS_DOC = "See docs/agents/ui-screens.md";
+const SCREENS_ROLE = "screens";
+const ACCESSIBLE_LOCATOR_METHODS = [
   "getByRole",
   "getByLabel",
   "getByText",
   "getByPlaceholder",
   "getByAltText",
   "getByTitle",
-  "getByTestId",
-  "locator",
-  "frameLocator",
-  "$",
-  "$$",
-  "$eval",
-  "$$eval",
 ];
 /** The methods that find elements by markup, CSS, XPath, or test IDs. */
 const MARKUP_LOCATOR_METHODS = [
@@ -79,26 +69,41 @@ const INSIDE_METHODS = [
   "storageState",
 ];
 
-/**
- * A `*.spec.ts` file is a black box test, unless the options exempt it. A
- * `*-page-object.ts` file is a page object. A `*.screens.ts` file takes the
- * screenshots of the UI review. It checks nothing, so it may seed rows through
- * the API, but only with the screens helper.
- */
-function blackBoxKind(
-  file: FileDescription,
-): "test" | "screens" | "pageObject" | null {
-  if (/\.spec\.[cm]?[jt]sx?$/.test(file.file)) {
-    return "test";
+const E2E_PACKAGES = new Set(["e2e", "@e2e-dev/web", "@e2e-dev/mobile"]);
+const E2E_PAGE_OBJECT_PACKAGES = new Set([...E2E_PACKAGES, "@e2e-dev/core"]);
+
+function normalizePath(filename: string): string {
+  return filename.replaceAll("\\", "/");
+}
+
+function e2eRelativePath(filename: string): string | null {
+  const match = normalizePath(filename).match(/(?:^|\/)testing\/e2e\/(.*)$/);
+  return match ? (match[1] ?? null) : null;
+}
+
+function e2eKind(
+  relative: string,
+): "scenario" | "pageObject" | "invalidScenario" | "invalidPageObject" | null {
+  if (relative.startsWith("scenarios/")) {
+    return relative.endsWith(".e2e.ts") ? "scenario" : "invalidScenario";
   }
-  if (/\.screens\.[cm]?[jt]sx?$/.test(file.file)) {
-    return "screens";
-  }
-  if (file.base.endsWith("-page-object")) {
-    return "pageObject";
+  if (relative.startsWith("page-objects/")) {
+    return relative.endsWith("-page-object.ts")
+      ? "pageObject"
+      : "invalidPageObject";
   }
   return null;
 }
+
+const GLOBAL_FETCH_HOSTS = new Set(["globalThis", "window", "self"]);
+
+/**
+ * A `*.screens.ts` file takes the screenshots of the UI review. It checks
+ * nothing, so it may seed rows through the API, but only with the screens
+ * helper.
+ */
+const isScreensFile = (file: FileDescription) =>
+  /\.screens\.[cm]?[jt]sx?$/.test(file.file);
 
 /** UI Logic and its LogicPlugins live in a feature's `ui/` directory. */
 function isUiLogic(file: FileDescription | null): file is FileDescription {
@@ -112,35 +117,14 @@ const uiLogicTested: Rule = {
   meta: {
     type: "problem",
     docs: {
-      description: "Every UI Logic and LogicPlugin file has a test beside it.",
+      description:
+        "Retired file-pairing rule retained for existing configurations.",
     },
     schema: [],
-    messages: {
-      missing:
-        "'{{file}}' has no test. Add '{{test}}' beside it, with a test for each operation's success and each anticipated failure. " +
-        DOC +
-        ".",
-    },
+    messages: {},
   },
-  create(context) {
-    const filename = context.filename ?? context.getFilename();
-    const file = describeFile(filename);
-    if (!isUiLogic(file) || file.isTest) {
-      return {};
-    }
-
-    return {
-      Program(node) {
-        const test = `${file.base}.test.ts`;
-        if (!existsSync(path.join(path.dirname(filename), test))) {
-          context.report({
-            node,
-            messageId: "missing",
-            data: { file: file.file, test },
-          });
-        }
-      },
-    };
+  create() {
+    return {};
   },
 };
 
@@ -149,20 +133,20 @@ const logicTests: Rule<TestingOptions> = {
     type: "problem",
     docs: {
       description:
-        "UI Logic tests run against the full application, without test doubles, rendering, or concurrent tests.",
+        "Application integration tests keep real internals; pure and backend entries need no UI Logic wrapper.",
     },
     schema: [{ type: "object" }],
     messages: {
       double:
-        "Do not use vi.{{name}} in a UI Logic test. Run the real backend through the fixture, and use its transport controls for timing and connection failures. " +
+        "Do not use vi.{{name}} in an application integration test. Keep real internals and use fixture transport controls for timing and connection failures. " +
         DOC +
         ".",
       concurrent:
-        "Do not run UI Logic tests concurrently. The fixture's automatic cleanup needs one test at a time in a file. " +
+        "Do not run application integration tests concurrently. The fixture's automatic cleanup needs one test at a time in a file. " +
         DOC +
         ".",
       import:
-        "A UI Logic test must not import '{{source}}'. Build the application and the Logic with {{fixture}}. " +
+        "An application integration test must not import '{{source}}'. Keep real internals and use the application fixture. " +
         DOC +
         ".",
       fixture:
@@ -173,10 +157,11 @@ const logicTests: Rule<TestingOptions> = {
     const options = context.options[0] ?? {};
     const filename = context.filename ?? context.getFilename();
     const file = describeFile(filename);
-    if (!isUiLogic(file) || !file.isTest) {
+    if (!file?.isTest) {
       return {};
     }
 
+    const requiresUiFixture = isUiLogic(file);
     const fixture = options.fixtureName ?? "setupLogicTest";
     const isFixtureFile = (source: string) => {
       const target = resolveImport(filename, source);
@@ -186,7 +171,10 @@ const logicTests: Rule<TestingOptions> = {
       );
     };
     const isForbiddenImport = (source: string) => {
-      if ((options.forbiddenPackages ?? []).includes(source)) {
+      if (
+        (options.forbiddenPackages ?? []).includes(source) &&
+        (source !== "server/testing" || requiresUiFixture)
+      ) {
         return true;
       }
       const target = resolveImport(filename, source);
@@ -197,13 +185,31 @@ const logicTests: Rule<TestingOptions> = {
     };
 
     let usesFixture = false;
+    let usesApplication = false;
+    const problems: Parameters<typeof context.report>[0][] = [];
     return {
       ...importVisitors((node, source, names) => {
-        if (isFixtureFile(source) && (names ?? []).includes(fixture)) {
-          usesFixture = true;
+        if (isFixtureFile(source)) {
+          usesApplication = true;
+          if ((names ?? []).includes(fixture)) {
+            usesFixture = true;
+          }
         }
-        if (isForbiddenImport(source)) {
-          context.report({
+        const target = resolveImport(filename, source);
+        const described = target ? describeFile(target) : null;
+        if (
+          source === "server/testing" ||
+          (described && isListed(described, ["features/core/tests/api.ts"]))
+        ) {
+          usesApplication = true;
+        }
+        if (
+          isForbiddenImport(source) ||
+          /(?:^|\/)fake-[^/]*-(?:service|logic|storage)(?:\.[cm]?[jt]s)?$/.test(
+            source,
+          )
+        ) {
+          problems.push({
             node,
             messageId: "import",
             data: { source, fixture },
@@ -217,18 +223,23 @@ const logicTests: Rule<TestingOptions> = {
         const object = node.object.name ?? "";
         const property = node.property.name ?? "";
         if (object === "vi" && TEST_DOUBLES.includes(property)) {
-          context.report({
+          problems.push({
             node,
             messageId: "double",
             data: { name: property },
           });
         }
         if (TEST_FUNCTIONS.includes(object) && property === "concurrent") {
-          context.report({ node, messageId: "concurrent" });
+          problems.push({ node, messageId: "concurrent" });
         }
       },
       "Program:exit"(node) {
-        if (!usesFixture) {
+        if (requiresUiFixture || usesApplication) {
+          for (const problem of problems) {
+            context.report(problem);
+          }
+        }
+        if (requiresUiFixture && !usesFixture) {
           context.report({ node, messageId: "fixture", data: { fixture } });
         }
       },
@@ -241,32 +252,28 @@ const blackBoxTests: Rule<TestingOptions> = {
     type: "problem",
     docs: {
       description:
-        "Black box tests know only what a user sees, and only their page objects find elements.",
+        "Black box scenarios in testing/e2e/ use only the client, and screen captures live in screens/ and use the browser test fixture.",
     },
     schema: [{ type: "object" }],
     messages: {
       location:
-        "Black box tests and page objects live in a feature's black-box-tests/ directory. " +
-        BLACK_BOX_DOC +
+        "A screens file (*.screens.ts) lives in a feature's screens/ directory. " +
+        SCREENS_DOC +
         ".",
       folder:
-        "A black-box-tests/ directory holds only black box tests (*.spec.ts), page objects (*-page-object.ts), and screens (*.screens.ts). Put another test beside the file that it tests. " +
-        BLACK_BOX_DOC +
+        "A screens/ directory holds only screens files (*.screens.ts). Put another file in the directory of its role. " +
+        SCREENS_DOC +
         ".",
       fixture:
-        "A black box test must take `test` from {{fixture}}, so that each test gets its own backend. " +
-        BLACK_BOX_DOC +
+        "A screens file must take `test` from {{fixture}}, so that each capture gets its own backend. " +
+        SCREENS_DOC +
         ".",
       import:
-        "A black box test or page object must not import '{{source}}'. It knows only what a user sees, so it imports only @playwright/test, the black box fixture, and page objects. " +
-        BLACK_BOX_DOC +
+        "A screens file must not import '{{source}}'. Use the browser test fixture and the screens helper. " +
+        SCREENS_DOC +
         ".",
       check:
         "A page object does not check. The test checks with `expect`, and a step that must wait uses `waitFor()`. " +
-        BLACK_BOX_DOC +
-        ".",
-      pageObject:
-        "A black box test does not find elements. Call '{{name}}' in the page object of the page, and use its steps and locators here. " +
         BLACK_BOX_DOC +
         ".",
       markup:
@@ -281,8 +288,20 @@ const blackBoxTests: Rule<TestingOptions> = {
         "Do not wait for a fixed time. Wait for what a user waits for, such as the heading of the next page. " +
         BLACK_BOX_DOC +
         ".",
-      api:
-        "A black box test does not call the backend API. Make the data and check the result through the UI. " +
+      e2eFolder:
+        "Put only *.e2e.ts files in testing/e2e/scenarios/ and *-page-object.ts files in testing/e2e/page-objects/. " +
+        BLACK_BOX_DOC +
+        ".",
+      e2eImport:
+        "An E2E scenario or page object must not import '{{source}}'. Keep implementation imports and setup helpers inside testing/e2e/fixtures.ts. " +
+        BLACK_BOX_DOC +
+        ".",
+      scenarioLocator:
+        "Move '{{name}}' into a page object under testing/e2e/page-objects/ so scenarios stay decoupled from screen structure. " +
+        BLACK_BOX_DOC +
+        ".",
+      e2eFetch:
+        "Do not call fetch() directly in an E2E scenario or page object. Move prerequisite setup into testing/e2e/fixtures.ts. " +
         BLACK_BOX_DOC +
         ".",
     },
@@ -290,6 +309,111 @@ const blackBoxTests: Rule<TestingOptions> = {
   create(context) {
     const options = context.options[0] ?? {};
     const filename = context.filename ?? context.getFilename();
+    const e2eRelative = e2eRelativePath(filename);
+    if (e2eRelative !== null) {
+      const kind = e2eKind(e2eRelative);
+      if (!kind) {
+        return {};
+      }
+      if (kind === "invalidScenario" || kind === "invalidPageObject") {
+        return {
+          Program(node) {
+            context.report({ node, messageId: "e2eFolder" });
+          },
+        };
+      }
+      const checkE2eImport = (
+        node: Parameters<Parameters<typeof importVisitors>[0]>[0],
+        source: string,
+        names: (string | undefined)[] | null,
+      ) => {
+        if (kind === "pageObject") {
+          if (source === "e2e" && (names ?? []).includes("expect")) {
+            context.report({ node, messageId: "check" });
+            return;
+          }
+          if (E2E_PAGE_OBJECT_PACKAGES.has(source)) {
+            return;
+          }
+        } else if (E2E_PACKAGES.has(source)) {
+          return;
+        }
+        const target = resolveImport(filename, source);
+        const targetRelative = target ? e2eRelativePath(target) : null;
+        if (targetRelative && e2eKind(targetRelative) === "pageObject") {
+          return;
+        }
+        if (
+          kind === "scenario" &&
+          targetRelative !== null &&
+          /^fixtures\.[cm]?[jt]s$/.test(targetRelative)
+        ) {
+          return;
+        }
+        context.report({ node, messageId: "e2eImport", data: { source } });
+      };
+      return {
+        ...importVisitors(checkE2eImport),
+        ImportExpression(node) {
+          if (node.source.type === "Literal") {
+            checkE2eImport(node, node.source.value, null);
+          } else {
+            context.report({
+              node,
+              messageId: "e2eImport",
+              data: { source: "<dynamic>" },
+            });
+          }
+        },
+        CallExpression(node: CallExpression) {
+          const callee = node.callee;
+          if (callee.type === "Identifier" && callee.name === "fetch") {
+            context.report({ node, messageId: "e2eFetch" });
+            return;
+          }
+          if (callee.type !== "MemberExpression" || callee.computed) {
+            return;
+          }
+          const name = callee.property?.name ?? "";
+          if (
+            name === "fetch" &&
+            callee.object?.type === "Identifier" &&
+            GLOBAL_FETCH_HOSTS.has(callee.object.name ?? "")
+          ) {
+            context.report({ node, messageId: "e2eFetch" });
+            return;
+          }
+          if (
+            callee.object?.type === "MemberExpression" &&
+            !callee.object.computed &&
+            callee.object.property?.name === "request"
+          ) {
+            context.report({ node, messageId: "e2eFetch" });
+            return;
+          }
+          if (name === "waitForTimeout") {
+            context.report({ node, messageId: "wait" });
+          } else if (INSIDE_METHODS.includes(name)) {
+            context.report({ node, messageId: "inside", data: { name } });
+          } else if (MARKUP_LOCATOR_METHODS.includes(name)) {
+            context.report({ node, messageId: "markup", data: { name } });
+          } else if (
+            kind === "scenario" &&
+            ACCESSIBLE_LOCATOR_METHODS.includes(name)
+          ) {
+            context.report({
+              node,
+              messageId: "scenarioLocator",
+              data: { name },
+            });
+          }
+        },
+      };
+    }
+
+    // Outside testing/e2e/, the rule checks only the screen captures. A
+    // project can keep old Playwright specs and page objects in a feature's
+    // black-box-tests/ directory, and the rule leaves them alone.
     const file = describeFile(filename);
     const fixture = options.fixtureFile ?? "";
     const screensHelper = options.screensFile ?? "";
@@ -300,9 +424,8 @@ const blackBoxTests: Rule<TestingOptions> = {
     ) {
       return {};
     }
-    const kind = blackBoxKind(file);
-    if (!kind) {
-      return file.role === BLACK_BOX_ROLE
+    if (!isScreensFile(file)) {
+      return file.role === SCREENS_ROLE
         ? {
             Program(node) {
               context.report({ node, messageId: "folder" });
@@ -315,18 +438,15 @@ const blackBoxTests: Rule<TestingOptions> = {
     let reportedFixture = false;
     return {
       Program(node) {
-        if (file.role !== BLACK_BOX_ROLE) {
+        if (file.role !== SCREENS_ROLE) {
           context.report({ node, messageId: "location" });
         }
       },
       ...importVisitors((node, source, names) => {
         if (source === "@playwright/test") {
-          if (kind !== "pageObject" && (names ?? []).includes("test")) {
+          if ((names ?? []).includes("test")) {
             context.report({ node, messageId: "fixture", data: { fixture } });
             reportedFixture = true;
-          }
-          if (kind === "pageObject" && (names ?? []).includes("expect")) {
-            context.report({ node, messageId: "check" });
           }
           return;
         }
@@ -338,14 +458,7 @@ const blackBoxTests: Rule<TestingOptions> = {
           }
           return;
         }
-        if (described && blackBoxKind(described) === "pageObject") {
-          return;
-        }
-        if (
-          kind === "screens" &&
-          described &&
-          isListed(described, [screensHelper])
-        ) {
+        if (described && isListed(described, [screensHelper])) {
           return;
         }
         context.report({ node, messageId: "import", data: { source } });
@@ -360,29 +473,12 @@ const blackBoxTests: Rule<TestingOptions> = {
           context.report({ node, messageId: "wait" });
         } else if (INSIDE_METHODS.includes(name)) {
           context.report({ node, messageId: "inside", data: { name } });
-        } else if (kind !== "pageObject" && LOCATOR_METHODS.includes(name)) {
-          context.report({ node, messageId: "pageObject", data: { name } });
         } else if (MARKUP_LOCATOR_METHODS.includes(name)) {
           context.report({ node, messageId: "markup", data: { name } });
         }
       },
-      // `page.request`, `context.request`, and the `request` fixture.
-      MemberExpression(node: MemberExpression) {
-        if (!node.computed && node.property.name === "request") {
-          context.report({ node, messageId: "api" });
-        }
-      },
-      Property(node: Property) {
-        if (
-          node.parent?.type === "ObjectPattern" &&
-          !node.computed &&
-          node.key.name === "request"
-        ) {
-          context.report({ node, messageId: "api" });
-        }
-      },
       "Program:exit"(node) {
-        if (kind !== "pageObject" && !usesFixture && !reportedFixture) {
+        if (!usesFixture && !reportedFixture) {
           context.report({ node, messageId: "fixture", data: { fixture } });
         }
       },
@@ -453,7 +549,7 @@ const noFixedDateInExpect: Rule = {
   },
   create(context) {
     if (
-      !/\.(?:api-)?spec\.[cm]?[jt]sx?$/.test(
+      !/\.(?:(?:api-)?spec|e2e)\.[cm]?[jt]sx?$/.test(
         context.filename ?? context.getFilename(),
       )
     ) {

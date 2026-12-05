@@ -12,7 +12,8 @@
 //   `hasDeployedDatabase` in `deployment.json` is true. A database that ran a
 //   migration does not run it again, so it does not get the change. While it
 //   is false, the check allows the change, and reminds each developer to make
-//   a new development database.
+//   a new development database. A change that sends the same SQL statements,
+//   such as a new comment, is no change, because the database does not see it.
 //
 // The branch is the working tree, with the files that are not committed, and
 // it starts at the commit where it left `main`. A migration that the template
@@ -25,6 +26,7 @@ import { fileURLToPath } from "node:url";
 import {
   DEPLOYMENT_FILE,
   branchMigrations,
+  sendsSameSql,
   tablesOf,
 } from "./migration-files.ts";
 
@@ -49,7 +51,7 @@ function hasDeployedDatabase(): boolean {
   }
 }
 
-function check(): boolean {
+async function check(): Promise<boolean> {
   const migrations = branchMigrations({ root });
   if (!migrations) {
     console.log(
@@ -89,8 +91,14 @@ function check(): boolean {
     );
   }
 
+  const changedSql: string[] = [];
+  for (const file of migrations.changed) {
+    if (!(await sendsSameSql({ root, base: migrations.base, file }))) {
+      changedSql.push(file);
+    }
+  }
   const changedOnMain = [
-    ...migrations.changed.map((file) => `${nameOf(file)} changes`),
+    ...changedSql.map((file) => `${nameOf(file)} changes`),
     ...migrations.removed.map((file) => `${nameOf(file)} is deleted or moved`),
   ];
   if (changedOnMain.length > 0 && hasDeployedDatabase()) {
@@ -99,7 +107,7 @@ function check(): boolean {
       [
         "The branch changes migrations that are on `main`:",
         listOf(changedOnMain),
-        `A database that ran a migration does not run it again, so it does not get the change. Restore each file as it is on \`main\`, and write a new migration for the change. \`hasDeployedDatabase\` in ${DEPLOYMENT_FILE} is true.`,
+        `A database that ran a migration does not run it again, so it does not get the change. Restore each file as it is on \`main\`, and write a new migration for the change. A change that sends the same SQL, such as a comment, is allowed. \`hasDeployedDatabase\` in ${DEPLOYMENT_FILE} is true.`,
       ].join("\n"),
     );
   } else if (changedOnMain.length > 0) {
@@ -114,4 +122,4 @@ function check(): boolean {
   return passed;
 }
 
-process.exitCode = check() ? 0 : 1;
+process.exitCode = (await check()) ? 0 : 1;

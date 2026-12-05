@@ -1,17 +1,21 @@
-import { spawnSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import {
   EARLIER_FILE,
   PROMPT_FILE,
   REVIEW_DIRECTORY,
+  RULE_DIRECTORIES,
   root,
 } from "./agent-review-constants.ts";
 import { policies, projectRules } from "./agent-review-rules.ts";
+import { generatedChanges } from "./agent-review-generated.ts";
+import { syncedTemplateChanges } from "./agent-review-template.ts";
 import { count, kindOf, quoteBlock, rangeOf } from "./agent-review-shared.ts";
 import type {
   EarlierReview,
   PullRequest,
+  Range,
   ReviewEvent,
   Scope,
 } from "./agent-review-types.ts";
@@ -25,11 +29,68 @@ function pullRequestText(pull: PullRequest): string {
   return `<pull_request>\nTitle: ${clean(pull.title)}\n\n${clean(pull.body) || "(no description)"}\n</pull_request>`;
 }
 
+const status = (...args: string[]) =>
+  spawnSync("git", args, { cwd: root, encoding: "utf8" });
+const names = (...args: string[]) =>
+  status(...args)
+    .stdout.split("\n")
+    .filter(Boolean);
+
+/**
+ * After a merge of the base branch, the changes after `reviewed` include the
+ * commits of the base branch. They need a full review only when they can
+ * change the result: when they change the rules or the documents of the
+ * agents, or a file that the pull request changes too. Returns the reason for
+ * a full review, or nothing when the review can stay on the new changes.
+ */
+function baseMoveReason({
+  earlierBase,
+  reviewed,
+  range,
+}: {
+  earlierBase: string | undefined;
+  reviewed: string;
+  range: Range;
+}): string | undefined {
+  if (
+    !earlierBase ||
+    status("merge-base", "--is-ancestor", earlierBase, range.base).status !== 0
+  ) {
+    return "the merge base changed, and the new one does not follow the earlier one";
+  }
+  const pullFiles = new Set([
+    ...names("diff", "--name-only", "--no-renames", earlierBase, reviewed),
+    ...names("diff", "--name-only", "--no-renames", range.base, range.head),
+  ]);
+  const baseFiles = names(
+    "log",
+    "--no-renames",
+    "--name-only",
+    "--format=",
+    `${earlierBase}..${range.base}`,
+  );
+  const rules = baseFiles.find((file) =>
+    RULE_DIRECTORIES.some((directory) => file.startsWith(directory)),
+  );
+  if (rules) {
+    return `the merge base changed, and the base branch changed ${rules}`;
+  }
+  const shared = baseFiles.find((file) => pullFiles.has(file));
+  if (shared) {
+    return `the merge base changed, and the base branch changed ${shared}, which the pull request changes too`;
+  }
+  if (status("merge-tree", "--write-tree", reviewed, range.base).status !== 0) {
+    return "the merge base changed, and the merge of the base branch has conflicts";
+  }
+  return undefined;
+}
+
 /**
  * Returns the range of the pull request, and `from`, the commit after which
  * the models look for new problems. `from` is the newest commit that each
  * model read in an earlier review, when the pull request only added commits
- * after it. Otherwise it is the merge base, and the models read each change.
+ * after it, or merged commits of the base branch that `baseMoveReason()`
+ * permits. Otherwise it is the merge base, and the models read each change.
  */
 export function scopeOf(
   event: ReviewEvent,
@@ -45,43 +106,65 @@ export function scopeOf(
   if (!reviewed) {
     return full("no earlier review has a commit that each model read");
   }
-  // A rule can ask for a reason in the description, and the earlier review
-  // read the changes with the old description.
-  if (event.action === "edited") {
-    return full("the title or the description changed");
-  }
   if (reviewed === range.head) {
     return full("the earlier review read the same head");
   }
-  // After a merge of the base branch, the changes after `reviewed` include
-  // changes of the base branch, which are not a part of the pull request.
-  if (earlier.base !== range.base) {
-    return full("the merge base changed");
-  }
   const inHistory =
-    spawnSync("git", ["merge-base", "--is-ancestor", reviewed, range.head], {
-      cwd: root,
-    }).status === 0;
+    status("merge-base", "--is-ancestor", reviewed, range.head).status === 0;
   if (!inHistory) {
     return full(
       `${reviewed.slice(0, 7)} is not in the history of the head, for example after a rebase`,
     );
   }
+  const moved = earlier.base !== range.base;
+  const moveReason = moved
+    ? baseMoveReason({ earlierBase: earlier.base, reviewed, range })
+    : undefined;
+  if (moveReason) {
+    return full(moveReason);
+  }
   // The earlier review read the earlier changes with the old rules.
   const rulesChanged =
-    spawnSync(
-      "git",
-      ["diff", "--quiet", reviewed, range.head, "--", REVIEW_DIRECTORY],
-      { cwd: root },
-    ).status !== 0;
+    status("diff", "--quiet", reviewed, range.head, "--", REVIEW_DIRECTORY)
+      .status !== 0;
   if (rulesChanged) {
     return full("the rules of the review changed");
   }
   return {
     ...range,
     from: reviewed,
-    reason: `each model read each change up to ${reviewed.slice(0, 7)}`,
+    ...(moved && { merged: true }),
+    reason: `each model read each change up to ${reviewed.slice(0, 7)}${moved ? ", and the merged commits of the base branch change no file of the pull request" : ""}`,
   };
+}
+
+/**
+ * A commit that merges the new merge base into `reviewed`. The diff from it to
+ * the head has only the changes of the pull request, and not the commits of
+ * the base branch that the pull request merged. Only this checkout has it.
+ */
+function mergedFrom({ from, base }: Scope): string {
+  const tree = status("merge-tree", "--write-tree", from, base).stdout.trim();
+  const identity = {
+    GIT_AUTHOR_NAME: "Agent review",
+    GIT_AUTHOR_EMAIL: "agent-review@localhost",
+    GIT_COMMITTER_NAME: "Agent review",
+    GIT_COMMITTER_EMAIL: "agent-review@localhost",
+  };
+  return execFileSync(
+    "git",
+    [
+      "commit-tree",
+      tree,
+      "-p",
+      from,
+      "-p",
+      base,
+      "-m",
+      "The earlier review, with the merged base branch",
+    ],
+    { cwd: root, encoding: "utf8", env: { ...process.env, ...identity } },
+  ).trim();
 }
 
 const PARTIAL_SCOPE = `Each model of an earlier review read each change from {{BASE}} to
@@ -92,20 +175,38 @@ that text, read the other files, or \`git diff {{BASE}} {{HEAD}}\`. Do not
 report a problem in text that the changes from {{FROM}} to {{HEAD}} do not
 add, change, or make wrong.`;
 
+const MERGED_SCOPE = `After {{REVIEWED}}, the pull request merged the base
+branch up to {{BASE}}. Those commits change no file of the pull request, so
+this review does not read them. {{FROM}} is a commit that only this checkout
+has. It merges {{BASE}} into {{REVIEWED}}, so the changes from {{FROM}} to
+{{HEAD}} are only the changes of the pull request.`;
+
 export function promptFor(
   event: ReviewEvent,
   earlier: EarlierReview | undefined,
 ): string {
-  const { base, from, head, reason } = scopeOf(event, earlier);
+  const scope = scopeOf(event, earlier);
+  const { base, head, reason } = scope;
+  const from = scope.merged ? mergedFrom(scope) : scope.from;
   console.log(
-    `The models look for new problems in ${from === base ? "each change" : `the changes after ${from}`}, because ${reason}.`,
+    `The models look for new problems in ${from === base ? "each change" : `the changes after ${scope.from}`}, because ${reason}.`,
   );
+  const skipped = [
+    generatedChanges(base, head),
+    syncedTemplateChanges({ base, head }),
+  ]
+    .filter(Boolean)
+    .join("\n\n");
   return readFileSync(path.join(root, PROMPT_FILE), "utf8")
+    .replace("{{GENERATED_FILES}}", () => skipped)
     .replace("{{PROJECT_RULES}}", () => projectRules())
     .replace("{{EARLIER_REVIEW}}", () => writeEarlierIssues(earlier))
     .replace(/\{\{SCOPE\}\}\n\n/, () =>
-      from === base ? "" : `${PARTIAL_SCOPE}\n\n`,
+      from === base
+        ? ""
+        : `${PARTIAL_SCOPE}\n\n${scope.merged ? `${MERGED_SCOPE}\n\n` : ""}`,
     )
+    .replaceAll("{{REVIEWED}}", scope.from)
     .replaceAll("{{BASE}}", base)
     .replaceAll("{{FROM}}", from)
     .replaceAll("{{HEAD}}", head)

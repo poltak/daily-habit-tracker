@@ -4,7 +4,7 @@ Use this guide when you are changing existing code, writing new code, moving fil
 
 ## Class roles
 
-Use class names to signal responsibility clearly:
+Class names signal responsibility:
 
 - Service class (e.g., `FooService`): thin wrapper around a stateful or I/O-based external service, API, SDK, or platform capability. Pure utility packages do not need Service wrappers. Each Service has an interface named after the capability, `FooServiceInterface`, and one or more implementations named after what backs them, such as `BetterAuthService`, `SupabaseAuthService`, or `FakeAuthService`. Other code depends only on the interface. Keep vendor types and details inside the implementation, so another one can replace it behind the same interface.
 - Storage class (e.g., `FooStorage`): thin persistence abstraction with query and data-mapping logic only. A feature has one Storage class for all its tables, not one class for each table. Persistence includes databases, database RPCs, object storage, browser storage, IndexedDB, AsyncStorage, secure storage, caches, cookies, and local files used as application data.
@@ -14,10 +14,14 @@ Use class names to signal responsibility clearly:
 LogicPlugin classes encapsulate a reusable slice of state and the methods that
 act on it. They are not limited to UI Logic classes. Many Logic classes may use
 the same LogicPlugin class, but each Logic instance must receive its own
-LogicPlugin instance and its own plugin state. A LogicPlugin must not depend on
+LogicPlugin instance and its own plugin state, except a global plugin. A LogicPlugin must not depend on
 another LogicPlugin or on a Logic class. Create each plugin instance through its
 consuming Logic's `plugins` factory.
 LogicPlugin extends Logic, so both share one state and lifecycle API; a LogicPlugin cannot own plugins.
+
+A global plugin is a LogicPlugin of `GlobalLogic`, in `*-global-plugin.ts`,
+with one app-wide instance, a `reader`, and `reset()` (not `auth`).
+[UI Logic in React](ui-logic.md#global-ui-state) has the rules.
 
 Service and Storage classes may hold injected clients and technical handles needed
 for their boundary. They must not own application or product state, and must
@@ -33,8 +37,8 @@ interfaces where implementations must be replaceable.
 
 ### Core Services
 
-A Core Service is a Service that classes in every layer need. The logger is
-the only one at this time. It has the shape of any Service: one interface, and
+A Core Service is a Service that classes in every layer need. The logger and
+the frontend capture channel are Core Services. Each has one interface and
 implementations named after what backs them. Two rules differ:
 
 - Any Service, Storage, Logic, or LogicPlugin class, and any handler or
@@ -43,8 +47,7 @@ implementations named after what backs them. Two rules differ:
 - A Core Service depends on no other class. That includes other Core Services.
   If two must work together, a composition root combines them.
 
-Keep the set small. Make a Service a Core Service only when both conditions
-hold:
+Keep the set small. A Service is a Core Service only when both hold:
 
 - Classes in more than one layer need it.
 - It carries no product behavior. A caller reports to it or reads a plain value
@@ -74,7 +77,7 @@ best matches their responsibility.
 - `src/features/<feature>/handlers/`: backend transport handlers related to feature X, when needed
 - `src/features/<feature>/scripts/`: command-line entry points related to feature X
 - `src/features/<feature>/workers/`: modules that run on a thread of their own, such as a browser Web Worker. A worker module is not a Service class. A Service of the feature starts it and exchanges messages with it, and tests use a fake of that Service
-- `src/features/<feature>/black-box-tests/`: in the frontend, the black box tests of feature X and the page objects of its pages, and nothing else
+- `src/features/<feature>/screens/`: in the frontend, the `*.screens.ts` captures of the UI review for feature X, and nothing else
 
 A LogicPlugin lives in the same layer directory as the Logic classes that consume
 it. If Logic classes in different runtime layers need the same stateless behavior,
@@ -111,12 +114,10 @@ shared feature for it, as [setup](setup.md#lint-rules-of-a-project) describes.
 Each feature may import a shared feature, and a shared feature imports only
 `core` and `api`.
 
-Put each test file beside the file it tests, named `<file>.test.ts`. Tests that
-span features, and the fixtures they share, live in `features/core/tests/`. A
-black box test tests a workflow, not a file. It is a `<workflow>.spec.ts` file
-in the `black-box-tests/` directory of the feature that owns the workflow,
-beside the page objects of the feature's pages. [Testing](testing.md) has the rules for
-what a test contains.
+Put useful tests beside their code as `<file>.test.ts`; no file needs a paired
+test. Cross-feature tests and shared fixtures live in `features/core/tests/`.
+New black box tests live in `testing/e2e/` (`scenarios/`, `page-objects/`,
+`fixtures.ts`, `black-box-coverage.json`). [Testing](testing.md) defines each layer.
 
 ### `common` workspace
 
@@ -182,10 +183,10 @@ still call cleanup during initialization; cleanup waits for initialization to
 settle before it runs. Initialization then stops early and `initialize()`
 rejects with `InitializationCancelledError`.
 
-When cleanup starts, the Logic's protected `signal` aborts and its state stops
-changing; later `setState()` calls are ignored. Pass `this.signal` to requests
-and other async work so teardown cancels them. Do not add separate "closed"
-flags to Logic classes.
+When cleanup starts, the Logic's `signal` aborts, and `setState()` does
+nothing until a restart gives a new `signal`. Keep the signal in a constant
+before an `await`, and pass it to async work so teardown cancels it. Add no
+"closed" flags to Logic classes.
 
 ## Dependency flow
 
@@ -206,20 +207,21 @@ Keep dependencies moving in one direction:
 The typed event rules below define additional paths. UI components must not
 call Storage directly.
 
-Avoid direct cross-feature imports. A feature's public surface (types and interfaces, including event interfaces) is its `types.ts`
+Avoid cross-feature imports. A feature's public surface (types and interfaces, including event interfaces) is its `types.ts`
 files; every other file is private to the feature.
 
 Two exceptions apply:
 
-- `core` holds centralized code for other features to use. Any feature may
+- `core` holds code for other features to use. Any feature may
   import from `core`, including runtime code. In the frontend, the same applies
   to the first-party client in `api`.
 - Composition roots may import from any feature, because they construct every
   feature's classes.
 
 Logic classes should not call or depend on other Logic classes directly. The
-exceptions are Logic dependencies on LogicPlugins and dependencies on typed
-event interfaces.
+exceptions are Logic dependencies on LogicPlugins, dependencies on typed
+event interfaces, and the reader of a global plugin. A local UI Logic gets the
+reader in `deps` and imports only its type, from the feature's `types.ts`.
 
 Use events when one Logic class must react to state or behavior owned by another
 part of the application. Events may be notifications or request/response. A Logic
@@ -232,14 +234,13 @@ UI Logic is created by the component that owns it, not by a composition root, so
 that component supplies event interfaces through `deps`:
 
 - App-wide events come from a channel the composition root creates and exposes
-  on the frontend App as a listen-only interface, such as `apiAccessEvents`.
+  on the frontend App as a listen-only interface, such as `apiChangeEvents`.
+- Events from a global plugin come from its reader, such as
+  `useGlobalReader("auth").events`. The event types are in the `types.ts` of
+  the feature that sends them.
 - Events from another component-owned Logic come from that Logic's `events`. The
   component reads the Logic from the provider that owns it and passes its
-  `events` typed as a listen-only interface. The event types are in the
-  `types.ts` of the feature that sends them.
-- A page cannot import the provider of another feature. For the session's
-  Logic, the protected layout in `routes.tsx` reads the `events`, and a page
-  gets them with `useAuthEvents()`.
+  `events` typed as a listen-only interface.
 
 Subscribe in `onInitialize()`, so cleanup removes the listener. Use `listen()`
 for an event interface, and `registerCleanup()` for another kind of
@@ -262,10 +263,10 @@ which layer owns the decision:
 - State transitions and product behavior belong in Logic or LogicPlugin classes.
 - Rendering and presentational logic belongs in UI components.
 - A UI component keeps no state of its own. It does not call `useState` or
-  another hook that `stack/no-component-state` lists in `.oxlintrc.json`. A
-  small piece of state, such as an open list or a hover, also goes in a Logic.
-  A reusable component makes its own small Logic with `useLogic`. The rule also
-  stops default, namespace, dynamic, and `require` imports of `react` in
+  another hook that `stack/no-component-state` lists in `.oxlintrc.json`. Even
+  an open list or a hover goes in a Logic, made with `useLogic`.
+  The one exception is `KeepAliveOutlet`, which holds rendered routes. The rule
+  also stops default, namespace, dynamic, and `require` imports of `react` in
   frontend code, because a check of hook names cannot see `React.useState`.
   Test files have no such limit.
 
@@ -285,7 +286,7 @@ the required dependencies and explicit initial state into Logic instances.
 Expose typed `storage` and `services` collections on the application. Backend
 applications also expose their long-lived `logic` collection.
 Frontend applications expose their typed first-party `api` client.
-Keep dependency setup in these roots and business rules in Logic classes.
+Keep dependency setup here and business rules in Logic classes.
 
 Read environment configuration once, in the live composition root, with the
 parsers in `live/config.ts`, which return typed values. Pass plain config values
@@ -328,34 +329,11 @@ definitions so tests can call handlers without starting a network server.
 [Hosting](hosting.md) has the rules for a host that is not a long-running
 server.
 
-For a frontend, create the API client, Storage, and Services once per application instance. UI
-Logic belongs to the component or provider that owns the UI state. Create it
-through a React hook when that owner renders, initialize it after commit, and
-clean it up when the owner unmounts. Do not create all UI Logic at app startup.
-Keep constructors and plugin factories free of external effects because React
-may discard a render. Use a state subscription to connect Logic to rendering;
-React must not replace the Logic instance's state methods.
+For a frontend, create the API client, Storage, and Services once per application instance.
+[UI Logic in React](ui-logic.md) has the rules for UI Logic in a component.
 
-Keep the `deps` object passed to the owning hook stable, with a memo or an
-existing stable object; a new object creates a new Logic instance. Other
-components observe an owned Logic through the observer hook and never initialize
-or clean it up. Keep the owner above any boundary that disconnects effects for
-long periods, because a Logic cannot restart after cleanup.
-
-A page behind the session gate reads the signed-in user with
-`useSignedInUser()`, and passes what a Logic needs, such as the user's ID, in
-`deps`. It reads the events of the session's Logic with `useAuthEvents()`.
-
-The owning hook needs the App provider above it. A failed initialization or
-cleanup goes to the hook's `onError`, or to the logger when the owner passes
-none.
-
-A rendering error is a defect in a component. Two error boundaries keep it from
-blanking the page. One is around the route outlet: it leaves the header usable
-and clears on navigation. The other is around the whole app. Add a boundary
-around another part of a page only when that part can fail by itself. The
-root's error callbacks in `main.tsx` log every rendering error, so a boundary
-only shows its fallback.
+Two error boundaries keep a rendering error, which is a defect, from blanking
+the page. [UI Logic in React](ui-logic.md#error-boundaries) has the rules.
 
 When repeated requests write the same state, such as refetching on focus,
 polling, refresh buttons, or search-as-you-type, keep one `LatestRequest` per
@@ -445,7 +423,7 @@ or an empty list. `requireSession` is the model.
 A client follows the same rule. It ends access only on a code from the backend
 that says so, and never on a status alone, because a proxy can answer with any
 status. After any other failure the user stays signed in, an open page and an
-open socket stay open, and data on the device stays. `AuthLogic` and
+open socket stay open, and data on the device stays. `AuthGlobalPlugin` and
 `isSessionRejected` are the models.
 
 ## Logging

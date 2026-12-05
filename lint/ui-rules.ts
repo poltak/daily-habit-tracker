@@ -1,19 +1,18 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { describeFile, importVisitors } from "./paths.ts";
+import { describeFile, importVisitors, resolveImport } from "./paths.ts";
 import type { FileDescription } from "./paths.ts";
+import { themeSpacing } from "./theme-spacing.ts";
 import type {
   AstNode,
   CallExpression,
-  Literal,
   Node,
   Rule,
   RuleContext,
   StackOptions,
-  Template,
 } from "./plugin-types.ts";
 
-const PARTS = /^features\/core\/ui\/(shadcn|core|registry)\//;
+const PARTS = /^features\/core\/ui\/(coss|core|registry|project-registry)\//;
 const ICON_PACKAGES =
   /^(?:lucide(?:-react)?|@lucide\/|@hugeicons\/|@tabler\/icons|@phosphor-icons\/|phosphor-react|react-icons(?:\/|$)|@radix-ui\/react-icons|@heroicons\/|@iconify\/|@fortawesome\/|@ant-design\/icons|@icons-pack\/react-simple-icons|simple-icons|@mui\/icons-material|@carbon\/icons-react|@remixicon\/react|iconoir-react|react-feather|feather-icons)(?:\/|$)?/;
 const ICON_LIBRARIES: Record<string, string[]> = {
@@ -26,7 +25,7 @@ const ICON_LIBRARIES: Record<string, string[]> = {
 
 function pageFile(context: RuleContext): FileDescription | null {
   const file = describeFile(context.filename ?? context.getFilename());
-  return file?.workspace.endsWith("/frontend") &&
+  return file?.workspace.endsWith("/client") &&
     !file.isTest &&
     !PARTS.test(file.inSrc)
     ? file
@@ -38,24 +37,49 @@ export const pageImports: Rule = {
     type: "problem",
     schema: [],
     messages: {
-      base: "Import a shadcn or core control, not '{{source}}'. See docs/agents/ui-components.md.",
+      base: "Import a coss or core control, not '{{source}}'. See docs/agents/ui-components.md.",
+      vendor:
+        "Wrap '{{source}}' in core/ui/registry/ or core/ui/project-registry/. Import the registry part, not vendor source. See docs/agents/ui-components.md.",
       icon: "Import icons from the '{{library}}' iconLibrary in components.json. simple-icons is only for brand logos.",
     },
   },
   create(context) {
+    const filename = context.filename ?? context.getFilename();
+    const description = describeFile(filename);
     const file = pageFile(context);
-    if (!file) {
+    if (!description?.workspace.endsWith("/client")) {
       return {};
     }
+    const vendorDirectory = path.join(
+      description.workspace,
+      "src/features/core/ui/vendor",
+    );
     let library = "lucide";
     try {
       library = (
         JSON.parse(
-          readFileSync(path.join(file.workspace, "components.json"), "utf8"),
+          readFileSync(
+            path.join(description.workspace, "components.json"),
+            "utf8",
+          ),
         ) as { iconLibrary: string }
       ).iconLibrary;
     } catch {}
     const visit = (node: Node, source: string) => {
+      const imported = resolveImport(filename, source);
+      if (
+        !/^features\/core\/ui\/(registry|project-registry)\//.test(
+          description.inSrc,
+        ) &&
+        imported &&
+        (imported === vendorDirectory ||
+          imported.startsWith(vendorDirectory + path.sep))
+      ) {
+        context.report({ node, messageId: "vendor", data: { source } });
+      }
+      if (!file) {
+        return;
+      }
       if (/^@base-ui\/react(?:\/|$)/.test(source)) {
         context.report({ node, messageId: "base", data: { source } });
       }
@@ -106,7 +130,7 @@ export const pageClasses: Rule<StackOptions> = {
       arbitrary:
         "Use a theme utility or a shared control, not '{{token}}'. No bracket values outside the UI layers. See docs/agents/ui-components.md.",
       spacing:
-        "Use one of {{allowed}} for gap, space, and padding, not '{{token}}'. See docs/agents/ui-components.md.",
+        "Use one of {{allowed}} or a named theme spacing token for gap, space, and padding, not '{{token}}'. See docs/agents/ui-components.md.",
     },
   },
   create(context) {
@@ -115,16 +139,25 @@ export const pageClasses: Rule<StackOptions> = {
       return {};
     }
     const allowed = context.options[0]?.spacing ?? [];
+    const namedSpacing = themeSpacing(file.workspace);
     const check = (node: Node, text: string) => {
       for (const token of text.split(/\s+/)) {
         const utility = utilityClass(token);
-        if (/^(?:-?[\w-]+-\[|\[[\w-]+:)/.test(utility)) {
+        if (
+          /^(?:-?[\w-]+-\[|\[[\w-]+:)/.test(utility) ||
+          /\[[^\]]*\]:/.test(token)
+        ) {
           context.report({ node, messageId: "arbitrary", data: { token } });
         }
         const spacing = utility.match(
           /^-?(?:gap(?:-[xy])?|space-[xy]|p[xytrblse]?)-(.+)$/,
         )?.[1];
-        if (spacing && spacing !== "reverse" && !allowed.includes(spacing)) {
+        if (
+          spacing &&
+          spacing !== "reverse" &&
+          !allowed.includes(spacing) &&
+          !namedSpacing.has(spacing)
+        ) {
           context.report({
             node,
             messageId: "spacing",
@@ -133,14 +166,69 @@ export const pageClasses: Rule<StackOptions> = {
         }
       }
     };
+    const classFunctions = new Set([
+      "cn",
+      "clsx",
+      "cva",
+      "cx",
+      "twMerge",
+      "classNames",
+      "tv",
+    ]);
+    const checked = new Set<Node>();
+    const checkClasses = (node: AstNode | null | undefined) => {
+      if (!node || checked.has(node)) {
+        return;
+      }
+      checked.add(node);
+      if (node.type === "Literal" && typeof node.value === "string") {
+        check(node, node.value);
+      } else if (node.type === "TemplateLiteral") {
+        for (const part of node.quasis ?? []) {
+          check(part, part.value.raw);
+        }
+      }
+      for (const child of [
+        node.expression,
+        node.consequent,
+        node.alternate,
+        node.left,
+        node.right,
+        ...(node.arguments ?? []),
+        ...(node.expressions ?? []),
+        ...(node.elements ?? []),
+      ]) {
+        checkClasses(child);
+      }
+      for (const property of node.properties ?? []) {
+        if (property.key?.value && typeof property.key.value === "string") {
+          check(property, property.key.value);
+        }
+        checkClasses(property.value);
+      }
+    };
     return {
-      Literal(node: Literal) {
-        if (typeof node.value === "string") {
-          check(node, node.value);
+      ImportDeclaration(node) {
+        for (const specifier of node.specifiers) {
+          const imported = specifier.imported?.name ?? specifier.local?.name;
+          if (
+            imported &&
+            classFunctions.has(imported) &&
+            specifier.local?.name
+          ) {
+            classFunctions.add(specifier.local.name);
+          }
         }
       },
-      TemplateElement(node: Template) {
-        check(node, node.value.raw);
+      JSXAttribute(node) {
+        if (["className", "class"].includes(node.name.name ?? "")) {
+          checkClasses(node.value);
+        }
+      },
+      CallExpression(node) {
+        if (node.callee.name && classFunctions.has(node.callee.name)) {
+          checkClasses(node);
+        }
       },
     };
   },
@@ -177,7 +265,7 @@ function classStrings(node: AstNode | null | undefined): string[] {
   return [];
 }
 
-export const shadcnTypography: Rule = {
+export const cossTypography: Rule = {
   meta: {
     type: "problem",
     schema: [],
@@ -189,16 +277,16 @@ export const shadcnTypography: Rule = {
   create(context) {
     const file = describeFile(context.filename ?? context.getFilename());
     if (
-      !file?.workspace.endsWith("/frontend") ||
+      !file?.workspace.endsWith("/client") ||
       file.isTest ||
-      /^features\/core\/ui\/(shadcn|registry)\//.test(file.inSrc)
+      /^features\/core\/ui\/(coss|registry|project-registry)\//.test(file.inSrc)
     ) {
       return {};
     }
     const components = new Set<string | undefined>();
     return {
       ImportDeclaration(node) {
-        if (!/\/shadcn\//.test(node.source.value)) {
+        if (!/\/coss\//.test(node.source.value)) {
           return;
         }
         for (const specifier of node.specifiers) {

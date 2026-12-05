@@ -7,6 +7,8 @@ import {
 export interface LogicPluginLifecycle {
   initialize(): Promise<void>;
   cleanup(): Promise<void>;
+  /** A Logic gives its active state to each plugin. */
+  receiveActive?(active: boolean): void;
 }
 
 export type LogicPluginFactories<
@@ -35,8 +37,21 @@ export class InitializationCancelledError extends Error {
   }
 }
 
+/**
+ * The inputs a Logic receives from its owner: the type of `initialInputs` in
+ * the Logic's deps, or `unknown` when the deps have none.
+ */
+export type LogicInputs<Deps> = (Deps & {
+  initialInputs?: unknown;
+})["initialInputs"];
+
 type LifecycleState =
   "new" | "initializing" | "initialized" | "failed" | "cleaning" | "cleaned";
+
+interface RunningTask<State> {
+  run: number;
+  before: Partial<State>;
+}
 
 export type TaskState = "pristine" | "running" | "success" | "error";
 
@@ -110,6 +125,27 @@ function readFieldErrors(error: unknown): TaskFieldErrors | null {
   return Object.keys(fieldErrors).length > 0 ? fieldErrors : null;
 }
 
+function sameEntries(a: unknown, b: unknown): boolean {
+  if (Object.is(a, b)) {
+    return true;
+  }
+  if (typeof a !== "object" || typeof b !== "object" || !a || !b) {
+    return false;
+  }
+  const keys = Object.keys(a);
+  return (
+    keys.length === Object.keys(b).length &&
+    keys.every(
+      (key) =>
+        Object.hasOwn(b, key) &&
+        Object.is(
+          (a as Record<string, unknown>)[key],
+          (b as Record<string, unknown>)[key],
+        ),
+    )
+  );
+}
+
 export abstract class Logic<
   Deps,
   State extends object,
@@ -120,16 +156,24 @@ export abstract class Logic<
   readonly plugins: Readonly<Plugins>;
 
   protected readonly deps: Deps;
-  private readonly abortController = new AbortController();
+  private abortController = new AbortController();
   private currentState: State;
+  private inputsValue: LogicInputs<Deps>;
   private readonly stateListeners = new Set<() => void>();
-  private readonly cleanupCallbacks = new Set<Unsubscribe>();
+  private cleanupCallbacks = new Set<Unsubscribe>();
   private lifecycleState: LifecycleState = "new";
+  /** Each initialize after a cleanup starts a new run on the same state. */
+  private run = 0;
+  private readonly runningTasks = new Map<string, RunningTask<State>>();
   private initializationPromise?: Promise<void>;
-  private cleanupPromise?: Promise<void>;
+  private cleanupPromise: Promise<void> | undefined;
+  private activeValue = true;
+  private activeWaiters: (() => void)[] = [];
 
   constructor(options: LogicOptions<Deps, State, Plugins>) {
     this.deps = options.deps;
+    this.inputsValue = (options.deps as { initialInputs?: unknown })
+      ?.initialInputs as LogicInputs<Deps>;
     this.currentState = { ...options.initialState };
     this.plugins = this.createPluginInstances(options.plugins, options.deps);
   }
@@ -138,19 +182,93 @@ export abstract class Logic<
     return this.currentState;
   }
 
+  /** The latest inputs from the owner, first `initialInputs` from the deps. */
+  protected get currentInputs(): LogicInputs<Deps> {
+    return this.inputsValue;
+  }
+
+  /**
+   * Only the owning hook calls this, after each commit. Equal inputs (the same
+   * keys, each value the same by `Object.is`) are ignored, and so is a call
+   * from the start of a cleanup until `initialize()` starts the Logic again.
+   */
+  receiveInputs(inputs: LogicInputs<Deps>): void {
+    const previous = this.inputsValue;
+    if (this.isClosed() || sameEntries(previous, inputs)) {
+      return;
+    }
+
+    this.inputsValue = inputs;
+    this.onInputsChange(previous);
+  }
+
+  /** Not called for the first inputs: they arrive as `deps.initialInputs`. */
+  protected onInputsChange(_previous: LogicInputs<Deps>): void {}
+
+  /**
+   * False while the route of the Logic is hidden in a keep-alive scope. A
+   * hidden Logic keeps its state and its cache subscriptions, but it handles
+   * no shortcuts, sets no document title, and runs no polls.
+   */
+  get isActive(): boolean {
+    return this.activeValue;
+  }
+
+  /**
+   * Only the owning hook calls this, when the keep-alive scope hides or shows
+   * the route. The Logic gives the value to its plugins.
+   */
+  receiveActive(active: boolean): void {
+    if (this.isClosed() || active === this.activeValue) {
+      return;
+    }
+    this.activeValue = active;
+    for (const plugin of Object.values(this.plugins)) {
+      plugin.receiveActive?.(active);
+    }
+    if (active) {
+      this.releaseActiveWaiters();
+    }
+    this.onActiveChange(active);
+  }
+
+  protected onActiveChange(_active: boolean): void {}
+
+  /**
+   * Resolves when the Logic is active, at once when it is. A poll waits for it
+   * before each round. It also resolves when cleanup starts, so check the
+   * signal after the wait.
+   */
+  protected whenActive(): Promise<void> {
+    if (this.activeValue || this.isClosed()) {
+      return Promise.resolve();
+    }
+    return new Promise((resolve) => this.activeWaiters.push(resolve));
+  }
+
+  private releaseActiveWaiters(): void {
+    const waiters = this.activeWaiters;
+    this.activeWaiters = [];
+    for (const resolve of waiters) {
+      resolve();
+    }
+  }
+
   /**
    * Aborts when cleanup starts. Pass it to requests and other async work so
-   * teardown cancels them.
+   * teardown cancels them. A restart gives a new signal, so async work must
+   * keep the signal that it started with.
    */
   protected get signal(): AbortSignal {
     return this.abortController.signal;
   }
 
+  /**
+   * Also takes a listener after cleanup, because an Activity that shows again
+   * subscribes its observers before the Logic starts again. `setState` calls
+   * no listener while the Logic is closed.
+   */
   subscribe(listener: () => void): Unsubscribe {
-    if (this.isClosed()) {
-      return () => undefined;
-    }
-
     this.stateListeners.add(listener);
     let subscribed = true;
     return () => {
@@ -162,7 +280,11 @@ export abstract class Logic<
     };
   }
 
-  /** Ignored once cleanup starts, so late async work cannot change state. */
+  /**
+   * Ignored from the start of a cleanup until a restart, so late async work
+   * cannot change state while the Logic is closed. After a restart, it takes
+   * calls again, also from the work of the earlier run.
+   */
   protected setState(updates: Partial<State>): void {
     if (this.isClosed()) {
       return;
@@ -191,6 +313,9 @@ export abstract class Logic<
    * When the state also has `<name>FieldErrors`, a failure that names single
    * fields puts their messages there, and every other outcome sets it to
    * `null`.
+   *
+   * A task that a cleanup interrupted records nothing when it ends after a
+   * restart. The restart gives its fields the values from before it started.
    */
   protected async executeTask(
     name: TaskName<State>,
@@ -205,6 +330,18 @@ export abstract class Logic<
 
     const fieldErrors = (value: TaskFieldErrors | null) =>
       fieldErrorsKey in this.currentState ? { [fieldErrorsKey]: value } : {};
+    const current = this.currentState;
+    const runningTask: RunningTask<State> = {
+      run: this.run,
+      before: {
+        [stateKey]: current[stateKey],
+        [errorKey]: current[errorKey],
+        ...(fieldErrorsKey in current
+          ? { [fieldErrorsKey]: current[fieldErrorsKey] }
+          : {}),
+      } as Partial<State>,
+    };
+    this.runningTasks.set(name, runningTask);
     this.setState({
       [stateKey]: "running",
       [errorKey]: null,
@@ -212,37 +349,62 @@ export abstract class Logic<
     } as Partial<State>);
     try {
       await task();
-      this.setState({ [stateKey]: "success" } as Partial<State>);
+      if (runningTask.run === this.run) {
+        this.setState({ [stateKey]: "success" } as Partial<State>);
+      }
     } catch (error) {
       // After cleanup starts, setState ignores this, so a cancelled task
       // records no error.
-      this.setState({
-        [stateKey]: "error",
-        [errorKey]: error instanceof Error ? error.message : String(error),
-        ...fieldErrors(readFieldErrors(error)),
-      } as Partial<State>);
+      if (runningTask.run === this.run) {
+        this.setState({
+          [stateKey]: "error",
+          [errorKey]: error instanceof Error ? error.message : String(error),
+          ...fieldErrors(readFieldErrors(error)),
+        } as Partial<State>);
+      }
+    } finally {
+      // While the Logic is closed, setState ignored the end of the task, so
+      // the record stays for restoreInterruptedTasks.
+      if (!this.isClosed() && this.runningTasks.get(name) === runningTask) {
+        this.runningTasks.delete(name);
+      }
     }
   }
 
   /**
    * Initialize plugins, then this Logic. Rejects with
    * InitializationCancelledError when cleanup starts first.
+   *
+   * After a cleanup, it starts the Logic again with the state that it kept,
+   * as React starts the effects of a hidden Activity again when it shows it.
+   * The new run waits for the cleanup to end, and has a new `signal`.
+   *
+   * Only the owner calls this: `useLogic` in the frontend, `initializeLogic`
+   * or a script in the backend, or a test. A call from the Logic's own
+   * methods after a cleanup starts a second run.
    */
   initialize(): Promise<void> {
     if (this.lifecycleState === "initialized") {
       return Promise.resolve();
     }
-    if (this.initializationPromise) {
+    if (this.lifecycleState === "initializing" && this.initializationPromise) {
       return this.initializationPromise;
     }
-    if (this.lifecycleState !== "new") {
-      return Promise.reject(
-        new Error(`Cannot initialize Logic while ${this.lifecycleState}`),
-      );
-    }
 
+    const previousCleanup = this.cleanupPromise;
+    if (this.lifecycleState !== "new") {
+      this.run += 1;
+      this.cleanupPromise = undefined;
+      this.abortController = new AbortController();
+      this.cleanupCallbacks = new Set();
+    }
     this.lifecycleState = "initializing";
-    const promise = Promise.resolve().then(() => this.runInitialize());
+    this.restoreInterruptedTasks();
+    const run = this.run;
+    const start = previousCleanup
+      ? previousCleanup.catch(() => undefined)
+      : Promise.resolve();
+    const promise = start.then(() => this.runInitialize(run));
     this.initializationPromise = promise;
     return promise;
   }
@@ -264,16 +426,18 @@ export abstract class Logic<
       return () => undefined;
     }
 
+    // The cleanup of this run takes the callback, also after a restart.
+    const cleanupCallbacks = this.cleanupCallbacks;
     let registered = true;
     const runOnce = () => {
       if (!registered) {
         return;
       }
       registered = false;
-      this.cleanupCallbacks.delete(runOnce);
+      cleanupCallbacks.delete(runOnce);
       cleanup();
     };
-    this.cleanupCallbacks.add(runOnce);
+    cleanupCallbacks.add(runOnce);
     return runOnce;
   }
 
@@ -284,12 +448,18 @@ export abstract class Logic<
 
     this.lifecycleState = "cleaning";
     this.abortController.abort();
+    // An onInitialize that waits in whenActive() would hold the cleanup back
+    // for good, so release it before the wait for the initialization.
+    this.releaseActiveWaiters();
     const initializationPromise = this.initializationPromise;
+    const run = this.run;
+    const cleanupCallbacks = this.cleanupCallbacks;
+    const listeners = Array.from(this.stateListeners);
     const promise = (async () => {
       if (initializationPromise) {
         await initializationPromise.catch(() => undefined);
       }
-      await this.performCleanup();
+      await this.performCleanup(run, cleanupCallbacks, listeners);
     })();
     this.cleanupPromise = promise;
     return promise;
@@ -303,31 +473,55 @@ export abstract class Logic<
     );
   }
 
-  private throwIfCleanupStarted(): void {
-    if (this.lifecycleState !== "initializing") {
+  /** A later run also stops this one, so that only the last run initializes. */
+  private throwIfCleanupStarted(run: number): void {
+    if (this.lifecycleState !== "initializing" || run !== this.run) {
       throw new InitializationCancelledError();
     }
   }
 
-  private async runInitialize(): Promise<void> {
+  /**
+   * A task that the last run left running gets back the fields from before it
+   * started. A cleanup can interrupt a task and stop its last write, and a
+   * task that stays `running` cannot start again.
+   */
+  private restoreInterruptedTasks(): void {
+    const updates: Partial<State> = {};
+    for (const [name, task] of this.runningTasks) {
+      if (task.run === this.run) {
+        continue;
+      }
+      this.runningTasks.delete(name);
+      if (this.currentState[`${name}State` as keyof State] === "running") {
+        Object.assign(updates, task.before);
+      }
+    }
+    this.setState(updates);
+  }
+
+  private async runInitialize(run: number): Promise<void> {
     try {
       for (const plugin of Object.values(this.plugins)) {
-        this.throwIfCleanupStarted();
+        this.throwIfCleanupStarted(run);
         await plugin.initialize();
       }
 
-      this.throwIfCleanupStarted();
+      this.throwIfCleanupStarted(run);
       await this.onInitialize();
-      this.throwIfCleanupStarted();
+      this.throwIfCleanupStarted(run);
       this.lifecycleState = "initialized";
     } catch (initializationError) {
-      if (this.lifecycleState === "cleaning") {
+      if (this.lifecycleState === "cleaning" || run !== this.run) {
         throw initializationError;
       }
 
       this.lifecycleState = "failed";
       this.abortController.abort();
-      const cleanupPromise = this.performCleanup();
+      const cleanupPromise = this.performCleanup(
+        run,
+        this.cleanupCallbacks,
+        Array.from(this.stateListeners),
+      );
       this.cleanupPromise = cleanupPromise;
 
       try {
@@ -345,8 +539,17 @@ export abstract class Logic<
     }
   }
 
-  private async performCleanup(): Promise<void> {
+  /**
+   * Removes only the state listeners from before the cleanup started. An
+   * observer can subscribe again while the cleanup runs.
+   */
+  private async performCleanup(
+    run: number,
+    cleanupCallbacks: Set<Unsubscribe>,
+    listeners: (() => void)[],
+  ): Promise<void> {
     const errors: unknown[] = [];
+    this.releaseActiveWaiters();
 
     try {
       await this.onCleanup();
@@ -355,10 +558,10 @@ export abstract class Logic<
     }
 
     // The callback that was registered last runs first.
-    const cleanupCallbacks = Array.from(this.cleanupCallbacks);
-    cleanupCallbacks.reverse();
-    for (const cleanup of cleanupCallbacks) {
-      this.cleanupCallbacks.delete(cleanup);
+    const callbacks = Array.from(cleanupCallbacks);
+    callbacks.reverse();
+    for (const cleanup of callbacks) {
+      cleanupCallbacks.delete(cleanup);
       try {
         cleanup();
       } catch (error) {
@@ -377,9 +580,14 @@ export abstract class Logic<
       }
     }
 
-    this.events.clear();
-    this.stateListeners.clear();
-    this.lifecycleState = "cleaned";
+    for (const listener of listeners) {
+      this.stateListeners.delete(listener);
+    }
+    // A restart during this cleanup keeps the event listeners of the new run.
+    if (run === this.run) {
+      this.events.clear();
+      this.lifecycleState = "cleaned";
+    }
 
     if (errors.length > 0) {
       throw new AggregateError(errors, "Logic cleanup failed");

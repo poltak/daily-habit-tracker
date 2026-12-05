@@ -1,0 +1,36 @@
+import { createContext, useContext, type ReactNode } from "react";
+import { useLogic } from "../../../logic/use-logic.js";
+import { useFrontendApp } from "../../frontend-app-context.js";
+import { toastManager } from "../../coss/toast.js";
+import { ErrorsLogic } from "./errors-logic.js";
+import { ErrorHistorySheet } from "./error-history-sheet.js";
+
+const ErrorsContext = createContext<ErrorsLogic | null>(null);
+
+export function ErrorTrackingProvider({
+  userId,
+  children,
+}: {
+  userId: string | null;
+  children: ReactNode;
+}) {
+  const app = useFrontendApp();
+  const { logic, state } = useLogic({
+    LogicClass: ErrorsLogic,
+    deps: { ...app, userId, notifications: toastManager },
+  });
+  return (
+    <ErrorsContext.Provider value={logic}>
+      {state.isReady ? children : null}
+      <ErrorHistorySheet logic={logic} />
+    </ErrorsContext.Provider>
+  );
+}
+
+export function useErrors(): ErrorsLogic {
+  const logic = useContext(ErrorsContext);
+  if (!logic) {
+    throw new Error("ErrorTrackingProvider is missing");
+  }
+  return logic;
+}

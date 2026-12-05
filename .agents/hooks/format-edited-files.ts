@@ -1,3 +1,4 @@
+import { realpathSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { access, readFile, realpath, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -260,7 +261,9 @@ async function main(): Promise<void> {
 
 if (
   process.argv[1] &&
-  fileURLToPath(import.meta.url) === path.resolve(process.argv[1])
+  // Real paths on both sides: on macOS, /var is a link to /private/var, and
+  // Node gives the module its real path.
+  realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))
 ) {
   main().catch((error) => {
     console.error(`[format-hook] ${(error as Error).message}`);

@@ -9,16 +9,16 @@ Use an eval to choose a model, and to see the effect of a change to a prompt.
 
 ## The parts
 
-- `backend/src/features/ai/services/`: the model service.
+- `server/src/features/ai/services/`: the model service.
   `AIServiceInterface<Role>` is the interface, `AnthropicAIService` calls the
   Anthropic Messages API, and `FakeAIService` gives a fixed answer for each
   purpose. `Role` names the work of a request, such as `"extraction"`. Each
   project gives its own roles, and the deployment chooses a model for each one.
-- `backend/src/features/core/evals/`: `types.ts` has `EvalDefinition`, the
+- `server/src/features/core/evals/`: `types.ts` has `EvalDefinition`, the
   interface that a project gives the harness. `index.ts` is the composition
   root of the evals. `RecordingAIService` keeps each call with its tokens and
   hashes, and `ReplayAIService` gives recorded outputs.
-- `backend/src/features/core/scripts/eval-command.ts`: `runEvalCommand`, the
+- `server/src/features/core/scripts/eval-command.ts`: `runEvalCommand`, the
   command line of each eval.
 
 ## Add an eval
@@ -27,7 +27,7 @@ Use an eval to choose a model, and to see the effect of a change to a prompt.
    eval. Give it the `ai` of the run, and a Storage with the data of one case
    in memory in place of the database. Only a composition root constructs
    Logic, so this function cannot go in the feature.
-2. Write the eval in `backend/src/features/<feature>/scripts/<name>-eval.ts`.
+2. Write the eval in `server/src/features/<feature>/scripts/<name>-eval.ts`.
    Give an `EvalDefinition` to `runEvalCommand`:
    - `loadCases` and `check` read the cases and their keys. `run` calls the
      function of step 1, and returns the result that the answer file keeps.
@@ -43,7 +43,7 @@ Use an eval to choose a model, and to see the effect of a change to a prompt.
      production, so that the eval measures what production runs.
 3. Add the script to the `entry` list of the backend in `knip.jsonc`. Add a
    backend script,
-   `"eval:<name>": "pnpm --filter backend... run build && node dist/features/<feature>/scripts/<name>-eval.js"`,
+   `"eval:<name>": "pnpm --filter server... run build && node dist/features/<feature>/scripts/<name>-eval.js"`,
    and a root script that runs it.
 4. Run `pnpm run eval:<name> verify`. It runs the oracle mode and the null
    mode again from the start, and fails when a case of the oracle scores less
@@ -81,7 +81,7 @@ export function createTitleEval({ ai }: { ai: AIServiceInterface<"title"> }) {
 }
 ```
 
-In `backend/src/features/<feature>/scripts/title-eval.ts`, give the definition:
+In `server/src/features/<feature>/scripts/title-eval.ts`, give the definition:
 
 ```ts
 import { createTitleEval } from "../../core/evals/index.js";

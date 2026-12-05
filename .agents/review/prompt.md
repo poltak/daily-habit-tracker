@@ -10,6 +10,8 @@ and the files that the rules need. You can only read. Do not change a file.
 
 {{SCOPE}}
 
+{{GENERATED_FILES}}
+
 The title and the description of the pull request, as its author wrote them,
 are between the `<pull_request>` tags below. The messages of its commits are
 in `git log {{BASE}}..{{HEAD}}`.
@@ -39,7 +41,7 @@ section "Secrets and private data" below tells you how.
 Each rule declares `Resolution: fix-required` or
 `Resolution: maintainer-approval`. A rule without a declaration requires a
 fix. Only a configured maintainer can accept a finding whose rule permits
-approval, through its checkbox or the acceptance label. Replies do not grant
+approval, through its checkbox. Replies do not grant
 approval. Agents can fix findings of either class within their authorization.
 Approval of a changed decision does not excuse a separate violation of a
 rule that requires a fix. Report that violation under its own rule.
@@ -86,6 +88,30 @@ exist, and each `pnpm run <name>` must name a script of the root
 a reference link (`[setup][1]` with `[1]: setup.md`), a script that a code
 comment names, or `pnpm <name>` without `run`.
 
+### testing-policy
+
+Resolution: fix-required
+
+Use `docs/agents/testing.md` for risk selection of non-black-box tests,
+functional regressions, outcome assertions, real integration internals,
+black box rewrite independence, and CI-first browser proof. Report a concrete
+violation introduced by the change, such as replacing internal persistence
+with a fake, bypassing the real HTTP adapter in a provider adapter test,
+seeding the tested result, coupling a black box scenario to internal code
+instead of `testing/e2e/fixtures.ts` and shared page objects, or treating
+startup failure as historical reproduction.
+
+Do not demand a unit or integration test file beside each source file, a
+numeric code-coverage percentage, or before/during/after assertions for every
+method. Do not flag app business-logic tests for using a fake external provider
+from the test composition root (such as `FakeAIService`) when the test checks
+app rules rather than the provider wire format. Do not flag black box tests in
+`testing/e2e/scenarios/` for covering user-visible behavior that unit or
+integration tests also check, because black box coverage intentionally targets
+100% of stable user-facing features. Missing local full-suite browser execution
+is not a violation. Ready pull requests run `Browser tests and live start` in
+CI alongside checks and test shards; drafts run no CI.
+
 ### decision-change
 
 Resolution: maintainer-approval
@@ -130,6 +156,26 @@ can see a record, which belongs in a Logic class. A second Storage class for
 one feature, which must have one Storage class for all its tables. Quote the
 line that breaks the rule, and name the section of the document in the
 explanation.
+
+### server-data-in-local-logic
+
+Resolution: fix-required
+
+A UI Logic class that a component owns loads server data in `onInitialize()`
+or on a visit to its page, and the data has no global plugin. Each visit then
+starts with no data and shows a spinner again.
+`docs/agents/ui-server-data.md` ("Server data in global plugins") says that this
+data lives in a global plugin of its feature.
+
+Do not report the Logic when a comment on the load gives one of these reasons:
+the data belongs to one short task, such as an export or a preview; the data
+is too large to keep, such as PDF pages or audio; or the data changes faster
+than a cache can follow, such as a live transcript. Also do not report a
+global plugin, or a request that a user action starts, such as a form
+submission.
+
+Example: `NotesLogic.onInitialize()` calls `api.notes.$get()` and stores the
+result in its own `notes` state, with no comment. Quote the call.
 
 ### plan-in-docs
 

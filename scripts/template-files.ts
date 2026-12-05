@@ -47,15 +47,17 @@ const ISSUES_DIRECTORY = ".beads/";
 
 /**
  * The file with six lists of paths. A path that ends with `/` is a
- * directory.
+ * directory. Entries can also use shell glob patterns.
  *
  * - `templateOnly`: files that only the template needs. `start-project`
  *   removes them from a new project.
  * - `example`: the directories of the notes example. A project has the
  *   example while it has a file in one of them.
  * - `withExample`: other files that a project needs only while it has the
- *   example. These are the migrations of the example, its browser test, and
- *   the skill that removes the example.
+ *   example. These are the migrations of the example, its browser test, the
+ *   screen captures of the error history in
+ *   `client/src/features/core/screens/errors.screens.ts`, the old path of the
+ *   error tracking browser tests, and the skill that removes the example.
  * - `projectOwned`: files that a project writes for itself. A new file here
  *   reaches an existing project one time, and the project then owns it.
  * - `personOnly`: files that only a person changes, because they can loosen a
@@ -67,6 +69,9 @@ const ISSUES_DIRECTORY = ".beads/";
  *   `.agents/hooks/guard-template-owned-files.ts` and
  *   `check-template-owned-files.ts` read this list from the project. `apply`
  *   does not read it. `finish` compares these files with the template.
+ *
+ * A file in no list is editable starter code, and a sync merges its changes
+ * normally.
  *
  * A sync leaves out each template change to a `templateOnly` path that the
  * project is without, and each change to a `projectOwned` path, except a file
@@ -91,6 +96,7 @@ const GATE_PATHS = [
   "scripts/sync-template-finish.ts",
   "scripts/sync-template-package.ts",
   "scripts/sync-template-plan.ts",
+  "scripts/sync-template-roots.ts",
   // The old sync of a project starts itself again at this path.
   "scripts/sync-template.mjs",
   "scripts/template-files.ts",
@@ -113,7 +119,9 @@ export function matchesPath({
   entry: string;
   file: string;
 }): boolean {
-  return entry.endsWith("/") ? file.startsWith(entry) : file === entry;
+  return entry.endsWith("/")
+    ? file.startsWith(entry)
+    : path.posix.matchesGlob(file, entry);
 }
 
 /** True for a gate, and for a directory that has a gate in it. */

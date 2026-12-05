@@ -9,12 +9,22 @@
 import type { Plugin } from "./plugin-types.ts";
 import {
   featureBoundaries,
+  globalPluginImports,
   handlerDependencies,
   layerImports,
   noConstruction,
   ownStorage,
   serviceImplementations,
 } from "./architecture-imports.ts";
+import { logicInputs } from "./architecture-inputs.ts";
+import {
+  apiReads,
+  apiWrites,
+  cacheMapReads,
+  removedNames,
+} from "./api-access.ts";
+import { logicSelfInitialize } from "./logic-self-initialize.ts";
+import { logicSignal } from "./logic-signal.ts";
 import { logMessages } from "./architecture-logging.ts";
 import {
   constructorDeps,
@@ -28,6 +38,7 @@ const plugin: Plugin = {
   rules: {
     "feature-boundaries": featureBoundaries,
     "layer-imports": layerImports,
+    "global-plugin-imports": globalPluginImports,
     "service-implementations": serviceImplementations,
     "no-construction": noConstruction,
     "own-storage": ownStorage,
@@ -37,6 +48,13 @@ const plugin: Plugin = {
     "file-layout": fileLayout,
     "transaction-scope": transactionScope,
     "log-messages": logMessages,
+    "logic-inputs": logicInputs,
+    "logic-signal": logicSignal,
+    "logic-self-initialize": logicSelfInitialize,
+    "api-writes": apiWrites,
+    "api-reads": apiReads,
+    "cache-map-reads": cacheMapReads,
+    "removed-names": removedNames,
   },
 };
 

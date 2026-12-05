@@ -1,6 +1,6 @@
 {
   "template": "git@github.com:WorldBrain/worldbrain-boilerplate.git",
-  "commit": "4cbaad8cdb1eb44a7f6bd3c1f63f1e6e47c1e9c9",
+  "commit": "adb98562961220643764896e3b977bd09b1d713e",
   "skipped": [
     {
       "commit": "76154bdb5df6de15ad6a0176052fb130f89fec2a",
@@ -166,6 +166,174 @@
       "commit": "a9ddc986b20d926eec0fc896d572cacacfe425b5",
       "subject": "Stop a fixed calendar date in an expected test value",
       "reason": "Its conflict was only in a test of the component library, which Daymark leaves out. Its lint rule, its tests and its skill text came in by hand with c1c880c, and its rule entry in .oxlintrc.json too"
+    },
+    {
+      "commit": "54aa40e6402a3459b1423b645564b65b735736f9",
+      "subject": "Add two-factor sign-in to the server behind a setting",
+      "reason": "Daymark signs in with passkeys and has no Better Auth; two-factor sign-in builds on Better Auth, and the owner chose to leave it out"
+    },
+    {
+      "commit": "c86ca7ee37ae72f0befa1bdfedc906cc0dddabfe",
+      "subject": "Add the authenticator code step and a two-factor setup page to the client",
+      "reason": "It adds the two-factor sign-in pages of the client, and Daymark leaves out two-factor sign-in (see 54aa40e)"
+    }
+  ],
+  "ownPaths": [
+    {
+      "path": "server/src/features/auth/",
+      "reason": "Daymark runs on a Cloudflare Worker with D1 and passkey sign-in. It replaced the template's Better Auth, Node server, PostgreSQL errors storage, color-scheme service, component gallery and ui:screens tool with its own code"
+    },
+    {
+      "path": "client/src/features/auth/",
+      "reason": "Daymark runs on a Cloudflare Worker with D1 and passkey sign-in. It replaced the template's Better Auth, Node server, PostgreSQL errors storage, color-scheme service, component gallery and ui:screens tool with its own code"
+    },
+    {
+      "path": "client/src/features/component-library/",
+      "reason": "Daymark runs on a Cloudflare Worker with D1 and passkey sign-in. It replaced the template's Better Auth, Node server, PostgreSQL errors storage, color-scheme service, component gallery and ui:screens tool with its own code"
+    },
+    {
+      "path": "client/src/features/color-scheme/",
+      "reason": "Daymark runs on a Cloudflare Worker with D1 and passkey sign-in. It replaced the template's Better Auth, Node server, PostgreSQL errors storage, color-scheme service, component gallery and ui:screens tool with its own code"
+    },
+    {
+      "path": "server/src/features/errors/",
+      "reason": "Daymark runs on a Cloudflare Worker with D1 and passkey sign-in. It replaced the template's Better Auth, Node server, PostgreSQL errors storage, color-scheme service, component gallery and ui:screens tool with its own code"
+    },
+    {
+      "path": "server/src/features/core/database/migrations/1794837199-create-tracked-error.ts",
+      "reason": "Daymark runs on a Cloudflare Worker with D1 and passkey sign-in. It replaced the template's Better Auth, Node server, PostgreSQL errors storage, color-scheme service, component gallery and ui:screens tool with its own code"
+    },
+    {
+      "path": "server/src/features/core/server/start.ts",
+      "reason": "Daymark runs on a Cloudflare Worker with D1 and passkey sign-in. It replaced the template's Better Auth, Node server, PostgreSQL errors storage, color-scheme service, component gallery and ui:screens tool with its own code"
+    },
+    {
+      "path": "scripts/check-live-start.ts",
+      "reason": "Daymark runs on a Cloudflare Worker with D1 and passkey sign-in. It replaced the template's Better Auth, Node server, PostgreSQL errors storage, color-scheme service, component gallery and ui:screens tool with its own code"
+    },
+    {
+      "path": "scripts/dev-database.ts",
+      "reason": "Daymark runs on a Cloudflare Worker with D1 and passkey sign-in. It replaced the template's Better Auth, Node server, PostgreSQL errors storage, color-scheme service, component gallery and ui:screens tool with its own code"
+    },
+    {
+      "path": "scripts/ui-screens.ts",
+      "reason": "Daymark runs on a Cloudflare Worker with D1 and passkey sign-in. It replaced the template's Better Auth, Node server, PostgreSQL errors storage, color-scheme service, component gallery and ui:screens tool with its own code"
+    },
+    {
+      "path": "scripts/ui-screens.test.ts",
+      "reason": "Daymark runs on a Cloudflare Worker with D1 and passkey sign-in. It replaced the template's Better Auth, Node server, PostgreSQL errors storage, color-scheme service, component gallery and ui:screens tool with its own code"
+    },
+    {
+      "path": "workflows/workflow-ui-screens.yaml",
+      "reason": "Daymark runs on a Cloudflare Worker with D1 and passkey sign-in. It replaced the template's Better Auth, Node server, PostgreSQL errors storage, color-scheme service, component gallery and ui:screens tool with its own code"
+    },
+    {
+      "path": "docs/agents/ui-screens.md",
+      "reason": "Daymark runs on a Cloudflare Worker with D1 and passkey sign-in. It replaced the template's Better Auth, Node server, PostgreSQL errors storage, color-scheme service, component gallery and ui:screens tool with its own code"
+    },
+    {
+      "path": "client/playwright.screens.config.ts",
+      "reason": "Daymark runs on a Cloudflare Worker with D1 and passkey sign-in. It replaced the template's Better Auth, Node server, PostgreSQL errors storage, color-scheme service, component gallery and ui:screens tool with its own code"
+    },
+    {
+      "path": "client/src/features/core/tests/browser/screens.ts",
+      "reason": "Daymark runs on a Cloudflare Worker with D1 and passkey sign-in. It replaced the template's Better Auth, Node server, PostgreSQL errors storage, color-scheme service, component gallery and ui:screens tool with its own code"
+    },
+    {
+      "path": "client/src/features/core/tests/browser/origins.ts",
+      "reason": "Daymark runs on a Cloudflare Worker with D1 and passkey sign-in. It replaced the template's Better Auth, Node server, PostgreSQL errors storage, color-scheme service, component gallery and ui:screens tool with its own code"
+    },
+    {
+      "path": "client/src/features/core/tests/browser/color-scheme.spec.ts",
+      "reason": "Daymark runs on a Cloudflare Worker with D1 and passkey sign-in. It replaced the template's Better Auth, Node server, PostgreSQL errors storage, color-scheme service, component gallery and ui:screens tool with its own code"
+    },
+    {
+      "path": "client/src/features/core/tests/browser/browser-test.ts",
+      "reason": "Daymark runs on one Worker with D1 and passkeys, with no component gallery, Node test server, Better Auth or Tailwind; its error fallback keeps its own stylesheet, and knip and prettier need its own entries"
+    },
+    {
+      "path": "client/src/features/core/tests/browser/audio-rendering.spec.ts",
+      "reason": "Daymark runs on one Worker with D1 and passkeys, with no component gallery, Node test server, Better Auth or Tailwind; its error fallback keeps its own stylesheet, and knip and prettier need its own entries"
+    },
+    {
+      "path": "client/src/features/core/tests/browser/coss-css.spec.ts",
+      "reason": "Daymark runs on one Worker with D1 and passkeys, with no component gallery, Node test server, Better Auth or Tailwind; its error fallback keeps its own stylesheet, and knip and prettier need its own entries"
+    },
+    {
+      "path": "client/src/features/core/tests/browser/coss-css-page.ts",
+      "reason": "Daymark runs on one Worker with D1 and passkeys, with no component gallery, Node test server, Better Auth or Tailwind; its error fallback keeps its own stylesheet, and knip and prettier need its own entries"
+    },
+    {
+      "path": "client/src/features/core/tests/browser/screen-capture.spec.ts",
+      "reason": "Daymark runs on one Worker with D1 and passkeys, with no component gallery, Node test server, Better Auth or Tailwind; its error fallback keeps its own stylesheet, and knip and prettier need its own entries"
+    },
+    {
+      "path": "client/src/features/core/tests/browser/screen-steps.ts",
+      "reason": "Daymark runs on one Worker with D1 and passkeys, with no component gallery, Node test server, Better Auth or Tailwind; its error fallback keeps its own stylesheet, and knip and prettier need its own entries"
+    },
+    {
+      "path": "client/src/features/core/tests/browser/sortable-list.spec.ts",
+      "reason": "Daymark runs on one Worker with D1 and passkeys, with no component gallery, Node test server, Better Auth or Tailwind; its error fallback keeps its own stylesheet, and knip and prettier need its own entries"
+    },
+    {
+      "path": "client/src/features/core/tests/browser/component-library.spec.ts",
+      "reason": "Daymark runs on one Worker with D1 and passkeys, with no component gallery, Node test server, Better Auth or Tailwind; its error fallback keeps its own stylesheet, and knip and prettier need its own entries"
+    },
+    {
+      "path": "client/src/features/core/tests/browser/component-library-page-object.ts",
+      "reason": "Daymark runs on one Worker with D1 and passkeys, with no component gallery, Node test server, Better Auth or Tailwind; its error fallback keeps its own stylesheet, and knip and prettier need its own entries"
+    },
+    {
+      "path": "client/src/features/core/tests/browser/containers.spec.ts",
+      "reason": "Daymark runs on one Worker with D1 and passkeys, with no component gallery, Node test server, Better Auth or Tailwind; its error fallback keeps its own stylesheet, and knip and prettier need its own entries"
+    },
+    {
+      "path": "scripts/ui-screens-coverage.ts",
+      "reason": "Daymark runs on one Worker with D1 and passkeys, with no component gallery, Node test server, Better Auth or Tailwind; its error fallback keeps its own stylesheet, and knip and prettier need its own entries"
+    },
+    {
+      "path": "scripts/ui-screens-coverage.test.ts",
+      "reason": "Daymark runs on one Worker with D1 and passkeys, with no component gallery, Node test server, Better Auth or Tailwind; its error fallback keeps its own stylesheet, and knip and prettier need its own entries"
+    },
+    {
+      "path": "client/src/features/core/ui/registry/errors/errors-logic.test.ts",
+      "reason": "Daymark runs on one Worker with D1 and passkeys, with no component gallery, Node test server, Better Auth or Tailwind; its error fallback keeps its own stylesheet, and knip and prettier need its own entries"
+    },
+    {
+      "path": "client/src/features/core/ui/registry/errors/errors-logic-delivery.test.ts",
+      "reason": "Daymark runs on one Worker with D1 and passkeys, with no component gallery, Node test server, Better Auth or Tailwind; its error fallback keeps its own stylesheet, and knip and prettier need its own entries"
+    },
+    {
+      "path": "client/src/features/core/ui/registry/errors/error-history-logic.test.ts",
+      "reason": "Daymark runs on one Worker with D1 and passkeys, with no component gallery, Node test server, Better Auth or Tailwind; its error fallback keeps its own stylesheet, and knip and prettier need its own entries"
+    },
+    {
+      "path": "scripts/server-imports.test.ts",
+      "reason": "Daymark runs on one Worker with D1 and passkeys, with no component gallery, Node test server, Better Auth or Tailwind; its error fallback keeps its own stylesheet, and knip and prettier need its own entries"
+    },
+    {
+      "path": "client/src/features/core/ui/error-fallbacks.tsx",
+      "reason": "Daymark runs on one Worker with D1 and passkeys, with no component gallery, Node test server, Better Auth or Tailwind; its error fallback keeps its own stylesheet, and knip and prettier need its own entries"
+    },
+    {
+      "path": "knip.jsonc",
+      "reason": "Daymark runs on one Worker with D1 and passkeys, with no component gallery, Node test server, Better Auth or Tailwind; its error fallback keeps its own stylesheet, and knip and prettier need its own entries"
+    },
+    {
+      "path": ".prettierignore",
+      "reason": "Daymark runs on one Worker with D1 and passkeys, with no component gallery, Node test server, Better Auth or Tailwind; its error fallback keeps its own stylesheet, and knip and prettier need its own entries"
+    },
+    {
+      "path": "client/src/features/core/ui/global-logic.test.ts",
+      "reason": "Daymark signs in with passkeys and shows no coss error UI, so these tests need the template's password sign-in and error sheet"
+    },
+    {
+      "path": "client/src/features/core/tests/browser/error-capture.spec.ts",
+      "reason": "Daymark signs in with passkeys and shows no coss error UI, so these tests need the template's password sign-in and error sheet"
+    },
+    {
+      "path": "client/src/features/core/tests/api-change-routes.test.ts",
+      "reason": "Daymark has no password sign-in, so the template's no-cache list names routes that Daymark does not have"
     }
   ]
 }

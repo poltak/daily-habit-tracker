@@ -17,7 +17,7 @@ import {
 
 test("leaves out the files that the project is without, in a commit that changes other files too", async (context) => {
   const { template, project } = await createProject(context);
-  await rm(path.join(project, "backend"), { recursive: true });
+  await rm(path.join(project, "server"), { recursive: true });
   commit(project, "Remove the example");
   await templateCommit({
     template,
@@ -27,8 +27,8 @@ test("leaves out the files that the project is without, in a commit that changes
       "renovate.json": json({ schedule: ["friday"] }),
       "docs/agents/template.md": "# The template, changed\n",
       ".agents/skills/start-project/SKILL.md": "A new template file\n",
-      "backend/src/features/notes/note.txt": "the example, changed\n",
-      "backend/src/features/notes/new.txt": "a new example file\n",
+      "server/src/features/notes/note.txt": "the example, changed\n",
+      "server/src/features/notes/new.txt": "a new example file\n",
       ".agents/skills/remove-example/SKILL.md": "A new part of the example\n",
       "src/app.txt": "one\ntwo\nthree\nfour\n",
     },
@@ -83,7 +83,7 @@ async function addExampleMigration({
 }) {
   const pathsFile = "scripts/template-paths.json";
   const migration =
-    "backend/src/features/core/database/migrations/1800000000-add-note-color.ts";
+    "server/src/features/core/database/migrations/1800000000-add-note-color.ts";
   const paths = JSON.parse(
     await readProjectFile(template, pathsFile),
   ) as TemplatePaths;
@@ -144,7 +144,7 @@ test("gives a project that has the example each new part of the example", async 
     template,
     files: {
       ".agents/skills/remove-example/SKILL.md": "The steps\n",
-      "backend/src/features/notes/new.txt": "a new example file\n",
+      "server/src/features/notes/new.txt": "a new example file\n",
     },
   });
   sync(project, "plan");
@@ -156,9 +156,9 @@ test("gives a project that has the example each new part of the example", async 
     git(project, "show", "--name-only", "--format=", "HEAD").split("\n"),
     [
       ".agents/skills/remove-example/SKILL.md",
-      migration,
-      "backend/src/features/notes/new.txt",
       pathsFile,
+      migration,
+      "server/src/features/notes/new.txt",
     ],
   );
 });
@@ -166,11 +166,11 @@ test("gives a project that has the example each new part of the example", async 
 test("counts a project as without the example when only a migration of the example is left", async (context) => {
   const { template, project } = await createProject(context);
   // A project with real data keeps the migrations that its database ran.
-  await rm(path.join(project, "backend/src/features/notes"), {
+  await rm(path.join(project, "server/src/features/notes"), {
     recursive: true,
   });
   await write(project, {
-    "backend/src/features/core/database/migrations/1791009406-create-note.ts":
+    "server/src/features/core/database/migrations/1791009406-create-note.ts":
       "the first migration of the example\n",
   });
   commit(project, "Remove the example, and keep its migration");
@@ -178,7 +178,7 @@ test("counts a project as without the example when only a migration of the examp
     template,
     files: {
       ".agents/skills/remove-example/SKILL.md": "The steps\n",
-      "backend/src/features/notes/note.txt": "the example, changed\n",
+      "server/src/features/notes/note.txt": "the example, changed\n",
       "src/app.txt": "one\ntwo\nthree\nfour\n",
     },
   });
@@ -280,7 +280,7 @@ test("gives an existing project a new project-owned file, and leaves later chang
   });
 
   assert.match(
-    sync(project, "plan").output,
+    sync(project, "plan", "--target", later).output,
     new RegExp(
       `leave out\\s+${short(later)}  Change the rules\\n\\s+\\(it changes only src/rules\\.txt\\)`,
     ),

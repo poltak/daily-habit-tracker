@@ -262,7 +262,7 @@ function check() {
       "label to the pull request.",
       maintainers.length > 0
         ? `Maintainers: ${maintainers.join(", ")}.`
-        : "No maintainer is set. Set the TEMPLATE_MAINTAINERS variable of the repository, as docs/agents/setup.md describes.",
+        : "No maintainer is set. Set the TEMPLATE_MAINTAINERS variable of the repository, as docs/agents/sync.md describes.",
       `::error title=Template-owned files::A maintainer must approve this change with the ${LABEL} label.`,
     ].join("\n"),
   );

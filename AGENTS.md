@@ -8,10 +8,10 @@ Read and follow @docs/agents/project/rules.md and @docs/agents/project/reversals
 
 ## Repository
 
-- This is a pnpm workspace with `backend`, `frontend`, and `common` packages.
-- Put code used by both apps in `common`. Code imported by `frontend` must work in a browser. Keep server-only code in `backend`.
-- `backend` code never imports from `frontend`, and vice-versa. Though this has a narrow exception: frontend code may use `import type` from `backend/api`.
-- Only test files may load `backend/testing`. They run on Node, and a project
+- This is a pnpm workspace with `server`, `client`, and `common` packages.
+- Put code used by both apps in `common`. Code imported by `client` must work in a browser. Keep server-only code in `server`.
+- `server` code never imports from `client`, and vice-versa. Though this has a narrow exception: frontend code may use `import type` from `server/api`.
+- Only test files may load `server/testing`. They run on Node, and a project
   can add a second host for the same tests, as
   [testing](docs/agents/testing.md#a-second-test-host) says.
 - Use the Node version in `.nvmrc` and the pnpm version in `package.json`.
@@ -25,6 +25,10 @@ Read and follow @docs/agents/project/rules.md and @docs/agents/project/reversals
   skill says, so that the template learns of it. A path in `ownPaths` of
   `template-version.json` is the project's own. Only a person changes that
   list.
+- A project takes template changes only from the template's `main`, with a
+  sync. When a project needs a change of an open template pull request, merge
+  that pull request first. Do not sync from a template branch, or point the
+  sync at one.
 
 ## Start of a task
 
@@ -39,21 +43,52 @@ Read and follow @docs/agents/project/rules.md and @docs/agents/project/reversals
 
 ## Coding standards
 
+- For a user action, change UI state first. Run the business work asynchronously
+  in `executeTask`. Keep the UI optimistic where possible. Correct state on a
+  failure and show the error at the place of the change. Follow
+  [optimistic UI](docs/agents/optimistic-ui.md). This is a pattern, not a helper.
+
 - Avoid barrel exports. Do not add `index` files that re-export many modules.
   Import from defining modules. Use explicit exports from a `types.ts` when a
   feature needs to expose a public API.
 - Avoid depth in function call stacks as much as possible. Unnecessary depth makes for
   very hard-to-grok code.
-- Keep each file under 5,000 tokens (20,000 bytes). The pre-commit hook stops
-  a commit that adds a larger file or makes one grow, and its message says how
-  to split the file. Plan the split before a change makes a file too large.
-- Do not write unit tests for modules. Full app integration tests should be written which fit our standards.
-  Read [docs/agents/testing.md](docs/agents/testing.md) for more context.
-- When you finish a change to a page or a workflow that has no black box
-  tests, ask the person if the workflow is stable. If it is, write the tests
-  with the `write-black-box-test` skill. If it is not, file a beads issue to
-  write them, so that a later session sees it. Do not ask again while that
-  issue is open.
+- Keep each file under 5,000 tokens (20,000 bytes). The pre-commit hook and
+  `pnpm run check:file-size` in CI stop a change that adds a larger file or
+  makes one grow, and the message says how to split the file. Plan the split
+  before a change makes a file too large.
+- For non-black-box tests (UI Logic integration, pure unit, and backend/HTTP
+  entry tests), follow the risk-based coverage policy in
+  [testing](docs/agents/testing.md#choose-the-test-by-risk). Use UI Logic
+  integration (`setupLogicTest`) as the default layer for any behavior reached
+  through the UI; do not drop to a backend entry test just to skip UI Logic.
+  Use pure unit tests for stateless functions and backend/HTTP entry tests
+  only for paths with no UI Logic entry point. Integration tests keep real
+  application internals. No file pairing or numeric code-coverage quota
+  requires a unit or integration test.
+- Black box tests follow a separate coverage policy so a project can be
+  rewritten or refactored safely against the suite. Every stable user-facing
+  workflow must have black box tests, tracked by named workflow in
+  `testing/e2e/black-box-coverage.json`. When you finish a change to a
+  user-facing feature that is missing from the manifest or has `unstable`
+  workflows, ask the person to confirm the feature's named workflows and
+  whether each one is stable. If stable, write black box tests with
+  `write-black-box-test` and mark each workflow `covered` in the manifest. If
+  not stable (or if the person has not signed off on its workflows yet), file
+  a beads issue (if none is open), record it as `unstable` with that issue ID
+  so it stays visible in coverage warnings, and do not ask again while that
+  issue stays open.
+- When `pnpm run check`, `pnpm run pr:ready`, or a pull request report warns
+  about missing or `unstable` black box coverage, or an open
+  `black-box-failure` issue on `main`, tell the person directly in your reply
+  without blocking their task.
+- A request to fix a functional bug includes a focused regression without a
+  second testing opt-in. Reproduce the failure, add or update the check, fix
+  the cause, and verify the affected case. Report blocked reproduction.
+  [Testing](docs/agents/testing.md#functional-bug-fixes) has the proof rules.
+- A question alone is read-only. Explain or diagnose without editing files or
+  running mutating commands unless the person also asks for a change.
+  Cosmetic-only changes use visual checks, not incidental behavior tests.
 - Do not add any new dependencies without explicit user authorization.
 - Do not change the data model without the person's approval. A change to the
   data model is a new or changed migration, which implies a new or changed
@@ -86,41 +121,76 @@ Read and follow @docs/agents/project/rules.md and @docs/agents/project/reversals
 ## Checks
 
 - While you work, run `pnpm run typecheck` and `pnpm run lint` after
-  TypeScript changes. Also run the app tests of each feature that you change,
-  such as `pnpm run test:feature src/features/<feature>`. This builds
-  `backend` and `common` first, because the tests load their build. It takes
-  seconds.
-  `pnpm run check` takes minutes, because it runs each app test.
+  TypeScript changes. Run the focused tests that protect the behavior you
+  change, such as `pnpm run test:feature src/features/<feature>/<file>.test.ts`.
+  This builds `server` and `common` first, because app tests load their build.
+  `pnpm run check` uses `ci:checks` for the default local checks, not the full
+  product suite. Explicit app test commands remain available for focused work
+  and CI. Coverage is optional diagnostic output, not a gate.
 - Run `pnpm run check` before you push, and before you tell the person that
   the work is done. Each push to a pull request that is ready for review
   starts CI and the agent review, so a failure that CI finds costs a second
   review.
 - Run `pnpm run build` after changes to compiled code or package exports.
-- Run `pnpm run test:browser` after changes to routing, `main.tsx`, the Vite
-  config, an error boundary, or a page that has a page object. `pnpm run check`
-  does not run it.
+- The full black box suite in `testing/e2e/scenarios/` runs in
+  `.github/workflows/black-box-suite.yml`, called by the project's
+  `.github/workflows/black-box-schedule.yml` on a schedule (each day at
+  00:00 UTC in a new project) and on manual dispatch. Local `pnpm run test:e2e`
+  runs (one scenario or the full suite) are available whenever someone wants
+  to run them, and are not required for PR preparation or template sync.
 - Check `git status` before and after edits. Preserve changes unrelated to the task.
-- Open a pull request only when the person asks for one. Open it as a draft
-  unless the person says not to. Push to `main` only when the person asks for
-  that push. Otherwise push work to separate `feature/*` branches.
-- Make the user aware that the PR is in draft mode and won't be made ready and run CI
-  checks until the user explicitly demands it.
-- Before you open a pull request, run `pnpm run pr:ready`, or
-  `swamp workflow run pr-ready`. It merges `origin/main` into the branch, runs
-  `pnpm run check`, and runs `pnpm run test:browser` when a changed file
-  matches a rule in `scripts/pr-ready.ts`. Its last step prints the checks
-  that passed, for the description of the pull request.
-- Do not open a pull request when `pnpm run pr:ready report` fails. Make each
-  check pass, or tell the person why a check cannot run.
+- Open a pull request only when the person asks for one. Open it ready for
+  review unless the person asks for a draft. Push to `main` only when the
+  person asks for that push. Otherwise push work to separate `feature/*`
+  branches.
+- Draft pull requests run no CI. Complete the local checks and mechanical
+  finalization before opening a ready pull request. To ship a ready pull
+  request with local agent-review sign-off (so CI skips its models), open a
+  draft pull request first (which triggers no CI) and run `pnpm run pr:ship`.
+- `pnpm run pr:ship` merges `origin/main`, runs `review:local` (with the pull
+  request's title and description), and runs the local CI checks that mirror
+  `ci.yml` (`ci:checks` or `ci:checks:fast`, plus `test:app`,
+  `test:browser --forbid-only`, and `test:live-start` whenever their input hash
+  in `scripts/ci-inputs.ts` differs from `origin/main` and earlier passed
+  hashes, plus an optional `ci:local:project` script). It then posts
+  the local review sign-off, pushes `HEAD`, and marks a draft pull request ready
+  in one pass. CI still runs `Checks`, plus `Script tests`, `Tests` shards, and
+  `Browser tests and live start` whenever their input hashes are uncached, as
+  the merge gate. `pr:ship` does not run `review:local` or the local CI checks
+  again when they passed at the same head (with the same pull request title and
+  description for the review).
+- `pnpm run pr:ready evidence` remains available to read the CI browser check
+  status of a published ready pull request, without replacing CI as the merge
+  gate.
+- To push a new commit to a pull request that is ready, run
+  `pnpm run pr:push`, not `git push`. It runs the merge, the review, and the
+  local CI checks, posts the sign-off, and then pushes.
+- Only `pnpm run pr:ship`, `pnpm run pr:push`, or the Swamp workflow
+  `pr-ship` posts the sign-off of the local review, after `review:local`
+  passed at the head.
+  Never post or copy its marker (`agent-review-local-pass`) by hand. With the
+  sign-off of a maintainer, the agent review in CI skips its models for that
+  head.
 - When the "Agent review" check of a pull request fails, tell the person about
   each finding. Change the text only where a finding is correct. Do not run
   the review again to get a different result.
 - After a fix for an agent review finding is pushed, reply with the commit
   and the checks that passed. The review verifies the fix and records its
-  status. Acceptance checkboxes are only for configured maintainers to
-  approve findings whose rules permit approval. Agents must not check them
-  to report a fix. Resolve the line conversation after the review verifies
-  the fix or records maintainer approval.
+  status. Resolving the line conversation after that is optional, because no
+  rule requires resolved conversations before a merge.
+- Only a configured maintainer approves a finding whose rule permits
+  approval. The owner can approve findings in the task thread, by ID or by
+  kind, such as "approve F1 and F3" or "accept all new documents". Before the
+  owner decides, explain each finding: its rule, the quoted text, and what an
+  approval means. After the approval, run `pnpm run review:approve <IDs>` with
+  the owner's GitHub login. On a CI review of the head, it checks the boxes
+  and adds the `agent-review-accepted` label, so the check reads the boxes
+  with no model run. On a local review with no CI review of the head yet, it
+  saves the approval locally so `review:local`, `pr:ship`, and `pr:push` can
+  pass and carry the approval in the sign-off. Do not edit the master comment
+  by hand. Never check a box to report a fix, and never for a finding that the
+  owner did not approve. When approving on GitHub, reply on the pull request
+  with the IDs and where the owner gave the approval.
 
 ## Issue tracking
 
@@ -190,7 +260,7 @@ issue tracker. [Beads](docs/agents/beads.md) describes it.
 
 - Before changing, adding, moving, or deleting code in any workspace, read [docs/agents/code-architecture.md](docs/agents/code-architecture.md) and follow its rules.
 - Before changing a table, a migration, or a transaction, read [docs/agents/database.md](docs/agents/database.md) and follow its rules.
-- Before you write or change UI in `frontend`, read [docs/agents/ui-components.md](docs/agents/ui-components.md) and use the `ui-design` skill.
+- Before you write or change UI in `client`, read [docs/agents/ui-components.md](docs/agents/ui-components.md) and use the `ui-design` skill.
 - Before writing or changing a test, read [docs/agents/testing.md](docs/agents/testing.md) and follow its rules.
 - Use [docs/agents/README.md](docs/agents/README.md) to find project reference documents.
 - Add stable project facts and decisions under `docs/agents/`, or under `docs/agents/project/` in a project made from the template. Update the relevant document when those facts change.

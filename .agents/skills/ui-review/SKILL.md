@@ -12,7 +12,7 @@ Start with only these three inputs from the author:
 1. The person's request, in their own words, verbatim.
 2. A Git base ref. Run `git diff <base>...HEAD` yourself.
 3. The changed route patterns from
-   `frontend/src/features/core/ui/routes.tsx`, not seeded record addresses.
+   `client/src/features/core/ui/routes.tsx`, not seeded record addresses.
 
 Do not take the author's summary, reasons, suggested findings, or test results.
 Read the repository rules and the `unslop` skill. Do not change application
@@ -43,7 +43,7 @@ code, documents, or skills. This review reports what the author must fix.
    user data. Do not use a live app as a substitute.
 
 4. Read the PNGs with an image tool, not just their filenames. Read the JSON
-   beside them in `frontend/.browser-test/screens/{current,base}/`.
+   beside them in `client/.browser-test/screens/{current,base}/`.
    Inspect every captured state at 1280 and 390 px, in light and dark themes.
    Match route, state, width, and theme across refs. Check that every requested
    route has output. For a new route, say that it has no base screen and use
@@ -58,19 +58,20 @@ code, documents, or skills. This review reports what the author must fix.
    request. Compare each current picture and its measurements with base.
    A changed sibling or page that the diff did not mean to change is a scope
    finding too. Use the code to check behavior that a picture cannot show.
-2. **Components.** Look for a fitting part in this order: a shadcn component,
-   a shadcn block, a WorldBrain core part in `core/ui/core/`, a project part in
-   `core/ui/components/`, then a local part in one feature. Check the
-   [base-mira registry](https://ui.shadcn.com/r/styles/base-mira/registry.json)
-   and the candidate's `https://ui.shadcn.com/r/styles/base-mira/<name>.json`.
-   Do not accept a handmade control where a shadcn part fits. A page must not
+2. **Components.** Look for a fitting part in this order: a coss part, a coss
+   particle, a shadcn component, block, or chart in its Base UI version, a
+   WorldBrain core part, a project part in `core/ui/components/`, then a local
+   part. Check `https://coss.com/ui/r/<name>.json` and the candidate particle
+   at `https://coss.com/ui/r/p-<part>-<n>.json`. Flag a part that does not
+   build on Base UI, a new CSS file, CSS module, or CSS-in-JS, and own markup
+   whose tokens or classes differ from `ui-style-guide.md` for the same role.
+   Pages import stock coss parts
+   directly. Do not accept a pass-through wrapper around one coss part or a handmade control where a coss
+   part fits. Check the form, row, loading, and focus rules in
+   `ui-components.md`. A page must not
    import `@base-ui/react` or its subpaths, or use fixed values in brackets,
    such as `gap-[13px]`. Icon imports must use the `iconLibrary` in
    `components.json`. Brand logos may use `simple-icons`.
-   These are the target rules. Until phase 1 adds the shadcn layers and
-   `components.json`, check against the current shared parts and icon rules
-   in `docs/agents/ui-components.md`. Do not flag the absent foundation itself
-   or demand that a page import a part that does not exist yet.
 3. **Sibling pages.** Compare matched states at each width and theme.
    `headings` must show one `h1`, with the same `fontSize` and `fontWeight`
    as its siblings, and the same size for each equivalent heading level.

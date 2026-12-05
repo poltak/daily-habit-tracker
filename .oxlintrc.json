@@ -56,7 +56,6 @@
       "error",
       {
         "sharedFeatures": ["core", "api"],
-        "sharedRoles": ["black-box-tests"],
         "compositionFiles": [
           "features/core/live/index.ts",
           "features/core/tests/index.ts",
@@ -65,7 +64,8 @@
           "features/core/compose-app.ts",
           "features/core/types.ts",
           "features/core/server/http-app.ts",
-          "features/core/ui/routes.tsx"
+          "features/core/ui/routes.tsx",
+          "features/core/ui/global-plugins.ts"
         ]
       }
     ],
@@ -76,6 +76,7 @@
         "coreServiceFeatures": ["core"]
       }
     ],
+    "architecture/global-plugin-imports": "error",
     "architecture/service-implementations": [
       "error",
       {
@@ -87,7 +88,8 @@
           "features/core/compose-app.ts",
           "features/core/types.ts",
           "features/core/server/http-app.ts",
-          "features/core/ui/routes.tsx"
+          "features/core/ui/routes.tsx",
+          "features/core/ui/global-plugins.ts"
         ]
       }
     ],
@@ -102,7 +104,8 @@
           "features/core/compose-app.ts",
           "features/core/types.ts",
           "features/core/server/http-app.ts",
-          "features/core/ui/routes.tsx"
+          "features/core/ui/routes.tsx",
+          "features/core/ui/global-plugins.ts"
         ]
       }
     ],
@@ -154,7 +157,7 @@
           "utils",
           "scripts",
           "workers",
-          "black-box-tests"
+          "screens"
         ],
         "rolesByFeature": {
           "core": [
@@ -171,8 +174,20 @@
         }
       }
     ],
-    "architecture/transaction-scope": ["error", { "coreServices": ["logger"] }],
+    "architecture/transaction-scope": [
+      "error",
+      {
+        "coreServices": ["logger"]
+      }
+    ],
     "architecture/log-messages": "error",
+    "architecture/logic-inputs": "error",
+    "architecture/logic-signal": "warn",
+    "architecture/logic-self-initialize": "error",
+    "architecture/api-writes": "error",
+    "architecture/api-reads": "error",
+    "architecture/cache-map-reads": "error",
+    "architecture/removed-names": "error",
     "stack/vendor-imports": [
       "error",
       {
@@ -191,7 +206,7 @@
             "where": "Storage classes and core/database"
           },
           {
-            "workspace": "backend",
+            "workspace": "server",
             "packages": ["hono", "@hono/node-server"],
             "allowedIn": [
               "^features/[^/]+/handlers/",
@@ -201,13 +216,13 @@
             "where": "handlers and core/server"
           },
           {
-            "workspace": "backend",
+            "workspace": "server",
             "packages": ["@hono/zod-validator"],
             "allowedIn": ["^features/core/handlers/"],
             "where": "core/handlers, in the shared validator() helper"
           },
           {
-            "workspace": "frontend",
+            "workspace": "client",
             "packages": ["hono"],
             "allowedIn": ["^features/api/"],
             "where": "the API client"
@@ -215,11 +230,11 @@
           {
             "packages": ["react", "react-dom", "react-router"],
             "allowedIn": [
-              "^features/[^/]+/ui/.*\\.tsx$",
+              "^features/[^/]+/ui/.*\\.(tsx|d\\.ts)$",
               "^features/core/logic/",
               "^main\\.tsx$"
             ],
-            "where": "UI components, core/logic hooks, and main.tsx"
+            "where": "UI components and declarations, core/logic hooks, and main.tsx"
           }
         ]
       }
@@ -227,11 +242,17 @@
     "stack/no-component-state": [
       "error",
       {
-        "hooks": ["useState", "useReducer", "useActionState", "useOptimistic"]
+        "hooks": ["useState", "useReducer", "useActionState", "useOptimistic"],
+        "memoHooks": ["useMemo"]
       }
     ],
+    "stack/logic-render-reads": "error",
+    "stack/logic-deps": "error",
+    "stack/effect-reason": "error",
+    "stack/render-handler-logic": "warn",
+    "stack/context-logic-state": "error",
     "stack/page-imports": "error",
-    "stack/shadcn-typography": "error",
+    "stack/coss-typography": "error",
     "stack/page-classes": [
       "error",
       {
@@ -258,7 +279,7 @@
         "fixtureName": "setupLogicTest",
         "forbiddenFiles": ["features/core/tests/index.ts"],
         "forbiddenPackages": [
-          "backend/testing",
+          "server/testing",
           "react",
           "react-dom",
           "@testing-library/react",
@@ -269,7 +290,7 @@
     "testing/black-box-tests": [
       "error",
       {
-        "fixtureFile": "features/core/black-box-tests/black-box-test.ts",
+        "fixtureFile": "features/core/tests/browser/browser-test.ts",
         "screensFile": "features/core/tests/browser/screens.ts",
         "exemptFiles": ["features/core/tests/browser/"]
       }
@@ -284,32 +305,24 @@
   },
   "overrides": [
     {
-      "files": ["frontend/src/features/core/ui/shadcn/**"],
-      "rules": {
-        "stack/no-component-state": "off",
-        "stack/vendor-imports": "off",
-        "no-restricted-globals": "off",
-        "react/set-state-in-effect": "off",
-        "no-shadow": "off",
-        "jsx-a11y/prefer-tag-over-role": "off",
-        "jsx-a11y/click-events-have-key-events": "off",
-        "jsx-a11y/no-noninteractive-element-interactions": "off",
-        "jsx-a11y/label-has-associated-control": "off"
-      }
+      "files": [
+        "client/src/features/core/ui/registry/audio/{waveform,live-waveform}.tsx"
+      ],
+      "rules": { "jsx-a11y/prefer-tag-over-role": "off" }
     },
     {
-      "files": ["frontend/src/**", "common/src/**"],
+      "files": ["client/src/**", "common/src/**"],
       "rules": {
         "no-restricted-imports": [
           "error",
           {
             "patterns": [
               {
-                "regex": "^(?:backend|@app/backend)(?:/|$)",
+                "regex": "^(?:server|@app/server)(?:/|$)",
                 "message": "Frontend and common code must not import the backend workspace."
               },
               {
-                "regex": "^(?:\\.\\./)+backend(?:/|$)",
+                "regex": "^(?:\\.\\./)+server(?:/|$)",
                 "message": "Frontend and common code must not import the backend workspace."
               },
               {
@@ -322,7 +335,7 @@
       }
     },
     {
-      "files": ["frontend/src/**"],
+      "files": ["client/src/**"],
       "rules": {
         "stack/encode-api-params": "error",
         "no-restricted-imports": [
@@ -330,22 +343,22 @@
           {
             "paths": [
               {
-                "name": "backend/api",
+                "name": "server/api",
                 "allowTypeImports": true,
                 "message": "Import only the public API type; backend runtime code must not reach the browser."
               }
             ],
             "patterns": [
               {
-                "group": ["backend", "backend/*", "!backend/api"],
-                "message": "Only the public backend/api type may be imported by frontend code."
+                "group": ["server", "server/*", "!server/api"],
+                "message": "Only the public server/api type may be imported by frontend code."
               },
               {
-                "group": ["@app/backend", "@app/backend/*"],
-                "message": "Use the explicit backend/api type export."
+                "group": ["@app/server", "@app/server/*"],
+                "message": "Use the explicit server/api type export."
               },
               {
-                "regex": "^(?:\\.\\./)+backend(?:/|$)",
+                "regex": "^(?:\\.\\./)+server(?:/|$)",
                 "message": "Use the public API type instead of importing backend source."
               },
               {
@@ -359,12 +372,11 @@
     },
     {
       "files": [
-        "frontend/src/**/*.test.ts",
-        "frontend/src/**/*.test.tsx",
-        "frontend/src/features/core/tests/full-application.ts",
-        "frontend/src/features/core/tests/global-setup.ts",
-        "frontend/src/features/core/black-box-tests/black-box-test.ts",
-        "frontend/src/features/core/tests/browser/*.ts"
+        "client/src/**/*.test.ts",
+        "client/src/**/*.test.tsx",
+        "client/src/features/core/tests/full-application.ts",
+        "client/src/features/core/tests/global-setup.ts",
+        "client/src/features/core/tests/browser/*.ts"
       ],
       "rules": {
         "no-restricted-imports": [
@@ -373,20 +385,20 @@
             "patterns": [
               {
                 "group": [
-                  "backend",
-                  "backend/*",
-                  "!backend/api",
-                  "!backend/testing"
+                  "server",
+                  "server/*",
+                  "!server/api",
+                  "!server/testing"
                 ],
-                "message": "Frontend tests may load only backend/testing and the backend/api type."
+                "message": "Frontend tests may load only server/testing and the server/api type."
               },
               {
-                "group": ["@app/backend", "@app/backend/*"],
-                "message": "Use the explicit backend/testing export."
+                "group": ["@app/server", "@app/server/*"],
+                "message": "Use the explicit server/testing export."
               },
               {
-                "regex": "^(?:\\.\\./)+backend(?:/|$)",
-                "message": "Use backend/testing instead of importing backend source."
+                "regex": "^(?:\\.\\./)+server(?:/|$)",
+                "message": "Use server/testing instead of importing backend source."
               }
             ]
           }
@@ -394,7 +406,7 @@
       }
     },
     {
-      "files": ["backend/src/features/core/live/config.ts"],
+      "files": ["server/src/features/core/live/config.ts"],
       "rules": {
         "node/no-process-env": "off"
       }
@@ -408,21 +420,21 @@
     {
       "files": [
         "common/src/features/core/services/console-logger-service.ts",
-        "backend/src/features/*/scripts/**"
+        "server/src/features/*/scripts/**"
       ],
       "rules": {
         "no-console": "off"
       }
     },
     {
-      "files": ["scripts/**", ".agents/hooks/**", "lint/**"],
+      "files": ["scripts/**", ".agents/hooks/**", "lint/**", "testing/e2e/**"],
       "rules": {
         "no-console": "off",
         "node/no-process-env": "off"
       }
     },
     {
-      "files": ["frontend/src/**"],
+      "files": ["client/src/**"],
       "rules": {
         "no-restricted-globals": [
           "error",
@@ -455,13 +467,12 @@
     },
     {
       "files": [
-        "frontend/src/features/*/services/**",
-        "frontend/src/features/api/**",
-        "frontend/src/main.tsx",
-        "frontend/src/**/*.test.ts",
-        "frontend/src/**/*.test.tsx",
-        "frontend/src/features/core/tests/browser/screens.ts",
-        "frontend/src/features/core/ui/shadcn/**"
+        "client/src/features/*/services/**",
+        "client/src/features/api/**",
+        "client/src/main.tsx",
+        "client/src/**/*.test.ts",
+        "client/src/**/*.test.tsx",
+        "client/src/features/core/tests/browser/screens.ts"
       ],
       "rules": {
         "no-restricted-globals": "off"

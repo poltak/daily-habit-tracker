@@ -246,7 +246,7 @@ const createMigration = (directory: string) =>
 
 test("writes the list of migrations again when a template commit adds a migration", async (context) => {
   const { template, project } = await createProject(context);
-  const database = "backend/src/features/core/database";
+  const database = "server/src/features/core/database";
   const listOf = async (directory: string) =>
     (await readProjectFile(directory, `${database}/migrations.ts`))
       .split("\n")
@@ -279,6 +279,8 @@ test("writes the list of migrations again when a template commit adds a migratio
   sync(project, "plan");
   assert.equal(sync(project, "apply").status, 0);
 
+  assert.equal(sync(project, "finish").status, 0);
+
   await write(project, {
     [`${database}/migrations/1000000005-create-project-table.ts`]:
       migration("project"),
@@ -289,12 +291,12 @@ test("writes the list of migrations again when a template commit adds a migratio
     [`${database}/migrations/1000000003-create-second.ts`]: migration("second"),
   });
   createMigration(template);
-  await templateCommit({
+  const nextTarget = await templateCommit({
     template,
     message: "Add the second migration",
     files: {},
   });
-  sync(project, "plan");
+  assert.equal(sync(project, "plan", "--target", nextTarget).status, 0);
 
   const result = sync(project, "apply");
 

@@ -8,13 +8,13 @@ import path from "node:path";
 import test from "node:test";
 import type { TestContext } from "node:test";
 const compiled = new URL(
-  "../backend/dist/features/core/scripts/eval-command.js",
+  "../server/dist/features/core/scripts/eval-command.js",
   import.meta.url,
 );
 function run(t: TestContext, kind: string) {
   assert.ok(
     existsSync(compiled),
-    "Run `pnpm --filter backend... run build` first.",
+    "Run `pnpm --filter server... run build` first.",
   );
   const dir = mkdtempSync(path.join(os.tmpdir(), "eval-verify-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));

@@ -163,7 +163,7 @@ const migration = (name: string) =>
 
 test("does not write a list of migrations that the project keeps", async (context) => {
   const { template, project } = await createProject(context);
-  const database = "backend/src/features/core/database";
+  const database = "server/src/features/core/database";
   const list = `${database}/migrations.ts`;
   for (const directory of [template, project]) {
     await symlink(
@@ -205,12 +205,12 @@ test("does not write a list of migrations that the project keeps", async (contex
         migration(name),
     });
     createMigration();
-    await templateCommit({
+    const target = await templateCommit({
       template,
       message: `Add the ${name} migration`,
       files: { [`src/${name}.txt`]: `${name}\n` },
     });
-    sync(project, "plan");
+    sync(project, "plan", "--target", target);
   };
 
   // The project has its own list.
@@ -312,12 +312,15 @@ test("takes a path over when the person at a terminal confirms it", async (conte
   );
   assert.equal(git(project, "status", "--porcelain"), "");
 
-  await templateCommit({
+  const target = await templateCommit({
     template,
     message: "Change the application",
     files: { "src/app.txt": "one\ntwo\nthree\nfour\n" },
   });
-  assert.match(sync(project, "plan").output, /leave out\s+\w{7}  Change the/);
+  assert.match(
+    sync(project, "plan", "--target", target).output,
+    /leave out\s+\w{7}  Change the/,
+  );
 });
 
 test("changes nothing when the person at a terminal does not confirm", async (context) => {

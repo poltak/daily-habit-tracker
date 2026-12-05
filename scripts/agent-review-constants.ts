@@ -64,6 +64,9 @@ export const PROMPT_FILE = ".agents/review/prompt.md";
 export const PROJECT_RULES_FILE = ".agents/review/project-rules.md";
 export const SCHEMA_FILE = ".agents/review/findings.schema.json";
 export const REVIEW_DIRECTORY = ".agents/review/";
+// A merge of the base branch that changes a file here gets a full review,
+// because the rules or the documents that they check changed.
+export const RULE_DIRECTORIES = [REVIEW_DIRECTORY, "docs/agents/"];
 export const RULE_HEADING = /^### +(.+?) *$/gm;
 // A dependency update changes versions and the lockfile, and no text that the
 // rules are about.

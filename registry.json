@@ -4,55 +4,169 @@
   "homepage": "https://github.com/WorldBrain/worldbrain-boilerplate",
   "items": [
     {
-      "name": "page",
-      "type": "registry:component",
-      "title": "Page",
-      "description": "The page width, inset, and block spacing.",
-      "dependencies": ["cn"],
-      "files": [
-        {
-          "path": "frontend/src/features/core/ui/core/page.tsx",
-          "type": "registry:component",
-          "target": "@components/core/page.tsx"
-        }
+      "name": "error-history",
+      "type": "registry:ui",
+      "title": "Error history",
+      "description": "Per-user error history with level, state, time filters, and debug details.",
+      "dependencies": ["lucide-react"],
+      "registryDependencies": [
+        "@coss/badge",
+        "@coss/button",
+        "@coss/collapsible",
+        "@coss/empty",
+        "@coss/frame",
+        "@coss/select"
       ],
-      "docs": "Use the WorldBrain theme files and components.json aliases. Page needs the width-page and width-content tokens in worldbrain.css."
-    },
-    {
-      "name": "page-header",
-      "type": "registry:component",
-      "title": "PageHeader",
-      "description": "The page title, optional subtitle, and actions.",
-      "registryDependencies": ["card"],
       "files": [
         {
-          "path": "frontend/src/features/core/ui/core/page-header.tsx",
-          "type": "registry:component",
-          "target": "@components/core/page-header.tsx"
-        }
-      ],
-      "docs": "Use the WorldBrain theme files and components.json aliases. PageHeader needs the leading-page-title token in worldbrain.css."
-    },
-    {
-      "name": "app-layout",
-      "type": "registry:block",
-      "title": "AppLayout",
-      "description": "The signed-in sidebar, account actions, and content frame.",
-      "dependencies": ["cn", "lucide-react", "react-router"],
-      "registryDependencies": ["sidebar", "spinner"],
-      "files": [
-        {
-          "path": "frontend/src/features/core/ui/core/app-layout.tsx",
-          "type": "registry:component",
-          "target": "@components/core/app-layout.tsx"
+          "path": "client/src/features/core/ui/registry/errors/error-history.tsx",
+          "type": "registry:ui"
         },
         {
-          "path": "frontend/src/features/core/ui/core/page.tsx",
-          "type": "registry:component",
-          "target": "@components/core/page.tsx"
+          "path": "client/src/features/core/ui/registry/errors/error-history-logic.ts",
+          "type": "registry:ui"
+        },
+        {
+          "path": "client/src/features/core/ui/registry/errors/types.ts",
+          "type": "registry:ui"
         }
+      ]
+    },
+    {
+      "name": "errors-sidebar-entry",
+      "type": "registry:ui",
+      "title": "Errors sidebar entry",
+      "description": "A sidebar button with the open-error count and an error history sheet.",
+      "dependencies": ["lucide-react"],
+      "registryDependencies": [
+        "error-history",
+        "@coss/sidebar",
+        "@coss/sheet",
+        "@coss/alert",
+        "@coss/spinner",
+        "@coss/tooltip",
+        "@coss/toast"
       ],
-      "docs": "Use the WorldBrain theme files and components.json aliases. This block includes Page, so it needs no published WorldBrain registry URL."
+      "files": [
+        {
+          "path": "client/src/features/core/ui/registry/errors/errors-sidebar-entry.tsx",
+          "type": "registry:ui"
+        },
+        {
+          "path": "client/src/features/core/ui/registry/errors/error-history-sheet.tsx",
+          "type": "registry:ui"
+        },
+        {
+          "path": "client/src/features/core/ui/registry/errors/error-tracking-provider.tsx",
+          "type": "registry:ui"
+        },
+        {
+          "path": "client/src/features/core/ui/registry/errors/errors-logic.ts",
+          "type": "registry:ui"
+        }
+      ]
+    },
+    {
+      "name": "message-panel",
+      "type": "registry:ui",
+      "title": "Message panel",
+      "description": "A centred message with an optional icon, subtitle, up to two actions, and a compact size, for empty states, errors, upsells, and other panels that stand in for content.",
+      "registryDependencies": ["@coss/button", "@coss/empty", "@coss/utils"],
+      "files": [
+        {
+          "path": "client/src/features/core/ui/registry/message-panel/message-panel.tsx",
+          "type": "registry:ui"
+        }
+      ]
+    },
+    {
+      "name": "qr-code",
+      "type": "registry:ui",
+      "title": "QR code",
+      "description": "An SVG QR code of a text, such as the otpauth:// address of an authenticator app, black on white in both themes.",
+      "dependencies": ["uqr@0.1.3"],
+      "registryDependencies": ["@coss/utils"],
+      "files": [
+        {
+          "path": "client/src/features/core/ui/registry/qr-code/qr-code.tsx",
+          "type": "registry:ui"
+        }
+      ]
+    },
+    {
+      "name": "sortable-list",
+      "type": "registry:ui",
+      "title": "Sortable list",
+      "description": "A vertical list with pointer, touch, and keyboard reordering.",
+      "dependencies": [
+        "@dnd-kit/core@6.3.1",
+        "@dnd-kit/sortable@10.0.0",
+        "@dnd-kit/utilities@3.2.2",
+        "@dnd-kit/modifiers@9.0.0",
+        "lucide-react"
+      ],
+      "registryDependencies": ["@coss/button", "@coss/utils"],
+      "files": [
+        {
+          "path": "client/src/features/core/ui/registry/sortable/sortable-list.tsx",
+          "type": "registry:ui"
+        },
+        {
+          "path": "client/src/features/core/ui/registry/sortable/dnd-kit.d.ts",
+          "type": "registry:ui"
+        }
+      ]
+    },
+    {
+      "name": "waveform",
+      "type": "registry:ui",
+      "title": "Waveform",
+      "description": "Audio levels with playback progress and marks.",
+      "registryDependencies": ["@audiocn/core"],
+      "files": [
+        {
+          "path": "client/src/features/core/ui/registry/audio/waveform.tsx",
+          "type": "registry:ui"
+        }
+      ]
+    },
+    {
+      "name": "live-waveform",
+      "type": "registry:ui",
+      "title": "Live waveform",
+      "description": "Live audio levels with pause, visibility, and reduced motion support.",
+      "registryDependencies": [
+        "@audiocn/core",
+        "@audiocn/use-frame-source",
+        "@audiocn/use-visibility",
+        "@audiocn/use-reduced-motion"
+      ],
+      "files": [
+        {
+          "path": "client/src/features/core/ui/registry/audio/live-waveform.tsx",
+          "type": "registry:ui"
+        }
+      ]
+    },
+    {
+      "name": "audio-player",
+      "type": "registry:ui",
+      "title": "Audio player",
+      "description": "Controlled audio playback with a waveform and keyboard seeking.",
+      "dependencies": ["lucide-react"],
+      "registryDependencies": [
+        "waveform",
+        "@audiocn/core",
+        "@coss/button",
+        "@coss/slider",
+        "@coss/tooltip"
+      ],
+      "files": [
+        {
+          "path": "client/src/features/core/ui/registry/audio/audio-player.tsx",
+          "type": "registry:ui"
+        }
+      ]
     }
   ]
 }

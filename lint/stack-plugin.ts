@@ -4,6 +4,10 @@
  * project with the same architecture but another stack would replace this
  * plugin's configuration, not the architecture rules.
  */
+import { contextLogicState } from "./context-logic-state.ts";
+import { effectReason } from "./effect-reason.ts";
+import { logicDeps } from "./logic-deps.ts";
+import { logicRenderReads } from "./logic-render-reads.ts";
 import { describeFile, importVisitors } from "./paths.ts";
 import type {
   AstNode,
@@ -21,7 +25,8 @@ import type {
   VariableDeclarator,
   Vendor,
 } from "./plugin-types.ts";
-import { pageClasses, pageImports, shadcnTypography } from "./ui-rules.ts";
+import { renderHandlerLogic } from "./render-handler-logic.ts";
+import { pageClasses, pageImports, cossTypography } from "./ui-rules.ts";
 
 const matches = (vendor: Vendor, source: string) =>
   vendor.packages.some(
@@ -78,11 +83,13 @@ const noComponentState: Rule<StackOptions> = {
   meta: {
     type: "problem",
     docs: {
-      description: "React components keep no state. State goes in a UI Logic.",
+      description:
+        "React components keep no state and no memos. State goes in a UI Logic.",
     },
     schema: [{ type: "object" }],
     messages: {
       hook: "No component uses {{name}}. Keep state in a UI Logic. See docs/agents/code-architecture.md (Where code belongs).",
+      memo: "No component uses {{name}}. Pass `deps` to useLogic as a plain object, compute other values inline, and keep state in a UI Logic. See docs/agents/ui-logic.md.",
       // A check of hook names cannot see `React.useState`. This rule stops each
       // way to get the `React` object, so that it needs no tracking of
       // variables, and `const R = React` does not go around it.
@@ -92,8 +99,9 @@ const noComponentState: Rule<StackOptions> = {
   },
   create(context) {
     const hooks = context.options[0]?.hooks ?? [];
+    const memoHooks = context.options[0]?.memoHooks ?? [];
     const file = describeFile(context.filename ?? context.getFilename());
-    if (!file || file.isTest || !file.workspace.endsWith("/frontend")) {
+    if (!file || file.isTest || !file.workspace.endsWith("/client")) {
       return {};
     }
 
@@ -102,6 +110,8 @@ const noComponentState: Rule<StackOptions> = {
         context.report({ node, messageId: "wholePackage" });
       } else if (hooks.includes(name)) {
         context.report({ node, messageId: "hook", data: { name } });
+      } else if (memoHooks.includes(name)) {
+        context.report({ node, messageId: "memo", data: { name } });
       }
     };
 
@@ -150,6 +160,41 @@ const noComponentState: Rule<StackOptions> = {
   },
 };
 
+// Only an object value marks a request. `{ param: raw }` is the parameter
+// object of a route whose path parameter is named `param`.
+const isParamObjectKey = (member: AstNode) => {
+  if (member.type !== "Property") {
+    return false;
+  }
+  const { computed, key, value } = member as unknown as Property;
+  return (
+    !computed &&
+    (key.name ?? key.value) === "param" &&
+    value?.type === "ObjectExpression"
+  );
+};
+
+const isRequestObject = (node: AstNode | null | undefined) =>
+  node?.type === "ObjectExpression" &&
+  (node.properties ?? []).some((member) => isParamObjectKey(member));
+
+const scopeOf = (node: Node): Node => {
+  let scope = node.parent;
+  while (
+    scope?.parent &&
+    ![
+      "BlockStatement",
+      "Program",
+      "ArrowFunctionExpression",
+      "FunctionExpression",
+      "FunctionDeclaration",
+    ].includes(scope.type)
+  ) {
+    scope = scope.parent;
+  }
+  return scope ?? node;
+};
+
 const encodeApiParams: Rule = {
   meta: {
     type: "problem",
@@ -171,17 +216,46 @@ const encodeApiParams: Rule = {
       return {};
     }
 
-    const check = (params: AstNode | null | undefined) => {
-      if (params?.type !== "ObjectExpression") {
+    const constants = new Map<Node, Map<string, AstNode | null | undefined>>();
+    const pending: AstNode[] = [];
+    const resolve = (
+      value: AstNode | null | undefined,
+      scope: Node,
+      seen = new Set<string>(),
+    ): AstNode | null | undefined => {
+      if (value?.type !== "Identifier" || !value.name || seen.has(value.name)) {
+        return value;
+      }
+      const init = constants.get(scope)?.get(value.name);
+      if (!init) {
+        return value;
+      }
+      seen.add(value.name);
+      return resolve(init, scope, seen);
+    };
+    const checked = new Set<AstNode>();
+    const check = (
+      params: AstNode | null | undefined,
+      scope: Node,
+      seen = checked,
+    ) => {
+      params = resolve(params, scope);
+      if (params?.type !== "ObjectExpression" || seen.has(params)) {
         return;
       }
+      seen.add(params);
       for (const member of params.properties ?? []) {
-        const value = member.value;
+        if (member.type === "SpreadElement") {
+          check(member.argument, scope, seen);
+          continue;
+        }
+        const value = resolve(member.value, scope);
         const encoded =
-          member.type === "Property" &&
           value?.type === "CallExpression" &&
           value.callee?.type === "Identifier" &&
-          value.callee.name === "encodeApiParam";
+          ["encodeApiParam", "encodeURIComponent"].includes(
+            value.callee.name ?? "",
+          );
         if (!encoded) {
           context.report({ node: member, messageId: "encode" });
         }
@@ -191,13 +265,38 @@ const encodeApiParams: Rule = {
     return {
       Property(node: Property) {
         if (!node.computed && (node.key.name ?? node.key.value) === "param") {
-          check(node.value);
+          if (node.value) {
+            pending.push(node.value);
+          }
         }
       },
       // A call can take `{ param }`, with the object made before the call.
+      // A variable with that name can also hold the whole request,
+      // `{ param: { … } }`, and `Property` checks its `param` already.
+      "Program:exit"() {
+        for (const params of pending) {
+          check(params, scopeOf(params));
+        }
+      },
       VariableDeclarator(node: VariableDeclarator) {
-        if (node.id.type === "Identifier" && node.id.name === "param") {
-          check(node.init);
+        if (
+          node.id.type === "Identifier" &&
+          node.id.name &&
+          (node.parent as Node & { kind?: string })?.kind === "const"
+        ) {
+          const scope = scopeOf(node);
+          const values = constants.get(scope) ?? new Map();
+          values.set(node.id.name, node.init);
+          constants.set(scope, values);
+        }
+        if (
+          node.id.type === "Identifier" &&
+          node.id.name === "param" &&
+          !isRequestObject(node.init)
+        ) {
+          if (node.init) {
+            pending.push(node.init);
+          }
         }
       },
     };
@@ -209,10 +308,15 @@ const plugin: Plugin = {
   rules: {
     "vendor-imports": vendorImports,
     "no-component-state": noComponentState,
+    "logic-render-reads": logicRenderReads,
+    "logic-deps": logicDeps,
+    "effect-reason": effectReason,
+    "render-handler-logic": renderHandlerLogic,
+    "context-logic-state": contextLogicState,
     "encode-api-params": encodeApiParams,
     "page-imports": pageImports,
     "page-classes": pageClasses,
-    "shadcn-typography": shadcnTypography,
+    "coss-typography": cossTypography,
   },
 };
 

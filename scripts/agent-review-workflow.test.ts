@@ -70,7 +70,7 @@ test("each model job of the workflow lists each output that the script writes", 
     [...script.matchAll(/writeOutputs\(\{([\s\S]*?)\}\);/g)]
       .flatMap(([, fields = ""]) => [...fields.matchAll(/(\w+)\s*[:,]/g)])
       .map(([, key]) => key)
-      .filter((key) => key !== "mode" && key !== "earlier"),
+      .filter((key) => key !== "mode" && key !== "earlier" && key !== "local"),
   );
   assert.deepEqual([...written].toSorted(), [
     "findings",

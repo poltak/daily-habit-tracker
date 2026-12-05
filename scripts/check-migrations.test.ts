@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { cp, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -8,8 +8,9 @@ import type { TestContext } from "node:test";
 import { fileURLToPath } from "node:url";
 
 const scriptsDirectory = path.dirname(fileURLToPath(import.meta.url));
-const MIGRATIONS = "backend/src/features/core/database/migrations";
-const DEPLOYMENT = "backend/src/features/core/database/deployment.json";
+const MIGRATIONS = "server/src/features/core/database/migrations";
+const DEPLOYMENT = "server/src/features/core/database/deployment.json";
+const DATABASE = "server/src/features/core/database";
 
 const migration = (
   ...statements: string[]
@@ -56,6 +57,19 @@ async function createRepository(
       path.join(directory, "scripts", script),
     );
   }
+  // The check runs the SQL of a migration, so the repository needs the files
+  // that a migration imports, and `kysely`.
+  for (const file of ["migration.ts", "migration-hashes.ts"]) {
+    await cp(
+      path.join(scriptsDirectory, "..", DATABASE, file),
+      path.join(directory, DATABASE, file),
+    );
+  }
+  await symlink(
+    path.join(scriptsDirectory, "..", "server", "node_modules"),
+    path.join(directory, "server", "node_modules"),
+  );
+  await write(".gitignore", "node_modules\n");
   if (deployment !== null) {
     await write(
       DEPLOYMENT,
@@ -302,6 +316,139 @@ test("rejects a change, a move, or a deletion of a migration of main after a dep
     assert.equal(moved.status, 1);
     assert.match(moved.output, /1791000000-create-note is deleted or moved/);
   }
+});
+
+test("allows a change of a deployed migration that sends the same SQL", async (context) => {
+  for (const deployment of [true, null]) {
+    const { directory, write } = await createRepository(context, {
+      deployment,
+    });
+    await write(
+      `${MIGRATIONS}/1791000000-create-note.ts`,
+      `// A new comment.\n${migration('create table "note" ("id" uuid primary key)')}`,
+    );
+
+    const result = check(directory);
+
+    assert.equal(result.status, 0, result.output);
+    assert.equal(result.output, "");
+  }
+});
+
+test("rejects a change of a deployed migration that changes a statement", async (context) => {
+  const { directory, write } = await createRepository(context, {
+    deployment: true,
+  });
+  await write(
+    `${MIGRATIONS}/1791000000-create-note.ts`,
+    `// A new comment.\n${migration('create table "note" ("id" uuid primary key, "title" text)')}`,
+  );
+
+  const result = check(directory);
+
+  assert.equal(result.status, 1);
+  assert.match(result.output, /1791000000-create-note changes/);
+  assert.match(result.output, /sends the same SQL, such as a comment/);
+});
+
+test("counts a change as a change when the migration of main cannot load", async (context) => {
+  const { directory, git, write } = await createRepository(context, {
+    deployment: true,
+  });
+  const commit = (message: string) =>
+    git(
+      "-c",
+      "user.name=Test",
+      "-c",
+      "user.email=test@example.test",
+      "commit",
+      "--quiet",
+      "-m",
+      message,
+    );
+  git("switch", "--quiet", "main");
+  await write(
+    `${MIGRATIONS}/1791000000-create-note.ts`,
+    'import "./does-not-exist.js";\n',
+  );
+  git("add", ".");
+  commit("Break the migration");
+  git("switch", "--quiet", "feature");
+  git("reset", "--quiet", "--hard", "main");
+  await write(
+    `${MIGRATIONS}/1791000000-create-note.ts`,
+    migration('create table "note" ("id" uuid primary key)'),
+  );
+
+  const result = check(directory);
+
+  assert.equal(result.status, 1);
+  assert.match(result.output, /1791000000-create-note changes/);
+});
+
+test("allows a comment in a deployed migration that moved with the root", async (context) => {
+  const { directory, git, write } = await createRepository(context, {
+    deployment: true,
+  });
+  const commit = (message: string) =>
+    git(
+      "-c",
+      "user.name=Test",
+      "-c",
+      "user.email=test@example.test",
+      "commit",
+      "--quiet",
+      "-m",
+      message,
+    );
+  git("switch", "--quiet", "main");
+  git("mv", "server", "backend");
+  commit("Use the old root");
+  git("switch", "--quiet", "feature");
+  git("reset", "--quiet", "--hard", "main");
+  git("mv", "backend", "server");
+  await write(
+    `${MIGRATIONS}/1791000000-create-note.ts`,
+    `// A new comment.\n${migration('create table "note" ("id" uuid primary key)')}`,
+  );
+
+  const result = check(directory);
+
+  assert.equal(result.status, 0, result.output);
+});
+
+test("rejects a deployed migration of main under backend/ that did not move to server/", async (context) => {
+  const { directory, git } = await createRepository(context, {
+    deployment: true,
+  });
+  const commit = (message: string) =>
+    git(
+      "-c",
+      "user.name=Test",
+      "-c",
+      "user.email=test@example.test",
+      "commit",
+      "--quiet",
+      "-m",
+      message,
+    );
+  git("switch", "--quiet", "main");
+  git("mv", "server", "backend");
+  commit("Use the old root");
+  git("switch", "--quiet", "feature");
+  git("reset", "--quiet", "--hard", "main");
+  git("mv", "backend", "server");
+
+  const moved = check(directory);
+
+  assert.equal(moved.status, 0, moved.output);
+
+  git("rm", "--quiet", "--force", `${MIGRATIONS}/1791000000-create-note.ts`);
+
+  const missing = check(directory);
+
+  assert.equal(missing.status, 1);
+  assert.match(missing.output, /1791000000-create-note is deleted or moved/);
 });
 
 test("passes in a repository with no main branch", async (context) => {

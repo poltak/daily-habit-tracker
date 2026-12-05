@@ -5,11 +5,18 @@ name: Agent review
 # `.agents/review/prompt.md`, and a project adds its own in
 # `.agents/review/project-rules.md`. The first review posts a master comment
 # with each issue, and each later review edits it and posts a summary. The
-# "Agent review" job fails while a rule violation is open. A maintainer can
-# accept only findings whose rules permit approval. Fix-required findings and
-# failed review jobs cannot be accepted.
+# "Agent review" job fails while a rule violation is open. A maintainer
+# accepts a finding with its checkbox, but only when its rule permits
+# approval. The label `agent-review-accepted` makes the verdict read the boxes
+# again, with no model run. Fix-required findings and failed review jobs
+# cannot be accepted.
 # `scripts/agent-review.ts` has the logic, and `docs/agents/agent-review.md`
 # the secrets of a project.
+#
+# `pnpm run pr:ship` posts a sign-off comment when `review:local` passed at
+# the head. When a maintainer posted it for this head, merge base, title, and
+# description, the plan skips the models, and the verdict runs only the checks
+# of the scripts. docs/agents/agent-review.md has the conditions.
 #
 # The trigger is `pull_request`, so GitHub runs this file as it is in the pull
 # request. The reviewers must read the files of the pull request, and a
@@ -23,7 +30,6 @@ on:
       - synchronize
       - reopened
       - ready_for_review
-      - edited
       - labeled
       - unlabeled
 
@@ -48,7 +54,10 @@ jobs:
     # verdict job needs the same condition, because it fails when the plan did
     # not succeed, and a skipped plan did not succeed.
     if: vars.AGENT_REVIEW != 'off' && !github.event.pull_request.draft && github.event.pull_request.user.login != 'renovate[bot]' && github.event.pull_request.user.login != 'dependabot[bot]'
-    runs-on: ubuntu-latest
+    # This job gets only tokens that read, and no secret, so it can use the CI
+    # runner. The other jobs stay on GitHub's runners, because they get a
+    # secret or a token that can write. docs/agents/ci.md gives the reason.
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 5
     # The plan reads the master comment of the earlier reviews.
     permissions:
@@ -58,6 +67,7 @@ jobs:
     outputs:
       mode: ${{ steps.plan.outputs.mode }}
       earlier: ${{ steps.plan.outputs.earlier }}
+      local: ${{ steps.plan.outputs.local }}
     steps:
       - name: Check out the scripts and review rules
         uses: actions/checkout@v7
@@ -74,7 +84,7 @@ jobs:
         with:
           node-version-file: .nvmrc
 
-      - name: Choose a review, a check of the label, or nothing
+      - name: Choose a review, a check of a local sign-off or of the label, or nothing
         id: plan
         run: node scripts/agent-review.ts plan
         env:
@@ -197,7 +207,7 @@ jobs:
   verdict:
     name: Agent review
     needs: [plan, claude, codex]
-    if: always() && vars.AGENT_REVIEW != 'off' && !github.event.pull_request.draft && github.event.pull_request.user.login != 'renovate[bot]' && github.event.pull_request.user.login != 'dependabot[bot]' && (needs.plan.result != 'success' || needs.plan.outputs.mode == 'review' || needs.plan.outputs.mode == 'label')
+    if: always() && vars.AGENT_REVIEW != 'off' && !github.event.pull_request.draft && github.event.pull_request.user.login != 'renovate[bot]' && github.event.pull_request.user.login != 'dependabot[bot]' && (needs.plan.result != 'success' || needs.plan.outputs.mode == 'review' || needs.plan.outputs.mode == 'local' || needs.plan.outputs.mode == 'label')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -236,6 +246,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           MODE: ${{ needs.plan.outputs.mode }}
           EARLIER_REVIEW: ${{ needs.plan.outputs.earlier }}
+          LOCAL_SIGN_OFF: ${{ needs.plan.outputs.local }}
           TEMPLATE_MAINTAINERS: ${{ vars.TEMPLATE_MAINTAINERS }}
           CLAUDE_JOB: ${{ toJSON(needs.claude) }}
           CODEX_JOB: ${{ toJSON(needs.codex) }}

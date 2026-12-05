@@ -1,24 +1,19 @@
 import {
   LABEL,
   MARKER_FIELDS,
+  MASTER_MARKER,
   MINIMIZE_QUERY,
-  SENSITIVE_RULES,
 } from "./agent-review-constants.ts";
-import { acceptances, followUp } from "./agent-review-followup.ts";
-import {
-  commitWithQuote,
-  mergeFindings,
-  modelResult,
-  quoteIsInFile,
-} from "./agent-review-findings.ts";
-import { scriptFindings } from "./agent-review-script-findings.ts";
+import { acceptances } from "./agent-review-followup.ts";
+import { modelResult } from "./agent-review-findings.ts";
+import { judgeReview } from "./agent-review-judge.ts";
 import { lineComments, markLines } from "./agent-review-lines.ts";
 import { masterBody } from "./agent-review-master.ts";
 import { reviewComment } from "./agent-review-plan.ts";
 import {
   permitsApproval,
   reviewIssues,
-  ruleNames,
+  rulePermitsApproval,
 } from "./agent-review-rules.ts";
 import {
   are,
@@ -26,21 +21,21 @@ import {
   count,
   errorMessage,
   flatten,
-  isMaintainer,
+  kindOf,
   rangeOf,
   readEvent,
   readOne,
-  readPages,
   stateOf,
   unpack,
 } from "./agent-review-shared.ts";
-import { scopeOf } from "./agent-review-prompt.ts";
 import { summaryBody } from "./agent-review-summary.ts";
 import type {
+  ApprovedFinding,
   EarlierReview,
   GithubComment,
   Issue,
-  Read,
+  LocalSignOff,
+  ModelResult,
   ReviewEvent,
   ReviewRecord,
   ReviewState,
@@ -75,7 +70,44 @@ const lineFailed = (error: unknown) =>
     `::warning title=Agent review::GitHub refused a line comment: ${flatten(errorMessage(error)).slice(0, 300)}`,
   );
 
-function reviewVerdict(event: ReviewEvent): boolean {
+/**
+ * After a maintainer's sign-off of `review:local`, the local models stand in
+ * for the models of CI. They report only the permitted findings that the
+ * maintainer approved locally, so only unapproved findings of the scripts can
+ * stay open.
+ */
+const signedOff = ({
+  login,
+  url,
+  approved = [],
+}: LocalSignOff): ModelResult => ({
+  name: "Local review",
+  model: `[signed off by ${login}](${url})`,
+  state: "ok",
+  findings: approved
+    .filter((item) => rulePermitsApproval(item.rule))
+    .map((item) => ({ ...item, models: ["Local review"] })),
+  notes: [],
+  statuses: [],
+});
+
+const jobModels = (): ModelResult[] => [
+  modelResult({
+    name: "Claude",
+    model: `${process.env.CLAUDE_MODEL}, ${process.env.CLAUDE_EFFORT}`,
+    job: process.env.CLAUDE_JOB,
+  }),
+  modelResult({
+    name: "Codex",
+    model: `${process.env.CODEX_MODEL}, ${process.env.CODEX_EFFORT}`,
+    job: process.env.CODEX_JOB,
+  }),
+];
+
+function reviewVerdict(
+  event: ReviewEvent,
+  signOff: LocalSignOff | undefined,
+): boolean {
   const repository = event.repository.full_name;
   const pull = event.pull_request;
   const head = pull.head.sha;
@@ -86,10 +118,11 @@ function reviewVerdict(event: ReviewEvent): boolean {
     console.log(`A newer push (${current}) replaced the review of ${head}.`);
     return true;
   }
-  // The Claude job stops when a newer review of the pull request starts, such
-  // as after an edit of the description. That review posts the result, and a
-  // second result for the head would count each change two times.
+  // The Claude job stops when a newer review of the pull request starts. That
+  // review posts the result, and a second result for the head would count each
+  // change two times.
   if (
+    !signOff &&
     (JSON.parse(process.env.CLAUDE_JOB || "{}") as { result?: string })
       .result === "cancelled"
   ) {
@@ -99,18 +132,7 @@ function reviewVerdict(event: ReviewEvent): boolean {
     return false;
   }
 
-  const models = [
-    modelResult({
-      name: "Claude",
-      model: `${process.env.CLAUDE_MODEL}, ${process.env.CLAUDE_EFFORT}`,
-      job: process.env.CLAUDE_JOB,
-    }),
-    modelResult({
-      name: "Codex",
-      model: `${process.env.CODEX_MODEL}, ${process.env.CODEX_EFFORT}`,
-      job: process.env.CODEX_JOB,
-    }),
-  ];
+  const models = signOff ? [signedOff(signOff)] : jobModels();
   if (models.every((model) => model.state === "not-configured")) {
     console.log(
       "No model is set up, so nothing reviewed the pull request. docs/agents/agent-review.md has the secrets.",
@@ -119,42 +141,7 @@ function reviewVerdict(event: ReviewEvent): boolean {
   }
 
   const range = rangeOf(event);
-  const found = [
-    ...models.flatMap((model) => model.findings),
-    ...scriptFindings(range),
-  ].map((finding) =>
-    SENSITIVE_RULES.has(finding.rule)
-      ? { ...finding, commit: commitWithQuote(finding, range) }
-      : finding,
-  );
-  const rules = ruleNames();
-  const deleted = { quote: 0, rule: 0 };
-  const kept = found.filter((finding) => {
-    const sensitive = SENSITIVE_RULES.has(finding.rule);
-    const reason = !rules.has(finding.rule)
-      ? "rule"
-      : !(sensitive ? finding.commit : quoteIsInFile(finding))
-        ? "quote"
-        : undefined;
-    if (reason) {
-      deleted[reason] += 1;
-      console.log(
-        `Deleted a finding of ${finding.models.join(", ")}, because ${reason === "rule" ? `"${finding.rule}" is not a rule of the review` : `its quote is not in ${finding.file}`}${sensitive ? "." : `: ${flatten(finding.quote).slice(0, 200)}`}`,
-      );
-    }
-    return !reason;
-  });
-  const allNotes = models.flatMap((model) => model.notes);
-  const notes = allNotes.filter(quoteIsInFile);
-  deleted.quote += allNotes.length - notes.length;
-
   const earlier = unpack<EarlierReview>(process.env.EARLIER_REVIEW);
-  const scope = scopeOf(event, earlier);
-  // A model that failed did not read the changes, so the next review reads
-  // them again, from the commit that each model read.
-  const read: Read = models.every((model) => model.state !== "failed")
-    ? { reviewed: head, base: range.base }
-    : { reviewed: earlier?.reviewed, base: earlier?.base };
   // The plan job read the master comment before the models ran, and a
   // maintainer can have checked a box since then.
   const master = earlier?.master
@@ -167,23 +154,32 @@ function reviewVerdict(event: ReviewEvent): boolean {
     reviews: [],
   };
   const review = state.reviews.length + 1;
-  const { issues, changes } = followUp({
-    issues: state.issues,
-    findings: mergeFindings(kept),
-    notes: mergeFindings(notes),
+  const approvedFindings: ApprovedFinding[] = signOff
+    ? (signOff.approved ?? [])
+        .filter((item) => rulePermitsApproval(item.rule))
+        .map((item) => ({
+          rule: item.rule,
+          file: item.file,
+          quote: item.quote,
+          login: signOff.login,
+        }))
+    : [];
+  const { issues, changes, blockers, deleted, read, scope } = judgeReview({
     models,
+    range,
+    earlier,
+    state,
     accepted: acceptances({
       repository,
       number: pull.number,
       issues: state.issues,
       master,
     }),
+    approvedFindings,
     review,
     head,
+    event,
   });
-  const blockers =
-    issues.filter(isOpenFinding).length +
-    models.filter((model) => model.state === "failed").length;
   const thisReview: ReviewRecord = {
     number: review,
     head,
@@ -259,8 +255,8 @@ function reviewVerdict(event: ReviewEvent): boolean {
     comments = lineComments({ added: changes.added, range, view });
     if (comments.length > 0) {
       // A review that requests changes blocks the merge until a person
-      // dismisses it, also after a maintainer accepts the issues with the
-      // label. The check already fails while a rule violation is open.
+      // dismisses it, also after a maintainer accepts the issues with their
+      // boxes. The check already fails while a rule violation is open.
       callApi({
         method: "POST",
         route: `repos/${repository}/pulls/${pull.number}/reviews`,
@@ -343,54 +339,94 @@ function labelVerdict(event: ReviewEvent): boolean {
     );
     return false;
   }
+  const passed = labelResult({
+    repository,
+    number: pull.number,
+    comment,
+    marker,
+  });
+  // GitHub starts a run only when a label is added, so the label must be gone
+  // before a maintainer can add it again after more box changes.
+  if (pull.labels.some((label) => label.name === LABEL)) {
+    try {
+      callApi({
+        method: "DELETE",
+        route: `repos/${repository}/issues/${pull.number}/labels/${LABEL}`,
+      });
+    } catch (error) {
+      console.log(
+        `::warning title=Agent review::GitHub did not remove the ${LABEL} label: ${flatten(errorMessage(error)).slice(0, 300)}`,
+      );
+    }
+  }
+  return passed;
+}
+
+function labelResult({
+  repository,
+  number,
+  comment,
+  marker,
+}: {
+  repository: string;
+  number: number;
+  comment: GithubComment;
+  marker: RegExpMatchArray;
+}): boolean {
   const state = stateOf(comment.body);
-  const issues = reviewIssues(state?.issues ?? []);
-  const open = issues.filter(isOpenFinding);
-  if (Number(marker[2]) === 0 && open.length === 0) {
-    console.log("The review of the head commit has no open items.");
+  if (!state) {
+    console.log(
+      "The earlier review has no issue state. Run a new review before the label can read the boxes.",
+    );
+    return false;
+  }
+  const accepted = acceptances({
+    repository,
+    number,
+    issues: state.issues,
+    master: comment.body.startsWith(MASTER_MARKER) ? comment : undefined,
+  });
+  const open = reviewIssues(state.issues).filter((issue) => {
+    if (kindOf(issue) !== "F") {
+      return false;
+    }
+    if (issue.status === "open") {
+      return !(permitsApproval(issue) && accepted.has(issue.id));
+    }
+    return issue.status === "accepted" && !accepted.has(issue.id);
+  });
+  for (const issue of state.issues) {
+    if (issue.status === "open" && accepted.has(issue.id)) {
+      console.log(
+        `${accepted.get(issue.id)} accepted ${issue.id} with its box.`,
+      );
+    }
+  }
+  for (const issue of open) {
+    console.log(`${issue.id} stays open.`);
+  }
+  const failures =
+    Number(marker[2]) - state.issues.filter(isOpenFinding).length;
+  if (open.length === 0 && failures === 0) {
+    console.log("The boxes accept each open finding of the review.");
     return true;
   }
-  if (pull.labels.some((label) => label.name === LABEL)) {
-    const adder = readPages<
-      { event: string; label?: { name: string }; actor?: { login: string } }[]
-    >(`repos/${repository}/issues/${pull.number}/events?per_page=100`)
-      .flat()
-      .filter(
-        (entry) => entry.event === "labeled" && entry.label?.name === LABEL,
-      )
-      .at(-1)?.actor?.login;
-    if (isMaintainer(adder)) {
-      if (!state) {
-        console.log(
-          "The earlier review has no issue state. Run a new review before applying the acceptance label.",
-        );
-        return false;
-      }
-      const required = open.filter((issue) => !permitsApproval(issue));
-      const failures =
-        Number(marker[2]) - state.issues.filter(isOpenFinding).length;
-      console.log(
-        `${adder}, a maintainer, accepted ${count(open.length - required.length, "approval-permitted finding")} for this head.`,
-      );
-      if (required.length > 0 || failures !== 0) {
-        console.log(
-          "Findings that require a fix and failed review jobs cannot be accepted.",
-        );
-        return false;
-      }
-      return true;
-    }
-    console.log(`${adder} added the ${LABEL} label, and is not a maintainer.`);
-  }
+  const items = open.length + Math.max(failures, 0);
   console.log(
-    `::error title=Agent review::The review has ${marker[2]} open items. The ${LABEL} label accepts only findings whose rules permit approval.`,
+    `::error title=Agent review::The review has ${items} open ${items === 1 ? "item" : "items"}. A maintainer accepts a finding with its checkbox. Findings that require a fix and failed review jobs cannot be accepted.`,
   );
   return false;
 }
 
 export function verdict(): boolean {
   const event = readEvent();
-  return process.env.MODE === "label"
-    ? labelVerdict(event)
-    : reviewVerdict(event);
+  if (process.env.MODE === "label") {
+    return labelVerdict(event);
+  }
+  return reviewVerdict(
+    event,
+    process.env.MODE === "local"
+      ? unpack<LocalSignOff>(process.env.LOCAL_SIGN_OFF)
+      : undefined,
+  );
 }

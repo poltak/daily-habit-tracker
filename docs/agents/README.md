@@ -4,16 +4,32 @@ This directory holds project reference documents for coding agents. Keep the
 root `AGENTS.md` short so both Codex and Claude Code receive the same core
 instructions.
 
+For UI, check coss parts, coss particles, shadcn components, blocks, and
+charts in their Base UI version, WorldBrain core parts, project parts, then
+local parts. [UI components](ui-components.md) has the rules.
+
 ## Documents
 
 - [Code architecture](code-architecture.md): the rules. Read before changing
   code in any workspace.
+- [UI Logic in React](ui-logic.md): how a component owns and observes a UI
+  Logic. Read before changing how a component uses a Logic.
+- [Server data in UI Logic](ui-server-data.md): where server data lives in
+  the frontend, and how a global plugin loads it. Read before a Logic loads
+  or changes server data.
 - [Database](database.md): the rules for transactions and for the schema. Read
   before changing a table, a migration, or a transaction.
 - [Testing](testing.md): what a test contains and how to write one. Read
   before writing or changing a test.
+- [Error tracking](error-tracking.md): capture, private stored history, retries,
+  and the one-line sidebar entry.
 - [UI components](ui-components.md): the shared components, the theme, and the
-  rules for UI. Read before writing or changing UI in `frontend`.
+  rules for UI. Read before writing or changing UI in `client/`.
+- [Optimistic UI](optimistic-ui.md): change state before async business work,
+  correct failures, and show them at the place of the change.
+- [UI style guide](ui-style-guide.md): the tokens and classes that each coss
+  part uses, generated from coss. Read before writing markup that coss does
+  not supply.
 - [UI screens](ui-screens.md): the screenshots and measurements of each page
   on fake data. Read before adding a route, or before a UI review.
 - [UI review skill](../../.agents/skills/ui-review/SKILL.md): a fresh subagent
@@ -23,6 +39,10 @@ instructions.
 - [Decisions](decisions.md): the choices of the template and their reasons.
   Read before changing a framework, authentication, the API transport, or test
   setup.
+- [Template sync](sync.md): protected files and project configuration.
+- [Testing decisions](decisions/testing.md): reasons for the test setup.
+- [Tooling decisions](decisions/tooling.md): reasons for tools and template sync.
+- [TypeScript decisions](decisions/typescript.md): naming and lint choices.
 - [Setup and commands](setup.md): read to run, configure, or check the project.
 - [Hosting](hosting.md): what the root of a host must do, and what is tied to
   Node. Read before adding a host, or before running more than one instance.
@@ -54,8 +74,10 @@ instructions.
 ## A project's own documents
 
 A project made from the template keeps its own text in `docs/agents/project/`.
-The template has no such files, and a sync never changes them. A project adds
-a file when it needs one:
+The template has no such files, and a sync does not change them. The one
+exception is `template-changes.json`, the record of a check that the template
+removed. A sync's `finish` step deletes it. A project adds a file when it
+needs one:
 
 - `rules.md`: rules that apply to each task in this project. `AGENTS.md` makes
   Codex and Claude Code read this file when it exists. A note for a skill goes
@@ -70,30 +92,30 @@ a file when it needs one:
 
 ## Where to start reading the code
 
-| To understand                                  | Start at                                                                                                  |
-| ---------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| How the backend is assembled                   | `backend/src/features/core/compose-app.ts`, `…/core/types.ts`                                             |
-| Live and test backend setup                    | `backend/src/features/core/live/`, `…/core/tests/`                                                        |
-| Backend routes and startup                     | `backend/src/features/core/server/`                                                                       |
-| Errors and request validation                  | `backend/src/features/core/errors/`, `…/core/handlers/`                                                   |
-| How the frontend is assembled                  | `frontend/src/main.tsx`, `frontend/src/features/core/`                                                    |
-| The shared UI components and the theme         | `frontend/src/features/core/ui/core/`, `…/core/ui/shadcn/`, `…/core/ui/theme.css`, `…/component-library/` |
-| Pages and routing                              | `frontend/src/features/core/ui/routes.tsx`                                                                |
-| Calling the backend                            | `frontend/src/features/api/client/`                                                                       |
-| Logic and events                               | `common/src/features/core/`                                                                               |
-| Logging and Core Services                      | `common/src/features/core/services/`                                                                      |
-| Request log and request IDs                    | `backend/src/features/core/handlers/`, `…/core/server/`                                                   |
-| A complete backend feature                     | `backend/src/features/health/`                                                                            |
-| The architecture lint rules and their options  | `lint/`, `.oxlintrc.json`, `lint.project.json`                                                            |
-| How a project takes template changes           | `scripts/sync-template.ts`, `workflows/`                                                                  |
-| What stops an edit of a file from the template | `.agents/hooks/guard-template-owned-files.ts`, `scripts/check-template-owned-files.ts`                    |
-| What runs a project's own agent hooks          | `.agents/hooks/run-project-hooks.ts`, `docs/agents/project-hooks.md`                                      |
-| What tells an agent that a command was slow    | `.agents/hooks/warn-slow-commands.ts`                                                                     |
-| The test fixture                               | `frontend/src/features/core/tests/full-application.ts`                                                    |
-| The build checks in a real browser             | `frontend/src/features/core/tests/browser/built-app.spec.ts`                                              |
-| The black box test fixture                     | `frontend/src/features/core/black-box-tests/black-box-test.ts`                                            |
-| Model black box tests and page objects         | `frontend/src/features/auth/black-box-tests/`                                                             |
-| The eval harness and the model service         | `backend/src/features/core/evals/`, `…/core/scripts/eval-command.ts`, `…/ai/services/`                    |
+| To understand                                          | Start at                                                                                           |
+| ------------------------------------------------------ | -------------------------------------------------------------------------------------------------- |
+| How the backend is assembled                           | `server/src/features/core/compose-app.ts`, `…/core/types.ts`                                       |
+| Live and test backend setup                            | `server/src/features/core/live/`, `…/core/tests/`                                                  |
+| Backend routes and startup                             | `server/src/features/core/server/`                                                                 |
+| Errors and request validation                          | `server/src/features/core/errors/`, `…/core/handlers/`                                             |
+| How the frontend is assembled                          | `client/src/main.tsx`, `client/src/features/core/`                                                 |
+| Stock coss parts and the theme                         | `client/src/features/core/ui/coss/`, `…/core/ui/theme.css`, `…/component-library/`                 |
+| Pages and routing                                      | `client/src/features/core/ui/routes.tsx`                                                           |
+| Calling the backend                                    | `client/src/features/api/client/`                                                                  |
+| Logic and events                                       | `common/src/features/core/`                                                                        |
+| Logging and Core Services                              | `common/src/features/core/services/`, `client/src/features/core/services/`                         |
+| Request log and request IDs                            | `server/src/features/core/handlers/`, `…/core/server/`                                             |
+| A complete backend feature                             | `server/src/features/health/`                                                                      |
+| The architecture lint rules and their options          | `lint/`, `.oxlintrc.json`, `lint.project.json`                                                     |
+| How a project takes template changes                   | `scripts/sync-template.ts`, `workflows/`                                                           |
+| What stops an edit of a file from the template         | `.agents/hooks/guard-template-owned-files.ts`, `scripts/check-template-owned-files.ts`             |
+| What runs a project's own agent hooks                  | `.agents/hooks/run-project-hooks.ts`, `docs/agents/project-hooks.md`                               |
+| What tells an agent that a command was slow            | `.agents/hooks/warn-slow-commands.ts`                                                              |
+| The test fixture                                       | `client/src/features/core/tests/full-application.ts`                                               |
+| The build checks in a real browser                     | `client/src/features/core/tests/browser/built-app.spec.ts`                                         |
+| The E2E black box fixtures, page objects, and manifest | `testing/e2e/fixtures.ts`, `testing/e2e/page-objects/`, `testing/e2e/black-box-coverage.json`      |
+| The Playwright fixture of the build checks and screens | `client/src/features/core/tests/browser/browser-test.ts`, `client/src/features/<feature>/screens/` |
+| The eval harness and the model service                 | `server/src/features/core/evals/`, `…/core/scripts/eval-command.ts`, `…/ai/services/`              |
 
 ### The model feature
 

@@ -40,7 +40,7 @@ test("plan reviews each person's push, and skips a draft, a dependency update, a
   assert.equal(await modeOf({ action: "labeled", label: "bug" }), "skip");
   assert.equal(
     await modeOf({ action: "edited", changes: { body: { from: "" } } }),
-    "review",
+    "skip",
   );
   assert.equal(
     await modeOf({ action: "edited", changes: { base: { ref: {} } } }),

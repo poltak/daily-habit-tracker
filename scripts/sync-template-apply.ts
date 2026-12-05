@@ -1,6 +1,12 @@
 // The commands that take template commits into the project.
 import { spawnSync } from "node:child_process";
-import { existsSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
@@ -32,6 +38,80 @@ import {
 import type { LeftOut, PlanCommit, Stopped } from "./sync-template-common.ts";
 import { loadPlan } from "./sync-template-plan.ts";
 import { mergePackageJson } from "./sync-template-package.ts";
+import {
+  currentPath,
+  isRootMove,
+  moveRoots,
+  projectPath,
+  reportOldRoots,
+} from "./sync-template-roots.ts";
+
+const COVERAGE_MANIFEST_PATH = "testing/e2e/black-box-coverage.json";
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+// Downstream projects that removed example features sync this manifest once
+// and would otherwise fail check:black-box-coverage on absent entries.
+export function pruneBlackBoxCoverageManifest(targetRoot: string): boolean {
+  const manifestFile = path.join(targetRoot, COVERAGE_MANIFEST_PATH);
+  if (!existsSync(manifestFile)) {
+    return false;
+  }
+  const parsed = JSON.parse(readFileSync(manifestFile, "utf8")) as unknown;
+  if (!isRecord(parsed) || !isRecord(parsed.features)) {
+    return false;
+  }
+  const nextFeatures: Record<string, unknown> = {};
+  let changed = false;
+  for (const [feature, entry] of Object.entries(parsed.features)) {
+    const featureDir = path.join(targetRoot, "client/src/features", feature);
+    if (!existsSync(featureDir) || !statSync(featureDir).isDirectory()) {
+      changed = true;
+      continue;
+    }
+    if (!isRecord(entry) || !isRecord(entry.workflows)) {
+      nextFeatures[feature] = entry;
+      continue;
+    }
+    const nextWorkflows: Record<string, unknown> = {};
+    for (const [workflow, wf] of Object.entries(entry.workflows)) {
+      if (
+        isRecord(wf) &&
+        wf.status === "covered" &&
+        Array.isArray(wf.scenarios)
+      ) {
+        const kept = wf.scenarios.filter(
+          (item): item is string =>
+            typeof item === "string" &&
+            existsSync(path.join(targetRoot, item)) &&
+            statSync(path.join(targetRoot, item)).isFile(),
+        );
+        if (kept.length !== wf.scenarios.length) {
+          changed = true;
+        }
+        if (kept.length > 0) {
+          nextWorkflows[workflow] = { ...wf, scenarios: kept };
+        }
+      } else {
+        nextWorkflows[workflow] = wf;
+      }
+    }
+    if (Object.keys(nextWorkflows).length > 0) {
+      nextFeatures[feature] = { ...entry, workflows: nextWorkflows };
+    } else {
+      changed = true;
+    }
+  }
+  if (changed) {
+    writeFileSync(
+      manifestFile,
+      `${JSON.stringify({ features: nextFeatures }, null, 2)}\n`,
+    );
+  }
+  return changed;
+}
 
 /**
  * Give a file the content that it has in the project's last commit. When that
@@ -70,7 +150,7 @@ async function settle({
 
   const keyConflicts = [];
   for (const file of unmergedFiles()) {
-    if (file === LOCKFILE || file === MIGRATION_LIST) {
+    if (file === LOCKFILE || currentPath(file) === MIGRATION_LIST) {
       // A tool writes each of these files from other files. `verify install`
       // brings the lockfile up to date, and the migration script writes the
       // list below.
@@ -91,7 +171,8 @@ async function settle({
     !leftOut(MIGRATION_LIST) &&
     commit.files.some(
       (file) =>
-        file.startsWith(MIGRATIONS_DIRECTORY) || file === MIGRATION_LIST,
+        currentPath(file).startsWith(MIGRATIONS_DIRECTORY) ||
+        currentPath(file) === MIGRATION_LIST,
     )
   ) {
     const made = spawnSync(process.execPath, [MIGRATION_SCRIPT, "--sync"], {
@@ -99,9 +180,19 @@ async function settle({
       encoding: "utf8",
     });
     if (made.status !== 0) {
-      fail(`Could not write ${MIGRATION_LIST} again:\n${made.stderr}`);
+      fail(
+        `Could not write ${projectPath(MIGRATION_LIST)} again:\n${made.stderr}`,
+      );
     }
-    read("add", "--", MIGRATION_LIST);
+    read("add", "--", projectPath(MIGRATION_LIST));
+  }
+  if (
+    commit.files.some((file) => currentPath(file) === COVERAGE_MANIFEST_PATH) &&
+    !leftOut(COVERAGE_MANIFEST_PATH) &&
+    !holds("cat-file", "-e", `HEAD:${COVERAGE_MANIFEST_PATH}`) &&
+    pruneBlackBoxCoverageManifest(root)
+  ) {
+    read("add", "--", COVERAGE_MANIFEST_PATH);
   }
 
   const unmerged = unmergedFiles();
@@ -143,7 +234,6 @@ async function settle({
     );
   }
 
-  rmSync(stoppedFile(), { force: true });
   // `finish` reports these. Until then the version file keeps them, as it does
   // `unchanged`, so a `git reset` to before the sync also removes this record.
   const version = withConflicts({
@@ -163,6 +253,7 @@ async function settle({
         unchanged: [...(version.unchanged ?? []), commit.commit],
       },
     });
+    rmSync(stoppedFile(), { force: true });
     return undefined;
   }
   if (stopped.conflicts.length > 0) {
@@ -187,7 +278,27 @@ async function settle({
     ],
     input: `${read("log", "-1", "--format=%B", commit.commit)}\n\n(cherry picked from commit ${commit.commit})\n`,
   });
+  rmSync(stoppedFile(), { force: true });
   return read("rev-parse", "HEAD");
+}
+
+/**
+ * Take a template commit that only moved the roots: move the project's own
+ * roots, and commit the move as the pick of that commit.
+ */
+async function settleRootMove({
+  commit,
+  stopped,
+}: {
+  commit: PlanCommit;
+  stopped: Stopped;
+}): Promise<string | undefined> {
+  await moveRoots();
+  return settle({
+    commit: { ...commit, files: [] },
+    leftOut: () => false,
+    stopped,
+  });
 }
 
 const report = ({
@@ -226,7 +337,9 @@ export async function apply() {
     }
     report({
       commit,
-      made: await settle({ commit, leftOut: plan.leftOut, stopped }),
+      made: isRootMove(commit.commit)
+        ? await settleRootMove({ commit, stopped })
+        : await settle({ commit, leftOut: plan.leftOut, stopped }),
     });
     plan = loadPlan({ fetch: false, before });
   }
@@ -237,6 +350,13 @@ export async function apply() {
     // at this point, the next run reads there which commit is in the working
     // tree.
     writeFileSync(stoppedFile(), JSON.stringify(progress));
+    if (isRootMove(commit.commit)) {
+      report({
+        commit,
+        made: await settleRootMove({ commit, stopped: progress }),
+      });
+      continue;
+    }
     const picked = git({
       root,
       args: ["cherry-pick", "--no-commit", commit.commit],
@@ -275,4 +395,5 @@ export async function apply() {
       ? "No template commit to take."
       : `To undo each commit of this sync: git reset --hard ${short(before)}`,
   );
+  reportOldRoots(before);
 }

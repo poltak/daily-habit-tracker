@@ -49,10 +49,11 @@ export function ruleNames(): Set<string | undefined> {
   return new Set<string | undefined>(policies.keys());
 }
 
+export const rulePermitsApproval = (rule: string | undefined): boolean =>
+  rule !== undefined && policies.get(rule) === "maintainer-approval";
+
 export const permitsApproval = (issue: Issue): boolean =>
-  kindOf(issue) === "N" ||
-  (issue.rule !== undefined &&
-    policies.get(issue.rule) === "maintainer-approval");
+  kindOf(issue) === "N" || rulePermitsApproval(issue.rule);
 
 // The fields of an issue that stay the same while its status changes.
 export const factsOf = ({

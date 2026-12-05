@@ -1,0 +1,72 @@
+# Run it on a branch, from the root of the repository, when the pull request
+# is a draft and the work is done:
+#
+#   swamp workflow run pr-ship
+#
+# Each step runs `scripts/pr-ready.ts`, which has the logic. The last step
+# pushes the branch and marks the pull request ready, so run it only when the
+# person asks. After a failure, read the message of the step, correct the
+# cause, commit, and run the workflow again from the start. The results of a
+# check are for one commit, so a new commit needs each check again. The review
+# and the check do not run again when they passed at HEAD, and the review also
+# needs the same pull request, title, and description. Before the push, the
+# last step posts the sign-off of the local review, which the agent review in
+# CI reads. After a
+# merge conflict, resolve it, commit, and retry with the command that Swamp
+# prints:
+#
+#   swamp workflow resume pr-ship --run <run id>
+#
+id: e9a7bf2c-138e-445a-b8c5-97b021aaa503
+name: pr-ship
+description: >-
+  Merge origin/main, run the local agent review and the checks, then push the
+  branch and mark its draft pull request ready.
+version: 1
+jobs:
+  - name: run
+    steps:
+      - name: merge
+        task:
+          type: model_method
+          modelType: command/shell
+          modelName: pr-ship-merge
+          methodName: execute
+          inputs:
+            run: pnpm run pr:ready merge
+      - name: review
+        dependsOn:
+          - step: merge
+            condition:
+              type: succeeded
+        task:
+          type: model_method
+          modelType: command/shell
+          modelName: pr-ship-review
+          methodName: execute
+          inputs:
+            run: pnpm run pr:ready review-if-needed
+      - name: check
+        dependsOn:
+          - step: review
+            condition:
+              type: succeeded
+        task:
+          type: model_method
+          modelType: command/shell
+          modelName: pr-ship-check
+          methodName: execute
+          inputs:
+            run: pnpm run pr:ready check-if-needed
+      - name: ship
+        dependsOn:
+          - step: check
+            condition:
+              type: succeeded
+        task:
+          type: model_method
+          modelType: command/shell
+          modelName: pr-ship-ship
+          methodName: execute
+          inputs:
+            run: pnpm run pr:ready ship

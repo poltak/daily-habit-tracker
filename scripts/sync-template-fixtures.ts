@@ -46,9 +46,9 @@ export const TEMPLATE_PATHS = {
     "renovate.json",
     ".agents/skills/start-project/",
   ],
-  example: ["backend/src/features/notes/"],
+  example: ["server/src/features/notes/"],
   withExample: [
-    "backend/src/features/core/database/migrations/1791009406-create-note.ts",
+    "server/src/features/core/database/migrations/1791009406-create-note.ts",
     ".agents/skills/remove-example/",
   ],
   projectOwned: ["README.md", "docs/agents/project/"],
@@ -131,9 +131,11 @@ export const SYNC_SCRIPTS = [
   "sync-template-common.ts",
   "sync-template-plan.ts",
   "sync-template-package.ts",
+  "sync-template-roots.ts",
   "sync-template-apply.ts",
   "sync-template-finish.ts",
   "sync-template.mjs",
+  "pr-ready.ts",
   "template-files.ts",
 ];
 
@@ -161,7 +163,7 @@ export async function createProject(
     "package.json": json(PACKAGE_JSON),
     "pnpm-lock.yaml": "lockfileVersion: 1\n",
     "src/app.txt": "one\ntwo\nthree\n",
-    "backend/src/features/notes/note.txt": "the example\n",
+    "server/src/features/notes/note.txt": "the example\n",
     "scripts/template-paths.json": json(TEMPLATE_PATHS),
   });
   // `scripts` has the text of each script that the template starts with, in

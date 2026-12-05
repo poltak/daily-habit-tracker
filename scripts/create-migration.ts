@@ -13,7 +13,7 @@ import { branchMigrations } from "./migration-files.ts";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const databaseDirectory = fileURLToPath(
-  new URL("../backend/src/features/core/database/", import.meta.url),
+  new URL("../server/src/features/core/database/", import.meta.url),
 );
 const migrationsDirectory = path.join(databaseDirectory, "migrations");
 const listFile = path.join(databaseDirectory, "migrations.ts");

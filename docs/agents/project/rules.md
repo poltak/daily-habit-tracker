@@ -12,9 +12,9 @@ from a UI Logic method. So they have API black-box tests. Each one does what
 an outside client does, such as ChatGPT or Claude over MCP, or a script with
 the owner's session, and checks only what that client gets back.
 
-- Put each test in `frontend/src/features/<feature>/api-tests/`, in a file
+- Put each test in `client/src/features/<feature>/api-tests/`, in a file
   named `<workflow>.api-spec.ts`.
-- Take `test` from `frontend/src/features/core/api-tests/api-test.ts`. Each
+- Take `test` from `client/src/features/core/api-tests/api-test.ts`. Each
   test gets an empty backend with passkey sign-in, on the same Worker as the
   black-box tests (`NEXT_BLACK_BOX_PORT`).
 - Call only the routes that the client calls, through `ownerRequest`,

@@ -4,7 +4,7 @@
     "rootDir": "src",
     "outDir": "dist",
     "declaration": true,
-    // See the same options in backend/tsconfig.json.
+    // See the same options in server/tsconfig.json.
     "composite": true,
     "tsBuildInfoFile": "dist/tsconfig.tsbuildinfo",
     "lib": ["ES2023"],

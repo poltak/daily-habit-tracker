@@ -4,12 +4,12 @@
   // common/. See docs/agents/project/decisions.md.
   "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "daylio-clone",
-  "main": "backend/src/features/core/server/worker.ts",
+  "main": "server/src/features/core/server/worker.ts",
   "compatibility_date": "2026-05-22",
   "compatibility_flags": ["nodejs_compat"],
   "assets": {
     // `pnpm run build` writes the frontend here, built for the same origin.
-    "directory": "frontend/dist",
+    "directory": "client/dist",
     "binding": "ASSETS",
     // The Worker sees every request first. It serves the files, the app
     // pages (APP_PAGES in worker.ts) and the backend routes, and it answers
@@ -23,7 +23,7 @@
       "binding": "DB",
       "database_name": "daylio-clone",
       "database_id": "ae34a2d3-c377-41fc-8cf0-893104abfef8",
-      "migrations_dir": "backend/migrations",
+      "migrations_dir": "server/migrations",
     },
   ],
   // Hourly removal of expired sessions, challenges, codes and tokens.

@@ -41,6 +41,16 @@ export function isMaintainer(login: string | undefined): boolean {
 export const git = (...args: string[]): string =>
   execFileSync("git", args, { cwd: root, encoding: "utf8" }).trim();
 
+export function repositoryName(): string {
+  // `git remote get-url` applies `insteadOf` rewrites, which hide the host.
+  const url = git("config", "--get", "remote.origin.url");
+  const match = url.match(/github\.com[:/]([^/]+)\/(.+?)(?:\.git)?\/?$/);
+  if (!match) {
+    throw new Error(`The origin remote "${url}" is not a GitHub URL.`);
+  }
+  return `${match[1]}/${match[2]}`;
+}
+
 /** Returns the commit where the branch left its base, and the head commit. */
 export function rangeOf(event: ReviewEvent): Range {
   const head = event.pull_request.head.sha;

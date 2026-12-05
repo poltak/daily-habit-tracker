@@ -1,0 +1,132 @@
+name: Black box suite
+
+# The full E2E black box suite, as a workflow that another workflow calls. The
+# template owns this file. The project owns `black-box-schedule.yml`, which
+# calls it and sets when it runs.
+# The test job uses the Railway runner (BLACK_BOX_RUNNER, or CI_RUNNER by
+# default) with read-only permissions and no secret tokens. Only the notify
+# job gets `issues: write`, and it stays on GitHub's hosted runner.
+on:
+  workflow_call:
+    inputs:
+      scenario:
+        description: Optional single scenario file under testing/e2e/scenarios/
+        required: false
+        default: ""
+        type: string
+
+concurrency:
+  group: black-box-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  black-box:
+    name: Black box suite (${{ github.sha }})
+    runs-on: ${{ vars.BLACK_BOX_RUNNER || vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    env:
+      E2E_SOURCE_SHA: ${{ github.sha }}
+      E2E_RUN_ID: ${{ github.run_id }}-${{ github.run_attempt }}
+      E2E_WORKERS: "1"
+      BLACK_BOX_SCENARIO: ${{ inputs.scenario }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Record the source and built revisions
+        run: |
+          E2E_TMPDIR="$RUNNER_TEMP/e2e-$E2E_RUN_ID"
+          printf 'E2E_TMPDIR=%s\n' "$E2E_TMPDIR" >> "$GITHUB_ENV"
+          mkdir -p "$E2E_TMPDIR" testing/e2e/.artifacts
+          built_sha=$(git rev-parse HEAD)
+          printf '{"sourceHead":"%s","builtSha":"%s","runId":"%s"}\n' \
+            "$E2E_SOURCE_SHA" "$built_sha" "$E2E_RUN_ID" \
+            > testing/e2e/.artifacts/ci-revision.json
+          test "$built_sha" = "$E2E_SOURCE_SHA"
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          version: 12.23.0
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install the pinned browsers
+        run: pnpm run test:e2e:install
+
+      - name: Run the black box suite with cancellation cleanup
+        run: |
+          export TMPDIR="$E2E_TMPDIR"
+          if [ -n "$BLACK_BOX_SCENARIO" ]; then
+            setsid pnpm run test:e2e -- "$BLACK_BOX_SCENARIO" &
+          else
+            setsid pnpm run test:e2e &
+          fi
+          runner_pid=$!
+          trap 'kill -TERM -- "-$runner_pid" 2>/dev/null || true' EXIT
+          trap 'exit 130' INT
+          trap 'exit 143' TERM
+          wait "$runner_pid"
+
+      - name: Keep the exact-revision evidence, including failures
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: black-box-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: testing/e2e/.artifacts/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Remove run-specific resources
+        if: ${{ always() }}
+        run: rm -rf -- "$E2E_TMPDIR" testing/e2e/.artifacts
+
+  notify:
+    # Runs on GitHub's runner because it gets `issues: write`. Keeps one open
+    # tracking issue when full runs on `main` fail, and closes it when they pass.
+    name: Update black box failure issue
+    needs: [black-box]
+    if: ${{ always() && github.ref == 'refs/heads/main' && (inputs.scenario || '') == '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - name: Check out the notification script
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            .nvmrc
+            scripts
+
+      - name: Set up the pinned Node
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+
+      - name: Download the run report
+        continue-on-error: true
+        uses: actions/download-artifact@v8
+        with:
+          name: black-box-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: testing/e2e/.artifacts
+
+      - name: Sync the failure tracking issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          BLACK_BOX_OUTCOME: ${{ needs.black-box.result }}
+          BLACK_BOX_SHA: ${{ github.sha }}
+          BLACK_BOX_RUN_ID: ${{ github.run_id }}
+          BLACK_BOX_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          BLACK_BOX_REPORT_PATH: testing/e2e/.artifacts/web/summary.md
+        run: node scripts/black-box-failure-issue.ts

@@ -1,0 +1,31 @@
+name: Black box schedule
+
+# When the full E2E black box suite runs. The project owns this file: change
+# the schedule, or delete the file to stop the scheduled runs. The suite
+# itself is in `black-box-suite.yml`, which the template owns.
+# The template runs at 00:00 UTC on Mondays and Thursdays. A new project runs
+# each day at 00:00 UTC (07:00 UTC+7, 01:00-02:00 Central Europe).
+on:
+  schedule:
+    - cron: "0 0 * * 1,4"
+  workflow_dispatch:
+    inputs:
+      scenario:
+        description: Optional single scenario file under testing/e2e/scenarios/
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  black-box:
+    # A called workflow gets at most these permissions. Only its notify job
+    # uses `issues: write`.
+    permissions:
+      contents: read
+      issues: write
+    uses: ./.github/workflows/black-box-suite.yml
+    with:
+      scenario: ${{ inputs.scenario || '' }}
