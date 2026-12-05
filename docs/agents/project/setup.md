@@ -45,7 +45,7 @@ it, because the template runs them. After a template sync, run
 
 ```sh
 pnpm run test:browser:install
-cd frontend
+cd client
 pnpm exec playwright test                                       # the whole suite
 pnpm exec playwright test src/features/days/black-box-tests     # one feature
 NEXT_BLACK_BOX_PORT=4364 pnpm exec playwright test              # another port

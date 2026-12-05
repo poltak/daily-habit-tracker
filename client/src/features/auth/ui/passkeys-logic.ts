@@ -180,7 +180,6 @@ export class PasskeysLogic extends Logic<
     });
   }
 
-  /** Removes the passkey, then calls `onRemoved` when the removal succeeded. */
   async removePasskeyThen({
     id,
     onRemoved,

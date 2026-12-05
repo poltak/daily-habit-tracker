@@ -265,10 +265,10 @@ activities, goals }` in the JSON of the old `/api/bootstrap`, without
   `saveDay`, and the goal route.
 - **The log is one `JournalLogic` for the whole session.** `JournalProvider`
   owns it above the routes, so that the open day and the search stay when the
-  owner opens the calendar and comes back. The Logic has four plugins: the
-  catalog read, the taps (mood and activities), the save and the delete, and
-  the swipe on the date row. The calendar page owns a `CalendarLogic` for its
-  month.
+  owner opens the calendar and comes back. The Logic has three plugins: the
+  taps (mood and activities), the save and the delete, and the swipe on the
+  date row. It reads the catalog from the global `catalog` plugin. The
+  calendar page owns a `CalendarLogic` for its month.
 - **Four Services are new.** `clock` (the day on the clock of the device),
   `dialogs` (the question before a delete), `device` (online, in view, and the
   leave warning of the browser) and `timers` (the 15 second refresh and the one

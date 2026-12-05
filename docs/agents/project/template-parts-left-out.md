@@ -7,16 +7,16 @@ these parts in the same way.
 
 ## The shared UI kit
 
-The template has a UI kit: shared components on Base UI and shadcn, Tailwind
-CSS 4, Lucide icons, a theme, a component registry, the `ui-design` skill, and
-lint rules and checks for them.
+The template has a UI kit: the coss components on Base UI, Tailwind CSS 4,
+Lucide icons, a theme, a component registry, the `ui-design` skill, and lint
+rules and checks for them.
 
 - **The kit is in the project, and no page uses it.** The gate files of the
   template (`scripts/template-paths.json` and its hook test) list the kit's
   files in `templateOwned`, and a project cannot take over a gate file. So the
-  kit's files, its dependencies (Tailwind CSS, Base UI, Lucide, shadcn CLI) and
-  its checks (`check:shadcn`, `check:registry`) are here, at the template's
-  versions.
+  kit's files, its dependencies (Tailwind CSS, Base UI, Lucide) and its
+  checks (`check:coss`, `check:vendor`, `check:registry`) are here, at the
+  template's versions.
 - **`check:coss-css` is not in `package.json`.** It builds the template's
   `app.css`, which loads Tailwind and the kit's theme. Daymark keeps the
   template's `app.css` because the template owns it, but `main.tsx` does not
@@ -31,7 +31,7 @@ lint rules and checks for them.
   stylesheet is the same as before.
 - `knip.jsonc` lists the kit's files and dependencies as entries or ignores,
   because nothing imports them. `.prettierignore` skips the generated
-  `shadcn/` folder, as the template does. `.oxlintrc.json` turns on the kit's
+  `coss/` and `vendor/` folders and `coss.css`, as the template does. `.oxlintrc.json` turns on the kit's
   lint rules, as the template does, and they find nothing in the app's code.
 - To use the kit on a page, import `theme.css` and the others from `main.tsx`
   and decide how the old stylesheet and the kit live together.

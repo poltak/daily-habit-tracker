@@ -120,7 +120,6 @@ export class AddActivityLogic extends Logic<
     this.setState({ icon, iconPickerOpen: false });
   }
 
-  /** Adds the activity, and calls `onAdded` when it is added. */
   async submit({ onAdded }: { onAdded: () => void }): Promise<void> {
     if (await this.add()) {
       onAdded();

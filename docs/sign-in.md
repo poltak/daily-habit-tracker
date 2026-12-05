@@ -2,7 +2,7 @@
 
 Daymark has one owner. The owner signs in with a passkey. MCP clients, such
 as Claude Code, sign in with OAuth 2.1, and the owner allows each client with
-a passkey session. The code is in `backend/src/features/auth/`. The Worker checks
+a passkey session. The code is in `server/src/features/auth/`. The Worker checks
 the session or the access token before the routes of the app.
 
 The design is the same as in calocount (`calocount/docs/sign-in.md`). Daymark
@@ -69,7 +69,7 @@ output of `openssl rand -base64 24`, and keep it in a password manager.
 ## Pages
 
 The pages and static files do not need sign-in. They hold no journal data:
-the app gets all data from `/api`. The service worker (`frontend/public/sw.js`,
+the app gets all data from `/api`. The service worker (`client/public/sw.js`,
 registered only in a production build) keeps the app shell for offline use. It
 does not keep `/sign-in`, `/login` or the OAuth pages as the shell, and it
 never handles `/api/`, `/oauth/`, `/.well-known/`, `/health` or `/mcp`.
@@ -97,8 +97,8 @@ and the same-origin check refuses the owner's answer.
 
 Every `/api/auth/*` answer has `Cache-Control: no-store`. Every other
 `/api/*` route needs a session. `PUBLIC_ROUTES` in
-`frontend/src/features/core/tests/backend-http.test.ts` checks this for each
-route, and the API specs in `frontend/src/features/auth/api-tests/` check the
+`client/src/features/core/tests/backend-http.test.ts` checks this for each
+route, and the API specs in `client/src/features/auth/api-tests/` check the
 headers. A request with a session cookie but no live session gets `401` and a
 `Set-Cookie` that clears the cookie.
 
