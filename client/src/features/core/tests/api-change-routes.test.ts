@@ -15,20 +15,21 @@ interface ListedRoutes {
   project: ListedRoute[];
 }
 
-function readNoCacheRoutes(): ListedRoutes {
-  const read = (path: string): ListedRoute[] => {
-    const file = new URL(`../../../../../${path}`, import.meta.url);
-    if (!existsSync(file)) {
-      return [];
-    }
-    const lists = JSON.parse(readFileSync(file, "utf8")) as {
-      noCacheRoutes?: ListedRoute[];
-    };
-    return lists.noCacheRoutes ?? [];
+function readListedRoutes(path: string): ListedRoute[] {
+  const file = new URL(`../../../../../${path}`, import.meta.url);
+  if (!existsSync(file)) {
+    return [];
+  }
+  const lists = JSON.parse(readFileSync(file, "utf8")) as {
+    noCacheRoutes?: ListedRoute[];
   };
+  return lists.noCacheRoutes ?? [];
+}
+
+function readNoCacheRoutes(): ListedRoutes {
   return {
-    template: read("lint/api-route-lists.json"),
-    project: read("lint.project.json"),
+    template: readListedRoutes("lint/api-route-lists.json"),
+    project: readListedRoutes("lint.project.json"),
   };
 }
 

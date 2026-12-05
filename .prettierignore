@@ -14,8 +14,6 @@ pnpm-lock.yaml
 .swamp.yaml
 # The old app's documents.
 docs/*.md
-DAYLIO_DISCOVERY.md
-MVP_IMPLEMENTATION_PLAN.md
 # Copies of the old stylesheet. Prettier would change their text.
 client/src/features/core/ui/styles/
 # The generation check compares these files with the CLI output, byte for byte.

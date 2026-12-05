@@ -17,6 +17,11 @@ lint rules and checks for them.
   kit's files, its dependencies (Tailwind CSS, Base UI, Lucide, shadcn CLI) and
   its checks (`check:shadcn`, `check:registry`) are here, at the template's
   versions.
+- **`check:coss-css` is not in `package.json`.** It builds the template's
+  `app.css`, which loads Tailwind and the kit's theme. Daymark has no
+  `app.css`, so the check cannot run. `scripts/check-coss-css.ts` stays,
+  because the template owns it. `knip.jsonc` also ignores `coss.css` and the
+  two `@fontsource-variable` fonts of the kit's theme.
 - **Daymark keeps the stylesheet of its production app.** The pages must look
   the same as before the port, so the old CSS is in
   `client/src/features/core/ui/styles/` without change (see
