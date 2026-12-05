@@ -118,7 +118,7 @@ export class SelectionPlugin extends LogicPlugin<
     logicalDate: string;
     moodId: string;
   }): Promise<Outcome<Entry>> {
-    return this.run({ keys: [MOOD_KEY] }, async () => {
+    return this.runTaps({ keys: [MOOD_KEY] }, async () => {
       const response = await this.deps.api["day-selections"][
         ":logicalDate"
       ].mood.$put(
@@ -149,7 +149,7 @@ export class SelectionPlugin extends LogicPlugin<
     selected: boolean;
     linkedGoalIds: readonly string[];
   }): Promise<Outcome<ActivityResult>> {
-    return this.run(
+    return this.runTaps(
       { keys: activityTapKeys({ activityId, linkedGoalIds }) },
       async () => {
         const response = await this.deps.api["day-selections"][
@@ -196,7 +196,7 @@ export class SelectionPlugin extends LogicPlugin<
     activityId: string | null;
     affectedGoalIds: readonly string[];
   }): Promise<Outcome<GoalResult>> {
-    return this.run(
+    return this.runTaps(
       { keys: goalTapKeys({ goalId, activityId, affectedGoalIds }) },
       async () => {
         const response = await this.deps.api["goal-completions"][
@@ -234,7 +234,7 @@ export class SelectionPlugin extends LogicPlugin<
     return new Date(this.deps.services.clock.now()).toISOString();
   }
 
-  private async run<Result>(
+  private async runTaps<Result>(
     { keys }: { keys: readonly string[] },
     request: () => Promise<Result>,
   ): Promise<Outcome<Result>> {

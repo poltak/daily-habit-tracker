@@ -1,13 +1,13 @@
 import { formatLogicalDate } from "@app/common/features/core/utils/logical-date";
 import { addDays } from "@app/common/features/core/utils/logical-date";
 import { MaterialIcon } from "../../core/ui/material-icon.js";
-import { useLogicInstance } from "../../core/logic/use-logic.js";
+import { useLogicState } from "../../core/logic/use-logic-state.js";
 import { useJournal } from "./journal-context.js";
 
 /** The day switcher of the header: the arrows, the day, and the swipe on them. */
 export function LogDateSwitcher() {
   const { logic, state } = useJournal();
-  const swipe = useLogicInstance(logic.plugins.swipe);
+  const swipe = useLogicState(logic.plugins.swipe);
   const { selectedDate, loadDayState } = state;
   if (!selectedDate) {
     return null;

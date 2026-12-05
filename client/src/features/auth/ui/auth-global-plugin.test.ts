@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { AuthLogic } from "./auth-logic.js";
+import { AuthGlobalPlugin } from "./auth-global-plugin.js";
 import type { AuthEvent } from "../types.js";
 import {
   setupLogicTest,
@@ -13,7 +13,7 @@ const CANCELLED = "The passkey request was cancelled or timed out. Try again.";
 const NOT_CHECKED = "The passkey could not be checked. Try again.";
 
 function setupTest(params: LogicTestParams = {}) {
-  return setupLogicTest(params, (app) => new AuthLogic(app.frontend));
+  return setupLogicTest(params, (app) => new AuthGlobalPlugin(app.frontend));
 }
 
 /**
@@ -55,7 +55,7 @@ async function countRows(
 }
 
 /** Every event that the Logic sends from now on, in order. */
-function hearEvents(logic: AuthLogic): AuthEvent[] {
+function hearEvents(logic: AuthGlobalPlugin): AuthEvent[] {
   const heard: AuthEvent[] = [];
   logic.events.listen((event) => {
     heard.push(event);
@@ -64,14 +64,17 @@ function hearEvents(logic: AuthLogic): AuthEvent[] {
 }
 
 async function setUpWithCode(
-  { logic, backend }: Pick<FullApplication, "backend"> & { logic: AuthLogic },
+  {
+    logic,
+    backend,
+  }: Pick<FullApplication, "backend"> & { logic: AuthGlobalPlugin },
   setupCode = backend.config.setupCode,
 ) {
   logic.setSetupCode(setupCode);
   await logic.createPasskey();
 }
 
-describe("AuthLogic sign-in tests", () => {
+describe("AuthGlobalPlugin sign-in tests", () => {
   it("should sign in with the passkey of the owner", async () => {
     const { backend, logic, owner } = await setupSignedOutTest();
 
@@ -226,7 +229,7 @@ describe("AuthLogic sign-in tests", () => {
   });
 });
 
-describe("AuthLogic setup tests", () => {
+describe("AuthGlobalPlugin setup tests", () => {
   it("should save the first passkey with the setup code and start a session", async () => {
     const app = await setupNewInstanceTest();
     const { backend, logic } = app;
@@ -397,7 +400,7 @@ describe("AuthLogic setup tests", () => {
   });
 });
 
-describe("AuthLogic session tests", () => {
+describe("AuthGlobalPlugin session tests", () => {
   it("should report a browser with no passkeys", async () => {
     const { frontend, logic } = await setupTest({ authenticated: false });
 

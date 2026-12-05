@@ -1,14 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { AuthLogic } from "./auth-logic.js";
+import { AuthGlobalPlugin } from "./auth-global-plugin.js";
 import { setupLogicTest } from "../../core/tests/full-application.js";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 function setupTest() {
-  return setupLogicTest({}, (app) => new AuthLogic(app.frontend));
+  return setupLogicTest({}, (app) => new AuthGlobalPlugin(app.frontend));
 }
 
-describe("AuthLogic clean-up tests", () => {
+describe("AuthGlobalPlugin clean-up tests", () => {
   it("should remove expired sessions, challenges, attempts, codes and tokens, and keep the rest", async () => {
     const { backend } = await setupTest();
     const now = backend.services.clock.now();

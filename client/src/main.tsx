@@ -12,6 +12,12 @@ import "./features/core/ui/styles/02-globals-c.css";
 import "./features/core/ui/styles/05-insights.css";
 import "./features/core/ui/styles/06-port-additions.css";
 import { createApp } from "./features/core/live/index.js";
+import {
+  GlobalLogicProvider,
+  useGlobalPlugin,
+  useResetGlobalData,
+} from "./features/core/ui/global-logic-provider.js";
+import { ErrorHistoryStore } from "./features/core/ui/error-history-store.js";
 
 const rootElement = document.getElementById("root");
 if (!rootElement) {
@@ -36,6 +42,30 @@ if (import.meta.env.PROD && "serviceWorker" in navigator) {
   });
 }
 
+function Application() {
+  const { logic: auth, state } = useGlobalPlugin("auth");
+  const resetGlobalData = useResetGlobalData();
+  return (
+    <ErrorHistoryStore userId={state.userId}>
+      {(errors) => (
+        <ErrorBoundary
+          Fallback={AppErrorFallback}
+          beforeReset={async () => {
+            resetGlobalData();
+            await auth.refresh();
+          }}
+          capture={errors}
+        >
+          {/* A page opens in the click that asked for it, as the old site did. */}
+          <BrowserRouter useTransitions={false}>
+            <AppRoutes />
+          </BrowserRouter>
+        </ErrorBoundary>
+      )}
+    </ErrorHistoryStore>
+  );
+}
+
 createRoot(rootElement, {
   // React reports every rendering error here: one that an error boundary
   // caught, and one that nothing caught.
@@ -47,16 +77,26 @@ createRoot(rootElement, {
       error,
       componentStack,
     });
+    void app.services.errorCapture.capture({
+      level: "error",
+      key: "render:uncaught",
+      title: "The app could not render",
+      message:
+        "Open the page again. If the problem continues, reload the page.",
+      source: "frontend",
+      path: window.location.pathname,
+      details: {
+        message: error instanceof Error ? error.message : String(error),
+        componentStack: componentStack ?? null,
+      },
+    });
   },
 }).render(
   <StrictMode>
     <FrontendAppProvider app={app}>
-      <ErrorBoundary Fallback={AppErrorFallback}>
-        {/* A page opens in the click that asked for it, as the old site did. */}
-        <BrowserRouter useTransitions={false}>
-          <AppRoutes />
-        </BrowserRouter>
-      </ErrorBoundary>
+      <GlobalLogicProvider>
+        <Application />
+      </GlobalLogicProvider>
     </FrontendAppProvider>
   </StrictMode>,
 );

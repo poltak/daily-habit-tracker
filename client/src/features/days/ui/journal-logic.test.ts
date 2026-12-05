@@ -23,11 +23,10 @@ function setupTest(params: LogicTestParams = {}) {
 
 describe("JournalLogic opening the journal", () => {
   it("should add the starting catalog to a new journal, and open today", async () => {
-    const { backend, frontend, logic, auth } = await setupLogicTest(
+    const { backend, frontend, logic } = await setupLogicTest(
       { skipInitialization: true },
       (app) => new JournalLogic(app.frontend),
     );
-    void auth;
     expect(logic.state.selectedDate).toEqual("");
     expect(logic.state.connection).toEqual("checking");
     expect(

@@ -8,7 +8,7 @@ import {
   useNavigate,
   useSearchParams,
 } from "react-router";
-import { AuthProvider, useAuth } from "../../auth/ui/auth-context.js";
+import { useAuth } from "../../auth/ui/auth-context.js";
 import { AddActivityPage } from "../../catalog/ui/add-activity-page.js";
 import { CatalogSections } from "../../catalog/ui/catalog-sections.js";
 import { CatalogSetupProvider } from "../../catalog/ui/catalog-setup-context.js";
@@ -29,7 +29,8 @@ import { InsightsPage } from "../../insights/ui/insights-page.js";
 import { ThemeProvider } from "../../settings/ui/settings-context.js";
 import { SetupPage } from "../../settings/ui/setup-page.js";
 import { WeekLogic } from "../../settings/ui/week-logic.js";
-import { useLogic, useLogicInstance } from "../logic/use-logic.js";
+import { useLogic } from "../logic/use-logic.js";
+import { useLogicState } from "../logic/use-logic-state.js";
 import { AppShell, type NavView, type ShellView } from "./app-shell.js";
 import { useFrontendApp } from "./frontend-app-context.js";
 import { ErrorBoundary } from "./error-boundary.js";
@@ -113,11 +114,11 @@ function ScrollToTop() {
 
 /** The header and the navigation around the page in the outlet. */
 function JournalFrame() {
-  const { logic: auth } = useAuth();
+  const { state: auth } = useAuth();
   const { logic, state } = useJournal();
   const { logic: lock } = useNavigationLock();
   const { logic: pageNotice, state: noticeState } = usePageNotice();
-  const catalog = useLogicInstance(logic.plugins.catalog);
+  const catalog = useLogicState(logic.plugins.catalog);
   const location = useLocation();
   const navigate = useNavigate();
   const [search] = useSearchParams();
@@ -134,10 +135,9 @@ function JournalFrame() {
   // Each page starts at its top, and so does another goal.
   const viewKey = `${subView ?? view}:${search.get("goal") ?? ""}`;
   // The session gate renders this layout only for a signed-in user.
-  const pageContext = useMemo<ProtectedPageContext>(
-    () => ({ authEvents: auth.events }),
-    [auth.events],
-  );
+  const pageContext: ProtectedPageContext = {
+    user: { id: auth.userId ?? "" },
+  };
   // The sky takes the colour of the mood of the open day.
   const dayColor =
     view === "log"
@@ -210,7 +210,7 @@ function GoalRoute({
 }) {
   const { logic, state } = useJournal();
   const { logic: lock } = useNavigationLock();
-  const catalog = useLogicInstance(logic.plugins.catalog);
+  const catalog = useLogicState(logic.plugins.catalog);
   const location = useLocation();
   const navigate = useNavigate();
   const [search] = useSearchParams();
@@ -347,38 +347,36 @@ function NotFoundPage() {
 export function AppRoutes() {
   return (
     <ThemeProvider>
-      <AuthProvider>
-        <Routes>
+      <Routes>
+        <Route
+          path="/sign-in"
+          element={
+            <main className="auth-shell">
+              <SignInPage />
+            </main>
+          }
+        />
+        <Route path="/login" element={<LoginRedirect />} />
+        <Route element={<SessionGate />}>
           <Route
-            path="/sign-in"
             element={
-              <main className="auth-shell">
-                <SignInPage />
-              </main>
+              <PageNoticeProvider>
+                <NavigationLockProvider>
+                  <JournalProvider>
+                    <CatalogSetupProvider>
+                      <JournalFrame />
+                    </CatalogSetupProvider>
+                  </JournalProvider>
+                </NavigationLockProvider>
+              </PageNoticeProvider>
             }
-          />
-          <Route path="/login" element={<LoginRedirect />} />
-          <Route element={<SessionGate />}>
-            <Route
-              element={
-                <PageNoticeProvider>
-                  <NavigationLockProvider>
-                    <JournalProvider>
-                      <CatalogSetupProvider>
-                        <JournalFrame />
-                      </CatalogSetupProvider>
-                    </JournalProvider>
-                  </NavigationLockProvider>
-                </PageNoticeProvider>
-              }
-            >
-              <Route path="/" element={<JournalViews />} />
-              <Route path="/insights" element={<JournalViews />} />
-              <Route path="*" element={<NotFoundPage />} />
-            </Route>
+          >
+            <Route path="/" element={<JournalViews />} />
+            <Route path="/insights" element={<JournalViews />} />
+            <Route path="*" element={<NotFoundPage />} />
           </Route>
-        </Routes>
-      </AuthProvider>
+        </Route>
+      </Routes>
     </ThemeProvider>
   );
 }

@@ -1,4 +1,5 @@
-import { Logic, type TaskState } from "@app/common/features/core/logic/logic";
+import { type TaskState } from "@app/common/features/core/logic/logic";
+import { LogicPlugin } from "@app/common/features/core/logic/logic-plugin";
 import {
   ApiRequestError,
   requireApiSuccess,
@@ -6,6 +7,7 @@ import {
 import type { App } from "../../core/types.js";
 import type { FrontendLogicProps } from "../../core/logic/types.js";
 import { LatestRequest } from "../../core/logic/latest-request.js";
+import { createReader } from "../../core/logic/global-reader.js";
 import type {
   PasskeyRegistrationOptions,
   PasskeySignInOptions,
@@ -22,10 +24,18 @@ import {
 type AuthProps = FrontendLogicProps<never, "passkeys" | "windowFocus", "auth"> &
   Pick<App, "apiAccessEvents">;
 
+/** Daymark has one user, so a session names no user. */
+const OWNER_ID = "owner";
+
 type SetupCodeState = "missing" | "too_short" | "ready";
 
 interface AuthState {
   isSignedIn: boolean;
+  /**
+   * The owner is the only user. GlobalLogic forgets the data of each plugin
+   * when this value changes.
+   */
+  userId: typeof OWNER_ID | null;
   /** `false` on a new instance, which the page then sets up with the setup code. */
   hasPasskeys: boolean;
   setupCodeState: SetupCodeState;
@@ -46,12 +56,18 @@ interface AuthState {
 
 const SIGNED_OUT = {
   isSignedIn: false,
+  userId: null,
   view: "sign-in",
   recovery: false,
 } satisfies Partial<AuthState>;
 
-/** Owned by the session provider. The backend decides who is signed in. */
-export class AuthLogic extends Logic<AuthProps, AuthState, AuthEvent> {
+/** A plugin of GlobalLogic. The backend decides who is signed in. */
+export class AuthGlobalPlugin extends LogicPlugin<
+  AuthProps,
+  AuthState,
+  AuthEvent
+> {
+  readonly reader = createReader(this);
   private readonly sessionChecks = new LatestRequest(this.signal);
 
   constructor(deps: AuthProps) {
@@ -293,6 +309,7 @@ export class AuthLogic extends Logic<AuthProps, AuthState, AuthEvent> {
       }
       this.setState({
         isSignedIn: signedIn,
+        userId: signedIn ? OWNER_ID : null,
         hasPasskeys,
         setupCodeState: setupCode,
         // A later session expiry must keep returnTo after an earlier sign-out.

@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { formatLogicalDate } from "@app/common/features/core/utils/logical-date";
-import { useLogic, useLogicInstance } from "../../core/logic/use-logic.js";
+import { useLogic } from "../../core/logic/use-logic.js";
+import { useLogicState } from "../../core/logic/use-logic-state.js";
 import { useFrontendApp } from "../../core/ui/frontend-app-context.js";
 import { JournalLoadingShell } from "../../core/ui/journal-loading-shell.js";
 import { MaterialIcon } from "../../core/ui/material-icon.js";
@@ -49,9 +50,9 @@ export function LogPage({ onOpenGoal, onAddActivity }: LogPageProps) {
     deps: scrollDeps,
   });
   const { logic, state } = useJournal();
-  const catalog = useLogicInstance(logic.plugins.catalog);
-  const selection = useLogicInstance(logic.plugins.selection);
-  const actions = useLogicInstance(logic.plugins.entryActions);
+  const catalog = useLogicState(logic.plugins.catalog);
+  const selection = useLogicState(logic.plugins.selection);
+  const actions = useLogicState(logic.plugins.entryActions);
   const { selectedDate, loadedDate, loadDayState, draft, notice } = state;
 
   // The frame shows the loading shell until the first read of the catalog.

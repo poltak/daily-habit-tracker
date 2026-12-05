@@ -13,7 +13,7 @@ import { MaterialIcon } from "../../core/ui/material-icon.js";
 import { CalendarLogic } from "./calendar-logic.js";
 import { useJournal } from "./journal-context.js";
 import { MoodFace } from "../../core/ui/mood-face.js";
-import { useLogicInstance } from "../../core/logic/use-logic.js";
+import { useLogicState } from "../../core/logic/use-logic-state.js";
 
 function Spinner() {
   return <span className="spinner" aria-hidden="true" />;
@@ -44,7 +44,7 @@ function dayLabel({
 export function CalendarPage({ weekEndsOn }: { weekEndsOn: number }) {
   const app = useFrontendApp();
   const journal = useJournal();
-  const catalog = useLogicInstance(journal.logic.plugins.catalog);
+  const catalog = useLogicState(journal.logic.plugins.catalog);
   const navigate = useNavigate();
   const { selectedDate } = journal.state;
   const deps = useMemo(

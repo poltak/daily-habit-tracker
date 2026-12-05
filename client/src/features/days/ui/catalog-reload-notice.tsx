@@ -1,4 +1,4 @@
-import { useLogicInstance } from "../../core/logic/use-logic.js";
+import { useLogicState } from "../../core/logic/use-logic-state.js";
 import { useJournal } from "./journal-context.js";
 
 /**
@@ -7,7 +7,7 @@ import { useJournal } from "./journal-context.js";
  */
 export function CatalogReloadNotice() {
   const { logic } = useJournal();
-  const catalog = useLogicInstance(logic.plugins.catalog);
+  const catalog = useLogicState(logic.plugins.catalog);
   if (catalog.loadCatalogState !== "error") {
     return null;
   }
