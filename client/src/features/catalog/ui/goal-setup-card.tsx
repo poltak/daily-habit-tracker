@@ -1,6 +1,6 @@
 import { WEEKDAY_NAMES } from "@app/common/features/settings/utils/week";
 import { MaterialIcon } from "../../core/ui/material-icon.js";
-import type { GoalSetupLogic } from "./goal-setup-logic.js";
+import { goalFormIsDirty, type GoalSetupLogic } from "./goal-setup-logic.js";
 
 const WEEKDAY_LABELS = WEEKDAY_NAMES.map((name) => name.slice(0, 3));
 const TARGETS = [1, 2, 3, 4, 5, 6, 7];
@@ -25,7 +25,8 @@ export function GoalSetupCard({
   onArchive,
   onRemove,
 }: GoalSetupCardProps) {
-  const busy = logic.isBusy;
+  const busy = state.action !== null;
+  const dirty = goalFormIsDirty(state);
   const saving = state.action === "save";
   const isDaily = state.repeatType === "daily";
   const linked = state.activities.find(
@@ -159,12 +160,12 @@ export function GoalSetupCard({
           type="button"
           className="primary-button"
           aria-busy={saving}
-          disabled={busy || !logic.isDirty}
+          disabled={busy || !dirty}
           onClick={() => void logic.save()}
         >
           {saving ? "Saving…" : "Save goal"}
         </button>
-        {logic.isDirty && !busy && (
+        {dirty && !busy && (
           <span className="muted small-copy">Unsaved goal changes</span>
         )}
       </div>

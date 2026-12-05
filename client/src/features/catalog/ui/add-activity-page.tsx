@@ -4,6 +4,7 @@ import { useFrontendApp } from "../../core/ui/frontend-app-context.js";
 import { useGlobalReader } from "../../core/ui/global-logic-provider.js";
 import { MaterialIcon } from "../../core/ui/material-icon.js";
 import type { NoticeTarget } from "../types.js";
+import { resolveActiveGroupId } from "../utils/active-group.js";
 import { AddActivityLogic } from "./add-activity-logic.js";
 import { IconPicker } from "./icon-picker.js";
 
@@ -41,6 +42,10 @@ export function AddActivityPage({
   useEffect(() => nameRef.current?.focus(), []);
   const activeGroups = state.groups.filter((group) => !group.archived);
   const locked = state.adding;
+  const groupId = resolveActiveGroupId({
+    groups: state.groups,
+    requestedId: state.pickedGroupId || requestedGroupId,
+  });
 
   return (
     <section className="page-section activity-create-page">
@@ -96,7 +101,7 @@ export function AddActivityPage({
           <span>Activity group</span>
           <select
             aria-label="Activity group"
-            value={logic.groupId}
+            value={groupId}
             disabled={locked || activeGroups.length === 0}
             onChange={(event) =>
               logic.chooseGroup({ groupId: event.target.value })

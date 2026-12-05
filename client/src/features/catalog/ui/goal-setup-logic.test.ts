@@ -5,7 +5,7 @@ import {
   type LogicTestParams,
 } from "../../core/tests/full-application.js";
 import type { CatalogEvent } from "../types.js";
-import { GoalSetupLogic } from "./goal-setup-logic.js";
+import { GoalSetupLogic, goalFormIsDirty } from "./goal-setup-logic.js";
 
 function setupTest({
   goalId = "goal-read",
@@ -46,7 +46,7 @@ describe("GoalSetupLogic loading", () => {
       materialIcon: "menu_book",
       loadGoalState: "success",
     });
-    expect(logic.isDirty).toEqual(false);
+    expect(goalFormIsDirty(logic.state)).toEqual(false);
     expect(logic.isBusy).toEqual(false);
   });
 
@@ -65,7 +65,7 @@ describe("GoalSetupLogic loading", () => {
 
     expect(logic.state.goal).toEqual(null);
     expect(logic.state.loadGoalState).toEqual("success");
-    expect(logic.isDirty).toEqual(false);
+    expect(goalFormIsDirty(logic.state)).toEqual(false);
     await logic.save();
     expect(logic.state.notice).toEqual(null);
   });
@@ -98,7 +98,7 @@ describe("GoalSetupLogic editing and saving", () => {
     const { logic, backend } = app;
     const events = recordEvents(app);
     logic.setName({ name: "Read a chapter" });
-    expect(logic.isDirty).toEqual(true);
+    expect(goalFormIsDirty(logic.state)).toEqual(true);
     logic.setRepeat({ repeatType: "weekly" });
     logic.setTarget({ targetPerWeek: 5 });
     logic.setActivity({ activityId: "activity-music" });
@@ -112,7 +112,7 @@ describe("GoalSetupLogic editing and saving", () => {
       kind: "success",
       text: "Goal updated.",
     });
-    expect(logic.isDirty).toEqual(false);
+    expect(goalFormIsDirty(logic.state)).toEqual(false);
     expect(logic.state.goal).toMatchObject({
       name: "Read a chapter",
       scheduleType: "times_per_week",
@@ -151,7 +151,7 @@ describe("GoalSetupLogic editing and saving", () => {
     logic.closeIconPicker();
 
     expect(logic.state.iconPickerOpen).toEqual(false);
-    expect(logic.isDirty).toEqual(false);
+    expect(goalFormIsDirty(logic.state)).toEqual(false);
   });
 
   it("should link a goal to no activity", async () => {

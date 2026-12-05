@@ -28,6 +28,35 @@ type GoalSetupProps = FrontendLogicProps<
 
 const OFFLINE = "You’re offline. Reconnect before updating a goal.";
 
+/** The form fields of a saved goal. */
+function draftOfGoal(goal: Goal) {
+  return {
+    name: goal.name,
+    activityId: goal.activityId,
+    repeatType: goalRepeatType(goal),
+    weekdaysMask: goalWeekdayMask(goal),
+    targetPerWeek: Math.min(7, Math.max(1, goal.targetPerWeek ?? 1)),
+    materialIcon: goal.materialIcon,
+  };
+}
+
+/** True when the form differs from the saved goal. */
+export function goalFormIsDirty(state: GoalSetupState): boolean {
+  const { goal } = state;
+  if (!goal) {
+    return false;
+  }
+  const saved = draftOfGoal(goal);
+  return (
+    state.name !== saved.name ||
+    state.activityId !== saved.activityId ||
+    state.materialIcon !== saved.materialIcon ||
+    state.repeatType !== saved.repeatType ||
+    state.weekdaysMask !== saved.weekdaysMask ||
+    state.targetPerWeek !== saved.targetPerWeek
+  );
+}
+
 interface GoalSetupState {
   goal: Goal | null;
   activities: Activity[];
@@ -111,31 +140,13 @@ export class GoalSetupLogic extends Logic<
       this.setState({
         activities,
         goal: goal ?? null,
-        ...(goal ? this.draftOf(goal) : {}),
+        ...(goal ? draftOfGoal(goal) : {}),
       });
     });
   }
 
   get isBusy(): boolean {
     return this.state.action !== null;
-  }
-
-  /** True when the form differs from the saved goal. */
-  get isDirty(): boolean {
-    const { goal } = this.state;
-    if (!goal) {
-      return false;
-    }
-    const saved = this.draftOf(goal);
-    const draft = this.state;
-    return (
-      draft.name !== saved.name ||
-      draft.activityId !== saved.activityId ||
-      draft.materialIcon !== saved.materialIcon ||
-      draft.repeatType !== saved.repeatType ||
-      draft.weekdaysMask !== saved.weekdaysMask ||
-      draft.targetPerWeek !== saved.targetPerWeek
-    );
   }
 
   setName({ name }: { name: string }): void {
@@ -223,7 +234,7 @@ export class GoalSetupLogic extends Logic<
       });
       this.setState({
         goal: saved,
-        ...this.draftOf(saved),
+        ...draftOfGoal(saved),
         notice: { kind: "success", text: "Goal updated." },
       });
       // oxlint-disable-next-line architecture/logic-signal -- The server saved the goal, so the other pages must learn of it also after cleanup.
@@ -264,17 +275,6 @@ export class GoalSetupLogic extends Logic<
       send: (deleted) =>
         this.deps.catalog.remove({ kind: "goal", id: deleted.id }),
     });
-  }
-
-  private draftOf(goal: Goal) {
-    return {
-      name: goal.name,
-      activityId: goal.activityId,
-      repeatType: goalRepeatType(goal),
-      weekdaysMask: goalWeekdayMask(goal),
-      targetPerWeek: Math.min(7, Math.max(1, goal.targetPerWeek ?? 1)),
-      materialIcon: goal.materialIcon,
-    };
   }
 
   private fail(text: string): void {

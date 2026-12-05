@@ -20,7 +20,7 @@ test.describe("goal reminder", () => {
     );
 
     expect(response.status()).toBe(200);
-    expect((await response.json()).goal).toMatchObject({
+    expect((await response.json()).result.goal).toMatchObject({
       reminderEnabled: true,
       reminderTime: "08:30",
     });
@@ -32,7 +32,7 @@ test.describe("goal reminder", () => {
       `${apiOrigin}/api/catalog/goal/goal-read`,
       { data: { reminderEnabled: false } },
     );
-    expect((await off.json()).goal).toMatchObject({
+    expect((await off.json()).result.goal).toMatchObject({
       reminderEnabled: false,
       reminderTime: "08:30",
     });

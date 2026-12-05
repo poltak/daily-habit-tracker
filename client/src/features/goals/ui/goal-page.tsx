@@ -32,13 +32,11 @@ function Spinner() {
   return <span className="spinner" aria-hidden="true" />;
 }
 
-function GoalHistoryPage({
+function GoalHistory({
   goal,
   initialMonth,
   weekEndsOn,
-  onBack,
-  settings,
-}: GoalHistoryPageProps) {
+}: Pick<GoalHistoryPageProps, "goal" | "initialMonth" | "weekEndsOn">) {
   const app = useFrontendApp();
   const { logic, state } = useLogic({
     LogicClass: GoalLogic,
@@ -55,25 +53,7 @@ function GoalHistoryPage({
   const loading = state.loadHistoryState === "running";
   const days = new Map(history?.days.map((day) => [day.logicalDate, day]));
   return (
-    <section className="page-section goal-detail-page">
-      <div className="page-intro goal-detail-intro">
-        <button type="button" className="back-button" onClick={onBack}>
-          <MaterialIcon name="arrow_back" /> Goals
-        </button>
-        <div className="goal-detail-title">
-          <span className="goal-detail-icon">
-            <MaterialIcon name={goal.materialIcon} />
-          </span>
-          <div>
-            <p className="eyebrow">Goal history</p>
-            <h1>{goal.name}</h1>
-            <p className="muted">
-              Completed days and weekly progress for this goal.
-            </p>
-          </div>
-        </div>
-      </div>
-      {settings}
+    <>
       <section className="calendar-card goal-history-card" aria-busy={loading}>
         <div className="calendar-heading">
           <button
@@ -174,24 +154,67 @@ function GoalHistoryPage({
           </fieldset>
         ))}
       </section>
-    </section>
+    </>
+  );
+}
+
+function GoalIntro({ goal, onBack }: { goal: Goal; onBack: () => void }) {
+  return (
+    <div className="page-intro goal-detail-intro">
+      <button type="button" className="back-button" onClick={onBack}>
+        <MaterialIcon name="arrow_back" /> Goals
+      </button>
+      <div className="goal-detail-title">
+        <span className="goal-detail-icon">
+          <MaterialIcon name={goal.materialIcon} />
+        </span>
+        <div>
+          <p className="eyebrow">Goal history</p>
+          <h1>{goal.name}</h1>
+          <p className="muted">
+            Completed days and weekly progress for this goal.
+          </p>
+        </div>
+      </div>
+    </div>
   );
 }
 
 /** One goal: the history of its completed days. A goal that is gone or archived has no history. */
 export function GoalPage({
   goal,
-  ...props
+  initialMonth,
+  weekEndsOn,
+  onBack,
+  settings,
 }: Omit<GoalHistoryPageProps, "goal"> & { goal: Goal | undefined }) {
-  if (!goal) {
-    return (
-      <section className="page-section">
-        <button type="button" className="ghost-button" onClick={props.onBack}>
-          Back to goals
-        </button>
-        <p className="empty-inline">That goal is no longer available.</p>
-      </section>
-    );
-  }
-  return <GoalHistoryPage key={goal.id} goal={goal} {...props} />;
+  // The settings keep their place when the goal leaves the catalog. A delete
+  // or an archive merges that change while its request still runs. If the
+  // settings unmount then, their Logic still holds the navigation lock when
+  // the page goes back.
+  return (
+    <section
+      className={goal ? "page-section goal-detail-page" : "page-section"}
+    >
+      {goal ? (
+        <GoalIntro goal={goal} onBack={onBack} />
+      ) : (
+        <>
+          <button type="button" className="ghost-button" onClick={onBack}>
+            Back to goals
+          </button>
+          <p className="empty-inline">That goal is no longer available.</p>
+        </>
+      )}
+      {settings}
+      {goal && (
+        <GoalHistory
+          key={goal.id}
+          goal={goal}
+          initialMonth={initialMonth}
+          weekEndsOn={weekEndsOn}
+        />
+      )}
+    </section>
+  );
 }

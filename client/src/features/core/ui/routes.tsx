@@ -116,7 +116,7 @@ function ScrollToTop() {
 function JournalFrame() {
   const { state: auth } = useAuth();
   const { state } = useJournal();
-  const { logic: lock } = useNavigationLock();
+  const { logic: lock, state: lockState } = useNavigationLock();
   const { logic: pageNotice, state: noticeState } = usePageNotice();
   const { state: catalog } = useGlobalPlugin("catalog");
   const location = useLocation();
@@ -154,7 +154,7 @@ function JournalFrame() {
       }
       connection={state.connection}
       dayColor={dayColor}
-      locked={lock.locked}
+      locked={lockState.holds.length > 0}
       notice={view === "log" ? null : noticeState.notice}
       onOpen={(next) => {
         if (lock.canLeave()) {
