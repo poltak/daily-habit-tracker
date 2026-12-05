@@ -167,6 +167,7 @@ export class JournalLogic extends Logic<
   async loadJournal(): Promise<void> {
     this.setState({ connection: "checking", notice: null });
     const { catalog } = this.plugins;
+    const signal = this.signal;
     if (!(await catalog.load())) {
       this.setState({
         connection: this.offlineOrError(),
@@ -175,6 +176,9 @@ export class JournalLogic extends Logic<
             "Could not connect to your journal.",
         ),
       });
+      return;
+    }
+    if (signal.aborted) {
       return;
     }
     this.setState({ connection: "online" });

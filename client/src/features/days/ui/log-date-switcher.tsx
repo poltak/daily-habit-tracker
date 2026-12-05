@@ -13,7 +13,7 @@ export function LogDateSwitcher() {
     return null;
   }
   const loading = loadDayState === "running";
-  const latest = logic.isLatestDay();
+  const latest = selectedDate >= state.today;
   const move = (amount: number) =>
     void logic.chooseDate({ logicalDate: addDays(selectedDate, amount) });
   return (

@@ -1,4 +1,3 @@
-import { useMemo } from "react";
 import { useFrontendApp } from "../../core/ui/frontend-app-context.js";
 import { useLogic } from "../../core/logic/use-logic.js";
 import { MaterialIcon } from "../../core/ui/material-icon.js";
@@ -18,36 +17,28 @@ function formatDate(value: number): string {
 export function AccountSection() {
   const app = useFrontendApp();
   const auth = useAuth();
-  const passkeyDeps = useMemo(
-    () => ({
+  const { logic: passkeys, state: passkeyState } = useLogic({
+    LogicClass: PasskeysLogic,
+    deps: {
       storage: {},
       services: {
         passkeys: app.services.passkeys,
         dialogs: app.services.dialogs,
       },
-      api: { auth: app.api.auth },
+      api: app.api,
       navigationLockEvents: app.navigationLockEvents,
       pageNoticeEvents: app.pageNoticeEvents,
-    }),
-    [app],
-  );
-  const { logic: passkeys, state: passkeyState } = useLogic({
-    LogicClass: PasskeysLogic,
-    deps: passkeyDeps,
+    },
   });
-  const connectionDeps = useMemo(
-    () => ({
-      storage: {},
-      services: { dialogs: app.services.dialogs },
-      api: { auth: app.api.auth },
-      navigationLockEvents: app.navigationLockEvents,
-      pageNoticeEvents: app.pageNoticeEvents,
-    }),
-    [app],
-  );
   const { logic: connections, state: connectionState } = useLogic({
     LogicClass: ConnectionsLogic,
-    deps: connectionDeps,
+    deps: {
+      storage: {},
+      services: { dialogs: app.services.dialogs },
+      api: app.api,
+      navigationLockEvents: app.navigationLockEvents,
+      pageNoticeEvents: app.pageNoticeEvents,
+    },
   });
   const busy =
     passkeyState.addPasskeyState === "running" ||
@@ -55,14 +46,6 @@ export function AccountSection() {
     connectionState.removeConnectionState === "running" ||
     auth.state.signOutState === "running";
   const onlyPasskey = passkeyState.passkeys.length <= 1;
-
-  async function removePasskey({ id }: { id: string }) {
-    await passkeys.removePasskey({ id });
-    if (passkeys.state.removePasskeyState === "success") {
-      // The session of a removed passkey ends with it.
-      await auth.logic.refresh();
-    }
-  }
 
   const addingPasskey = passkeyState.addPasskeyState === "running";
   return (
@@ -106,7 +89,13 @@ export function AccountSection() {
                     : undefined
                 }
                 aria-label={`Remove passkey ${passkey.name}`}
-                onClick={() => void removePasskey({ id: passkey.id })}
+                onClick={() =>
+                  void passkeys.removePasskeyThen({
+                    id: passkey.id,
+                    // The session of a removed passkey ends with it.
+                    onRemoved: () => auth.logic.refresh(),
+                  })
+                }
               >
                 Remove
               </button>

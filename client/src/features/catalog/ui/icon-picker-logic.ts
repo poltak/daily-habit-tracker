@@ -18,6 +18,25 @@ export function iconLabel(name: string): string {
   return name.replaceAll("_", " ");
 }
 
+/** Every icon that the category and the search keep. */
+export function matchingIcons({
+  category,
+  query,
+}: {
+  category: string;
+  query: string;
+}): ActivityIconChoice[] {
+  const normalized = query.trim().toLowerCase();
+  return ACTIVITY_ICON_CHOICES.filter(
+    (choice) =>
+      (category === ALL_CATEGORIES || choice.category === category) &&
+      (!normalized ||
+        `${choice.name} ${iconLabel(choice.name)} ${choice.category}`
+          .toLowerCase()
+          .includes(normalized)),
+  );
+}
+
 interface IconPickerState {
   query: string;
   category: string;
@@ -55,15 +74,6 @@ export class IconPickerLogic extends Logic<
 
   /** Every icon that the category and the search keep. */
   matches(): ActivityIconChoice[] {
-    const { category, query } = this.state;
-    const normalized = query.trim().toLowerCase();
-    return ACTIVITY_ICON_CHOICES.filter(
-      (choice) =>
-        (category === ALL_CATEGORIES || choice.category === category) &&
-        (!normalized ||
-          `${choice.name} ${iconLabel(choice.name)} ${choice.category}`
-            .toLowerCase()
-            .includes(normalized)),
-    );
+    return matchingIcons(this.state);
   }
 }

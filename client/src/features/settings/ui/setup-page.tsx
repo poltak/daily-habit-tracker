@@ -2,7 +2,7 @@ import {
   WEEKDAY_NAMES,
   weekRangeLabel,
 } from "@app/common/features/settings/utils/week";
-import { useMemo, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { useLogic } from "../../core/logic/use-logic.js";
 import { useFrontendApp } from "../../core/ui/frontend-app-context.js";
 import { MaterialIcon } from "../../core/ui/material-icon.js";
@@ -48,19 +48,15 @@ interface SetupPageProps {
 export function SetupPage({ account, catalog }: SetupPageProps) {
   const app = useFrontendApp();
   const theme = useTheme();
-  const weekDeps = useMemo(
-    () => ({
-      storage: {},
-      services: {},
-      api: { settings: app.api.settings },
-      navigationLockEvents: app.navigationLockEvents,
-      pageNoticeEvents: app.pageNoticeEvents,
-    }),
-    [app],
-  );
   const { logic: week, state: weekState } = useLogic({
     LogicClass: WeekLogic,
-    deps: weekDeps,
+    deps: {
+      storage: {},
+      services: {},
+      api: app.api,
+      navigationLockEvents: app.navigationLockEvents,
+      pageNoticeEvents: app.pageNoticeEvents,
+    },
   });
   const weekBusy =
     weekState.loadState === "running" || weekState.saveState === "running";

@@ -59,13 +59,16 @@ export class ExportLogic extends Logic<
   async download(): Promise<void> {
     this.setState({ downloaded: false });
     await this.executeTask("export", async () => {
+      const signal = this.signal;
       const response = await this.deps.api.export.$get(undefined, {
-        init: { signal: this.signal },
+        init: { signal },
       });
       await requireApiSuccess(response);
+      const content = await response.blob();
+      signal.throwIfAborted();
       this.deps.services.downloads.save({
         filename: FILENAME,
-        content: await response.blob(),
+        content,
       });
     });
     this.setState({ downloaded: this.state.exportState === "success" });

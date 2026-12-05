@@ -103,7 +103,8 @@ export class PasskeysLogic extends Logic<
     this.setState({ notice: null });
     await this.executeTask("addPasskey", async () => {
       const { register } = this.deps.api.auth;
-      const init = { init: { signal: this.signal } };
+      const signal = this.signal;
+      const init = { init: { signal } };
       const started = await register.options.$post({ json: {} }, init);
       await requireApiSuccess(started);
       if (started.status !== 200) {
@@ -113,6 +114,7 @@ export class PasskeysLogic extends Logic<
         options,
         challengeId,
       }: { options: unknown; challengeId: string } = await started.json();
+      signal.throwIfAborted();
       let response;
       try {
         response = await this.deps.services.passkeys.register(
@@ -176,6 +178,20 @@ export class PasskeysLogic extends Logic<
       error: this.state.removePasskeyError,
       success: "Passkey removed.",
     });
+  }
+
+  /** Removes the passkey, then calls `onRemoved` when the removal succeeded. */
+  async removePasskeyThen({
+    id,
+    onRemoved,
+  }: {
+    id: string;
+    onRemoved: () => Promise<void>;
+  }): Promise<void> {
+    await this.removePasskey({ id });
+    if (this.state.removePasskeyState === "success") {
+      await onRemoved();
+    }
   }
 
   /** A task that is still running, because a second call returned early, shows nothing. */

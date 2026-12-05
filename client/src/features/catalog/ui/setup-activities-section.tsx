@@ -31,9 +31,9 @@ export function SetupActivitiesSection({
   });
   const { groupedActivities } = view;
   const query = state.activityQuery.trim();
-  const groupReordering = logic.isPending(reorderKey("group"));
-  const activityReordering = logic.isPending(reorderKey("activity"));
-  const creatingGroup = logic.isPending("create:group");
+  const groupReordering = state.pendingKeys.includes(reorderKey("group"));
+  const activityReordering = state.pendingKeys.includes(reorderKey("activity"));
+  const creatingGroup = state.pendingKeys.includes("create:group");
   const groupFormBusy = groupReordering || creatingGroup;
   const activeGroups = view.groups.filter((group) => !group.archived);
   const groupWord = view.activeGroupCount === 1 ? "group" : "groups";
@@ -61,8 +61,9 @@ export function SetupActivitiesSection({
         {groupedActivities.map((result, groupIndex) => {
           const { group } = result;
           const groupPending =
-            logic.isPending(actionKey({ kind: "group", id: group.id })) ||
-            groupReordering;
+            state.pendingKeys.includes(
+              actionKey({ kind: "group", id: group.id }),
+            ) || groupReordering;
           const updating = `Updating ${group.name}…`;
           return (
             <details
@@ -269,10 +270,11 @@ function ActivityRow({
   activeGroups,
   activityReordering,
 }: ActivityRowProps) {
-  const { logic } = useCatalogSetup();
+  const { logic, state } = useCatalogSetup();
   const pending =
-    logic.isPending(actionKey({ kind: "activity", id: activity.id })) ||
-    activityReordering;
+    state.pendingKeys.includes(
+      actionKey({ kind: "activity", id: activity.id }),
+    ) || activityReordering;
   const updating = `Updating ${activity.name}…`;
   const move = (direction: -1 | 1) =>
     void logic.move({

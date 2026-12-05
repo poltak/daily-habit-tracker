@@ -219,6 +219,7 @@ export class GoalSetupLogic extends Logic<
         ...this.draftOf(saved),
         notice: { kind: "success", text: "Goal updated." },
       });
+      // oxlint-disable-next-line architecture/logic-signal -- The server saved the goal, so the other pages must learn of it also after cleanup.
       this.deps.catalogEvents.emitDetached({ type: "catalogChanged" });
     } catch (error) {
       this.fail(`${failureMessage(error)} The goal was restored.`);
@@ -301,6 +302,7 @@ export class GoalSetupLogic extends Logic<
       return false;
     }
     this.setState({ action: null });
+    // oxlint-disable-next-line architecture/logic-signal -- The server saved the change, so the other pages must learn of it also after cleanup.
     this.deps.catalogEvents.emitDetached({
       type: "catalogChanged",
       notice: { target: this.deps.returnTo, text: notice(goal) },

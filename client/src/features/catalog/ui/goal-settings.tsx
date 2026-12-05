@@ -1,4 +1,3 @@
-import { useMemo } from "react";
 import { useLogic } from "../../core/logic/use-logic.js";
 import { useFrontendApp } from "../../core/ui/frontend-app-context.js";
 import type { NoticeTarget } from "../types.js";
@@ -16,20 +15,19 @@ interface GoalSettingsProps {
 /** The settings of one goal: name, repeat, activity, icon, archive and delete. The goal page shows them above its history. */
 export function GoalSettings({ goalId, returnTo, onClose }: GoalSettingsProps) {
   const app = useFrontendApp();
-  const deps = useMemo(
-    () => ({
+  const { logic, state } = useLogic({
+    LogicClass: GoalSetupLogic,
+    deps: {
       storage: {},
       services: { device: app.services.device, dialogs: app.services.dialogs },
-      api: { catalog: app.api.catalog },
+      api: app.api,
       catalogEvents: app.catalogEvents,
       navigationLockEvents: app.navigationLockEvents,
       pageNoticeEvents: app.pageNoticeEvents,
       goalId,
       returnTo,
-    }),
-    [app, goalId, returnTo],
-  );
-  const { logic, state } = useLogic({ LogicClass: GoalSetupLogic, deps });
+    },
+  });
   if (!state.goal) {
     return null;
   }

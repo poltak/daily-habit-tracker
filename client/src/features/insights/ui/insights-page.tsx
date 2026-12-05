@@ -1,4 +1,3 @@
-import { useMemo } from "react";
 import { useLogic } from "../../core/logic/use-logic.js";
 import { useFrontendApp } from "../../core/ui/frontend-app-context.js";
 import { MaterialIcon } from "../../core/ui/material-icon.js";
@@ -33,19 +32,17 @@ function EmptyCard({ hasHistory }: { hasHistory: boolean }) {
  */
 export function InsightsPage({ weekEndsOn }: { weekEndsOn: number }) {
   const app = useFrontendApp();
-  const deps = useMemo(
-    () => ({
+  const { logic, state } = useLogic({
+    LogicClass: InsightsLogic,
+    deps: {
       storage: {},
       services: { clock: app.services.clock },
-      api: { insights: app.api.insights },
-    }),
-    [app],
-  );
-  const { logic, state } = useLogic({ LogicClass: InsightsLogic, deps });
-  const { data } = state;
-  const period = logic.period();
+      api: app.api,
+    },
+    inputs: { weekEndsOn },
+  });
+  const { data, period, view } = state;
   const { validRange, days } = period;
-  const view = data && validRange ? logic.view({ weekEndsOn }) : null;
   return (
     <div className="page-section insights-page">
       <div className="page-intro insights-intro">

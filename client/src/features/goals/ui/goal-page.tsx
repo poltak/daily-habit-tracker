@@ -1,4 +1,4 @@
-import { useMemo, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import type { Goal } from "@app/common/features/catalog/types";
 import {
   formatLogicalDate,
@@ -40,18 +40,17 @@ function GoalHistoryPage({
   settings,
 }: GoalHistoryPageProps) {
   const app = useFrontendApp();
-  const deps = useMemo(
-    () => ({
+  const { logic, state } = useLogic({
+    LogicClass: GoalLogic,
+    deps: {
       storage: {},
       services: { clock: app.services.clock },
-      api: { goals: app.api.goals },
+      api: app.api,
       goalId: goal.id,
       initialMonth,
       pageNoticeEvents: app.pageNoticeEvents,
-    }),
-    [app, goal.id, initialMonth],
-  );
-  const { logic, state } = useLogic({ LogicClass: GoalLogic, deps });
+    },
+  });
   const { month, history } = state;
   const loading = state.loadHistoryState === "running";
   const days = new Map(history?.days.map((day) => [day.logicalDate, day]));

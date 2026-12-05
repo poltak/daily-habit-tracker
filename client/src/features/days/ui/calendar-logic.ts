@@ -12,8 +12,10 @@ import { PageNoticePlugin } from "../../core/ui/page-notice-plugin.js";
 
 type CalendarProps = FrontendLogicProps<never, "clock", "calendar"> &
   Pick<App, "pageNoticeEvents"> & {
-    /** The month to show first, as `YYYY-MM`. */
-    initialMonth: string;
+    initialInputs: {
+      /** The month to show first, as `YYYY-MM`. */
+      initialMonth: string;
+    };
   };
 
 interface CalendarState {
@@ -48,7 +50,9 @@ export class CalendarLogic extends Logic<
           }),
       },
       initialState: {
-        month: isMonth(deps.initialMonth) ? deps.initialMonth : currentMonth,
+        month: isMonth(deps.initialInputs.initialMonth)
+          ? deps.initialInputs.initialMonth
+          : currentMonth,
         days: [],
         currentMonth,
         loadMonthState: "pristine",

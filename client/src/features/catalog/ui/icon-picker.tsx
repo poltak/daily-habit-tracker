@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useRef } from "react";
 import { useLogic } from "../../core/logic/use-logic.js";
 import { MaterialIcon } from "../../core/ui/material-icon.js";
 import {
   ICON_CATEGORIES,
   IconPickerLogic,
   iconLabel,
+  matchingIcons,
 } from "./icon-picker-logic.js";
 
 interface IconPickerProps {
@@ -34,11 +35,14 @@ export function IconPicker({
   onSelect,
   onClose,
 }: IconPickerProps) {
-  const deps = useMemo(() => ({ storage: {}, services: {}, api: {} }), []);
-  const { logic, state } = useLogic({ LogicClass: IconPickerLogic, deps });
+  const { logic, state } = useLogic({
+    LogicClass: IconPickerLogic,
+    deps: { storage: {}, services: {}, api: {} },
+  });
   const dialogRef = useRef<HTMLDialogElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
 
+  // Effect: the browser dialog opens as a modal, and unmount returns the focus to the button that opened it.
   useEffect(() => {
     const dialog = dialogRef.current;
     const active = dialog?.ownerDocument.activeElement;
@@ -54,7 +58,10 @@ export function IconPicker({
     };
   }, []);
 
-  const choices = logic.matches();
+  const choices = matchingIcons({
+    category: state.category,
+    query: state.query,
+  });
   const shown = choices.slice(0, state.visibleLimit);
   const hasMore = choices.length > state.visibleLimit;
   return (

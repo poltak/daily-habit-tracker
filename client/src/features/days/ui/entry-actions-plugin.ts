@@ -68,6 +68,7 @@ export class EntryActionsPlugin extends LogicPlugin<
       }
       saved = (await response.json()).entry;
     });
+    // oxlint-disable-next-line architecture/logic-signal -- Without this call, the leave warning stays on after cleanup.
     this.deps.services.device.setLeaveWarning(false);
     return saved;
   }
@@ -91,6 +92,7 @@ export class EntryActionsPlugin extends LogicPlugin<
       );
       await requireApiSuccess(response);
     });
+    // oxlint-disable-next-line architecture/logic-signal -- Without this call, the leave warning stays on after cleanup.
     this.deps.services.device.setLeaveWarning(false);
     return this.state.deleteState === "success";
   }

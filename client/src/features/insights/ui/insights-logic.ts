@@ -10,7 +10,14 @@ import {
 import { createMemo } from "../utils/memo.js";
 import { describePeriod, type InsightsPeriod } from "../utils/period.js";
 
-type InsightsProps = FrontendLogicProps<never, "clock", "insights">;
+interface InsightsInputs {
+  /** A weekday number where 0 is Sunday. */
+  weekEndsOn: number;
+}
+
+type InsightsProps = FrontendLogicProps<never, "clock", "insights"> & {
+  initialInputs: InsightsInputs;
+};
 
 interface InsightsState {
   data: InsightsData | null;
@@ -22,6 +29,10 @@ interface InsightsState {
   preset: string;
   customStart: string;
   customEnd: string;
+  /** The days of the period that the owner picked. */
+  period: InsightsPeriod;
+  /** The five sections for the period. Null until the history loads, and for an invalid range. */
+  view: InsightsView | null;
 }
 
 /**
@@ -33,19 +44,28 @@ export class InsightsLogic extends Logic<InsightsProps, InsightsState> {
 
   constructor(deps: InsightsProps) {
     const { clock } = deps.services;
+    const today = logicalDateInTimeZone({
+      now: clock.now(),
+      timeZone: clock.timeZone(),
+    });
     super({
       deps,
       initialState: {
         data: null,
         loadState: "pristine",
         loadError: null,
-        today: logicalDateInTimeZone({
-          now: clock.now(),
-          timeZone: clock.timeZone(),
-        }),
+        today,
         preset: "all",
         customStart: "",
         customEnd: "",
+        period: describePeriod({
+          data: null,
+          today,
+          preset: "all",
+          customStart: "",
+          customEnd: "",
+        }),
+        view: null,
       },
     });
   }
@@ -66,6 +86,22 @@ export class InsightsLogic extends Logic<InsightsProps, InsightsState> {
         throw new Error("Could not read your insights. Please try again.");
       }
       this.setState({ data: await response.json() });
+      this.refreshDerived();
+    });
+  }
+
+  protected override onInputsChange(): void {
+    this.refreshDerived();
+  }
+
+  private refreshDerived(): void {
+    const period = this.period();
+    this.setState({
+      period,
+      view:
+        this.state.data && period.validRange
+          ? this.view({ weekEndsOn: this.currentInputs.weekEndsOn })
+          : null,
     });
   }
 
@@ -108,13 +144,16 @@ export class InsightsLogic extends Logic<InsightsProps, InsightsState> {
         ? { customStart: range.startDate, customEnd: range.endDate }
         : {}),
     });
+    this.refreshDerived();
   }
 
   setCustomStart({ value }: { value: string }): void {
     this.setState({ customStart: value });
+    this.refreshDerived();
   }
 
   setCustomEnd({ value }: { value: string }): void {
     this.setState({ customEnd: value });
+    this.refreshDerived();
   }
 }

@@ -18,7 +18,7 @@ function setupTest(params: LogicTestParams & { month?: string } = {}) {
     const today = todayOf(app);
     return new CalendarLogic({
       ...app.frontend,
-      initialMonth: month ?? today.slice(0, 7),
+      initialInputs: { initialMonth: month ?? today.slice(0, 7) },
     });
   });
 }

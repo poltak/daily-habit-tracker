@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, type FormEvent } from "react";
+import { useEffect, useRef } from "react";
 import { useLogic } from "../../core/logic/use-logic.js";
 import { useFrontendApp } from "../../core/ui/frontend-app-context.js";
 import { MaterialIcon } from "../../core/ui/material-icon.js";
@@ -20,31 +20,24 @@ export function AddActivityPage({
   onClose,
 }: AddActivityPageProps) {
   const app = useFrontendApp();
-  const deps = useMemo(
-    () => ({
+  const { logic, state } = useLogic({
+    LogicClass: AddActivityLogic,
+    deps: {
       storage: {},
       services: { device: app.services.device },
-      api: { catalog: app.api.catalog },
+      api: app.api,
       catalogEvents: app.catalogEvents,
       navigationLockEvents: app.navigationLockEvents,
       pageNoticeEvents: app.pageNoticeEvents,
       requestedGroupId,
       returnTo,
-    }),
-    [app, requestedGroupId, returnTo],
-  );
-  const { logic, state } = useLogic({ LogicClass: AddActivityLogic, deps });
+    },
+  });
   const nameRef = useRef<HTMLInputElement>(null);
+  // Effect: the name field of the DOM takes the focus when the page opens.
   useEffect(() => nameRef.current?.focus(), []);
   const activeGroups = state.groups.filter((group) => !group.archived);
   const locked = state.adding;
-
-  async function submit(event: FormEvent) {
-    event.preventDefault();
-    if (await logic.add()) {
-      onClose();
-    }
-  }
 
   return (
     <section className="page-section activity-create-page">
@@ -74,7 +67,10 @@ export function AddActivityPage({
       <form
         className="settings-card goal-config-card activity-create-card"
         aria-busy={locked}
-        onSubmit={(event) => void submit(event)}
+        onSubmit={(event) => {
+          event.preventDefault();
+          void logic.submit({ onAdded: onClose });
+        }}
       >
         <div className="section-heading">
           <div>

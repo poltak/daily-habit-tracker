@@ -23,6 +23,7 @@ function isServerPage(path: string): boolean {
 }
 
 function LoadServerPage({ path }: { path: string }) {
+  // Effect: the browser location loads the server page, which the router cannot open.
   useEffect(() => {
     // oxlint-disable-next-line no-restricted-globals -- The server draws this page, so the router cannot open it, and no Logic needs the load.
     window.location.replace(path);

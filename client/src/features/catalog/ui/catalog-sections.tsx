@@ -17,6 +17,7 @@ export function CatalogSections({
 }: CatalogSectionsProps) {
   const { logic, state } = useCatalogSetup();
   const mounts = useRef(0);
+  // Effect: the visit of the session-wide catalog Logic starts and ends with this mounted page, and unmount releases the notice.
   useEffect(() => {
     mounts.current += 1;
     logic.startVisit();
@@ -43,9 +44,9 @@ export function CatalogSections({
           subject={iconTarget.name}
           currentIcon={iconTarget.icon}
           isSaving={
-            logic.isPending(
+            state.pendingKeys.includes(
               actionKey({ kind: "activity", id: iconTarget.id }),
-            ) || logic.isPending(reorderKey("activity"))
+            ) || state.pendingKeys.includes(reorderKey("activity"))
           }
           onSelect={(icon) => void logic.chooseIcon({ icon })}
           onClose={() => logic.closeIconPicker()}

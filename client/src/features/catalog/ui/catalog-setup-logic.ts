@@ -373,6 +373,7 @@ export class CatalogSetupLogic extends Logic<
           this.show({ kind: "error", text: failureMessage(error) });
           return;
         }
+        // oxlint-disable-next-line architecture/logic-signal -- The server saved the change, so the other pages must learn of it also after cleanup.
         this.deps.catalogEvents.emitDetached({ type: "catalogChanged" });
         if (await this.load()) {
           this.show({ kind: "success", text: "Setup updated." });
@@ -423,6 +424,7 @@ export class CatalogSetupLogic extends Logic<
           this.show({ kind: "error", text: failureMessage(error) });
           return;
         }
+        // oxlint-disable-next-line architecture/logic-signal -- The server saved the change, so the other pages must learn of it also after cleanup.
         this.deps.catalogEvents.emitDetached({ type: "catalogChanged" });
         if (await this.load()) {
           this.show({ kind: "success", text: "Deleted." });
@@ -485,6 +487,7 @@ export class CatalogSetupLogic extends Logic<
           return;
         }
         reset();
+        // oxlint-disable-next-line architecture/logic-signal -- The server saved the change, so the other pages must learn of it also after cleanup.
         this.deps.catalogEvents.emitDetached({ type: "catalogChanged" });
         if (await this.load()) {
           this.show({ kind: "success", text: "Setup updated." });
@@ -544,6 +547,7 @@ export class CatalogSetupLogic extends Logic<
           this.show({ kind: "error", text: failureMessage(error) });
           return "patch-failed";
         }
+        // oxlint-disable-next-line architecture/logic-signal -- The server saved the change, so the other pages must learn of it also after cleanup.
         this.deps.catalogEvents.emitDetached({ type: "catalogChanged" });
         if (!(await this.load())) {
           this.show({

@@ -1,16 +1,10 @@
-import { createContext, useContext, useMemo, type ReactNode } from "react";
+import { createContext, useContext, type ReactNode } from "react";
 import { useLogic } from "../../core/logic/use-logic.js";
+import { useLogicState } from "../../core/logic/use-logic-state.js";
 import { useFrontendApp } from "../../core/ui/frontend-app-context.js";
 import { CatalogSetupLogic } from "./catalog-setup-logic.js";
 
-interface CatalogSetupContextValue {
-  logic: CatalogSetupLogic;
-  state: CatalogSetupLogic["state"];
-}
-
-const CatalogSetupContext = createContext<CatalogSetupContextValue | null>(
-  null,
-);
+const CatalogSetupContext = createContext<CatalogSetupLogic | null>(null);
 
 /**
  * Owns the Setup catalog for the whole session. A page that changes the
@@ -19,29 +13,28 @@ const CatalogSetupContext = createContext<CatalogSetupContextValue | null>(
  */
 export function CatalogSetupProvider({ children }: { children: ReactNode }) {
   const app = useFrontendApp();
-  const deps = useMemo(
-    () => ({
+  const { logic } = useLogic({
+    LogicClass: CatalogSetupLogic,
+    deps: {
       storage: {},
       services: { clock: app.services.clock, dialogs: app.services.dialogs },
-      api: { catalog: app.api.catalog },
+      api: app.api,
       catalogEvents: app.catalogEvents,
       navigationLockEvents: app.navigationLockEvents,
       pageNoticeEvents: app.pageNoticeEvents,
-    }),
-    [app],
-  );
-  const value = useLogic({ LogicClass: CatalogSetupLogic, deps });
+    },
+  });
   return (
-    <CatalogSetupContext.Provider value={value}>
+    <CatalogSetupContext.Provider value={logic}>
       {children}
     </CatalogSetupContext.Provider>
   );
 }
 
-export function useCatalogSetup(): CatalogSetupContextValue {
-  const value = useContext(CatalogSetupContext);
-  if (!value) {
+export function useCatalogSetup() {
+  const logic = useContext(CatalogSetupContext);
+  if (!logic) {
     throw new Error("useCatalogSetup must be used inside CatalogSetupProvider");
   }
-  return value;
+  return { logic, state: useLogicState(logic) };
 }

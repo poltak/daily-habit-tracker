@@ -30,8 +30,8 @@ export function SetupGoalsSection({ onConfigureGoal }: GoalsSectionProps) {
     overrides: state.overrides,
     query: "",
   });
-  const goalReordering = logic.isPending(reorderKey("goal"));
-  const creatingGoal = logic.isPending("create:goal");
+  const goalReordering = state.pendingKeys.includes(reorderKey("goal"));
+  const creatingGoal = state.pendingKeys.includes("create:goal");
   const goalFormBusy = goalReordering || creatingGoal;
   const activeCount = view.goals.filter((goal) => !goal.archived).length;
   return (
@@ -45,8 +45,9 @@ export function SetupGoalsSection({ onConfigureGoal }: GoalsSectionProps) {
       <div className="management-list">
         {view.goals.map((goal, index) => {
           const pending =
-            logic.isPending(actionKey({ kind: "goal", id: goal.id })) ||
-            goalReordering;
+            state.pendingKeys.includes(
+              actionKey({ kind: "goal", id: goal.id }),
+            ) || goalReordering;
           const updating = `Updating ${goal.name}…`;
           const activityName =
             view.activities.find((activity) => activity.id === goal.activityId)

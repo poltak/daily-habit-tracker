@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from "react";
+import { useEffect } from "react";
 import {
   Navigate,
   Outlet,
@@ -108,6 +108,7 @@ function subViewOfAddress({
 /** Scrolls to the top when it mounts. The frame gives it a new key for each page. */
 function ScrollToTop() {
   const { device } = useFrontendApp().services;
+  // Effect: the window scroll position goes to the top when the page mounts.
   useEffect(() => device.scrollToTop(), [device]);
   return null;
 }
@@ -127,7 +128,7 @@ function JournalFrame() {
     ? null
     : viewOfAddress({ pathname: location.pathname, search });
   const pageView = subView ?? view;
-  // Opening another page empties the message slot.
+  // Effect: the address of the router decides which page owns the message slot, so the slot empties when the page changes.
   useEffect(
     () => pageNotice.openView({ view: pageView }),
     [pageNotice, pageView],
@@ -209,26 +210,14 @@ function GoalRoute({
   weekEndsOn: number;
 }) {
   const { logic, state } = useJournal();
-  const { logic: lock } = useNavigationLock();
   const catalog = useLogicState(logic.plugins.catalog);
-  const location = useLocation();
-  const navigate = useNavigate();
   const [search] = useSearchParams();
+  // The page that opened the goal is one step back. A goal opened by its address has none.
+  const goBack = useGoBack("/");
   // The frame shows the loading shell until the first read of the catalog.
   if (!state.selectedDate) {
     return <JournalLoadingShell view="goal" />;
   }
-  const goBack = () => {
-    if (!lock.canLeave()) {
-      return;
-    }
-    // The page that opened the goal is one step back. A goal opened by its address has none.
-    if (location.key === "default") {
-      navigate("/", { replace: true });
-    } else {
-      navigate(-1);
-    }
-  };
   return (
     <>
       <CatalogReloadNotice />
@@ -259,19 +248,17 @@ function JournalViews() {
   const openedFromSetup = search.get("from") === "settings";
   const goBack = useGoBack(openedFromSetup ? "/?view=settings" : "/");
   const app = useFrontendApp();
-  const weekDeps = useMemo(
-    () => ({
+  // The calendar, the goal page and Insights group days into weeks that end on the stored day.
+  const weekEndsOn = useLogic({
+    LogicClass: WeekLogic,
+    deps: {
       storage: {},
       services: {},
-      api: { settings: app.api.settings },
+      api: app.api,
       navigationLockEvents: app.navigationLockEvents,
       pageNoticeEvents: app.pageNoticeEvents,
-    }),
-    [app],
-  );
-  // The calendar, the goal page and Insights group days into weeks that end on the stored day.
-  const weekEndsOn = useLogic({ LogicClass: WeekLogic, deps: weekDeps }).state
-    .weekEndsOn;
+    },
+  }).state.weekEndsOn;
   const subView = subViewOfAddress({ pathname: location.pathname, search });
   if (subView === "add-activity") {
     return (

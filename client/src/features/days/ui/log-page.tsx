@@ -1,4 +1,3 @@
-import { useMemo } from "react";
 import { formatLogicalDate } from "@app/common/features/core/utils/logical-date";
 import { useLogic } from "../../core/logic/use-logic.js";
 import { useLogicState } from "../../core/logic/use-logic-state.js";
@@ -41,13 +40,9 @@ function heading({
 /** The daily entry: the mood, the goals, the activities, and the status bar. */
 export function LogPage({ onOpenGoal, onAddActivity }: LogPageProps) {
   const app = useFrontendApp();
-  const scrollDeps = useMemo(
-    () => ({ storage: {}, services: { device: app.services.device }, api: {} }),
-    [app],
-  );
   const { logic: scrollTop, state: scrollState } = useLogic({
     LogicClass: ScrollTopLogic,
-    deps: scrollDeps,
+    deps: { storage: {}, services: { device: app.services.device }, api: {} },
   });
   const { logic, state } = useJournal();
   const catalog = useLogicState(logic.plugins.catalog);

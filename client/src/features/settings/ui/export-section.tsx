@@ -1,4 +1,3 @@
-import { useMemo } from "react";
 import { useLogic } from "../../core/logic/use-logic.js";
 import { useFrontendApp } from "../../core/ui/frontend-app-context.js";
 import { MaterialIcon } from "../../core/ui/material-icon.js";
@@ -7,17 +6,16 @@ import { ExportLogic } from "./export-logic.js";
 /** The button that downloads a copy of the journal. */
 export function ExportSection() {
   const app = useFrontendApp();
-  const deps = useMemo(
-    () => ({
+  const { logic, state } = useLogic({
+    LogicClass: ExportLogic,
+    deps: {
       storage: {},
       services: { downloads: app.services.downloads },
-      api: { export: app.api.export },
+      api: app.api,
       navigationLockEvents: app.navigationLockEvents,
       pageNoticeEvents: app.pageNoticeEvents,
-    }),
-    [app],
-  );
-  const { logic, state } = useLogic({ LogicClass: ExportLogic, deps });
+    },
+  });
   const busy = state.exportState === "running";
   return (
     <section className="settings-card export-card">

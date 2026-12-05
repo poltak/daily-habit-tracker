@@ -18,7 +18,10 @@ function setupTest(
   return setupLogicTest(rest, async (app) => {
     await app.backend.logic.catalog.read();
     await seed?.(app);
-    return new InsightsLogic(app.frontend);
+    return new InsightsLogic({
+      ...app.frontend,
+      initialInputs: { weekEndsOn: 0 },
+    });
   });
 }
 

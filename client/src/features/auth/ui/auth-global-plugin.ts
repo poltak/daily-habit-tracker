@@ -238,6 +238,7 @@ export class AuthGlobalPlugin extends LogicPlugin<
       await requireApiSuccess(response);
       // Before the state change, which unmounts the pages whose Logic
       // listens.
+      // oxlint-disable-next-line architecture/logic-signal -- The server ended the session, so the pages must learn of it also after cleanup.
       this.events.emitDetached({ type: "signedOut" });
       this.setState({ ...SIGNED_OUT, setupCode: "" });
     });

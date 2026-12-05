@@ -1,39 +1,34 @@
-import { createContext, useContext, useMemo, type ReactNode } from "react";
+import { createContext, useContext, type ReactNode } from "react";
 import { useLogic } from "../logic/use-logic.js";
+import { useLogicState } from "../logic/use-logic-state.js";
 import { useFrontendApp } from "./frontend-app-context.js";
 import { PageNoticeLogic } from "./page-notice-logic.js";
 
-interface PageNoticeContextValue {
-  logic: PageNoticeLogic;
-  state: PageNoticeLogic["state"];
-}
-
-const PageNoticeContext = createContext<PageNoticeContextValue | null>(null);
+const PageNoticeContext = createContext<PageNoticeLogic | null>(null);
 
 /** Owns the message slot above the pages, so the shell can show what a page sent. */
 export function PageNoticeProvider({ children }: { children: ReactNode }) {
   const app = useFrontendApp();
-  const deps = useMemo(
-    () => ({
+  const { logic } = useLogic({
+    LogicClass: PageNoticeLogic,
+    deps: {
       storage: {},
       services: {},
       api: {},
       pageNoticeEvents: app.pageNoticeEvents,
-    }),
-    [app],
-  );
-  const value = useLogic({ LogicClass: PageNoticeLogic, deps });
+    },
+  });
   return (
-    <PageNoticeContext.Provider value={value}>
+    <PageNoticeContext.Provider value={logic}>
       {children}
     </PageNoticeContext.Provider>
   );
 }
 
-export function usePageNotice(): PageNoticeContextValue {
-  const value = useContext(PageNoticeContext);
-  if (!value) {
+export function usePageNotice() {
+  const logic = useContext(PageNoticeContext);
+  if (!logic) {
     throw new Error("usePageNotice must be used inside PageNoticeProvider");
   }
-  return value;
+  return { logic, state: useLogicState(logic) };
 }

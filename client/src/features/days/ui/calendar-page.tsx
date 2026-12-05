@@ -1,4 +1,4 @@
-import { useMemo, type CSSProperties } from "react";
+import type { CSSProperties } from "react";
 import { useNavigate } from "react-router";
 import {
   formatLogicalDate,
@@ -47,18 +47,17 @@ export function CalendarPage({ weekEndsOn }: { weekEndsOn: number }) {
   const catalog = useLogicState(journal.logic.plugins.catalog);
   const navigate = useNavigate();
   const { selectedDate } = journal.state;
-  const deps = useMemo(
-    () => ({
+  const { logic, state } = useLogic({
+    LogicClass: CalendarLogic,
+    deps: {
       storage: {},
       services: { clock: app.services.clock },
-      api: { calendar: app.api.calendar },
+      api: app.api,
       pageNoticeEvents: app.pageNoticeEvents,
-      initialMonth: selectedDate.slice(0, 7),
-    }),
-    // oxlint-disable-next-line react/exhaustive-deps -- The month on show is the one of the open day at the moment the calendar opens.
-    [app],
-  );
-  const { logic, state } = useLogic({ LogicClass: CalendarLogic, deps });
+    },
+    // The month on show is the one of the open day at the moment the calendar opens.
+    initialInputs: { initialMonth: selectedDate.slice(0, 7) },
+  });
   const loading = state.loadMonthState === "running";
   const moods = new Map(catalog.moods.map((mood) => [mood.id, mood]));
   const entries = new Map(state.days.map((day) => [day.logicalDate, day]));

@@ -1,14 +1,10 @@
-import { createContext, useContext, useMemo, type ReactNode } from "react";
+import { createContext, useContext, type ReactNode } from "react";
 import { useLogic } from "../../core/logic/use-logic.js";
+import { useLogicState } from "../../core/logic/use-logic-state.js";
 import { useFrontendApp } from "../../core/ui/frontend-app-context.js";
 import { JournalLogic } from "./journal-logic.js";
 
-interface JournalContextValue {
-  logic: JournalLogic;
-  state: JournalLogic["state"];
-}
-
-const JournalContext = createContext<JournalContextValue | null>(null);
+const JournalContext = createContext<JournalLogic | null>(null);
 
 /**
  * Owns the log for the whole session, so that the open day and the search stay
@@ -16,8 +12,9 @@ const JournalContext = createContext<JournalContextValue | null>(null);
  */
 export function JournalProvider({ children }: { children: ReactNode }) {
   const app = useFrontendApp();
-  const deps = useMemo(
-    () => ({
+  const { logic } = useLogic({
+    LogicClass: JournalLogic,
+    deps: {
       storage: { days: app.storage.days },
       services: {
         clock: app.services.clock,
@@ -26,26 +23,19 @@ export function JournalProvider({ children }: { children: ReactNode }) {
         timers: app.services.timers,
         windowFocus: app.services.windowFocus,
       },
-      api: {
-        catalog: app.api.catalog,
-        entries: app.api.entries,
-        "day-selections": app.api["day-selections"],
-        "goal-completions": app.api["goal-completions"],
-      },
+      api: app.api,
       catalogEvents: app.catalogEvents,
-    }),
-    [app],
-  );
-  const value = useLogic({ LogicClass: JournalLogic, deps });
+    },
+  });
   return (
-    <JournalContext.Provider value={value}>{children}</JournalContext.Provider>
+    <JournalContext.Provider value={logic}>{children}</JournalContext.Provider>
   );
 }
 
-export function useJournal(): JournalContextValue {
-  const value = useContext(JournalContext);
-  if (!value) {
+export function useJournal() {
+  const logic = useContext(JournalContext);
+  if (!logic) {
     throw new Error("useJournal must be used inside JournalProvider");
   }
-  return value;
+  return { logic, state: useLogicState(logic) };
 }

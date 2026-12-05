@@ -47,14 +47,16 @@ export class CatalogReadPlugin extends LogicPlugin<
   /** True when the catalog is loaded. */
   async load(): Promise<boolean> {
     await this.executeTask("loadCatalog", async () => {
+      const signal = this.signal;
       const response = await this.deps.api.catalog.$get(undefined, {
-        init: { signal: this.signal },
+        init: { signal },
       });
       await requireApiSuccess(response);
       if (response.status !== 200) {
         throw new Error("Could not connect to your journal.");
       }
       const catalog = await response.json();
+      signal.throwIfAborted();
       this.setState({ ...catalog, catalogLoaded: true });
       this.deps.catalogEvents.emitDetached({
         type: "catalogRead",
