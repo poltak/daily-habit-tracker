@@ -2,7 +2,6 @@ import { LogicPlugin } from "@app/common/features/core/logic/logic-plugin";
 import { describe, expect, it } from "vitest";
 import { createReader } from "../logic/global-reader.js";
 import { setupLogicTest } from "../tests/full-application.js";
-import { TEST_OWNER_CREDENTIALS } from "../tests/test-owner.js";
 import { GlobalLogic } from "./global-logic.js";
 import { globalPluginFactories } from "./global-plugins.js";
 
@@ -54,12 +53,13 @@ describe("GlobalLogic tests", () => {
   });
 
   it("should reset the plugins when a user signs in after a sign-out", async () => {
-    const { logic } = await setupTest({ authenticated: false });
+    const { logic, frontend, owner } = await setupTest({
+      authenticated: false,
+    });
     const { auth } = logic.plugins;
     expect(readProbe(logic).resetCount).toEqual(0);
 
-    auth.setEmail(TEST_OWNER_CREDENTIALS.email);
-    auth.setPassword(TEST_OWNER_CREDENTIALS.password);
+    frontend.services.passkeys.useOwnerPasskey(owner.passkey);
     await auth.signIn();
 
     expect(auth.state.isSignedIn).toEqual(true);
