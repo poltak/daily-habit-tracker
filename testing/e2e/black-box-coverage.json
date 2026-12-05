@@ -1,22 +1,38 @@
 {
   "features": {
     "auth": {
-      "workflows": {
-        "sign-in-and-sign-out": {
-          "status": "covered",
-          "scenarios": [
-            "testing/e2e/scenarios/session.e2e.ts"
-          ]
-        }
-      }
+      "status": "unstable",
+      "issue": "daymark-rmd",
+      "note": "Old Playwright specs in client/src/features/auth/black-box-tests/ cover it until the port."
     },
-    "component-library": {
-      "status": "not-applicable",
-      "reason": "Internal developer component gallery."
+    "catalog": {
+      "status": "unstable",
+      "issue": "daymark-rmd",
+      "note": "Old Playwright specs in client/src/features/catalog/black-box-tests/ cover it until the port."
     },
     "core": {
       "status": "not-applicable",
       "reason": "Shared shell and infrastructure covered across feature workflows and build checks."
+    },
+    "days": {
+      "status": "unstable",
+      "issue": "daymark-rmd",
+      "note": "Old Playwright specs in client/src/features/days/black-box-tests/ cover it until the port."
+    },
+    "goals": {
+      "status": "unstable",
+      "issue": "daymark-rmd",
+      "note": "Old Playwright specs in client/src/features/goals/black-box-tests/ cover it until the port."
+    },
+    "insights": {
+      "status": "unstable",
+      "issue": "daymark-rmd",
+      "note": "Old Playwright specs in client/src/features/insights/black-box-tests/ cover it until the port."
+    },
+    "settings": {
+      "status": "unstable",
+      "issue": "daymark-rmd",
+      "note": "Old Playwright specs in client/src/features/settings/black-box-tests/ cover it until the port."
     }
   }
 }
