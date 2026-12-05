@@ -471,7 +471,6 @@ test("a run that skipped the browser job for a passed head uses the pass of an e
   assert.equal(refused.status, 1);
   assert.match(refused.output, /failed or blocked: .* is skipped/);
 
-  // A skipped browser job stays pending while `CI passed` has not finished yet.
   const skippedWhileRunning = {
     jobs: [
       ...skipped.jobs,
@@ -484,7 +483,6 @@ test("a run that skipped the browser job for a passed head uses the pass of an e
   assert.equal(pendingAggregate.status, 1);
   assert.match(pendingAggregate.output, /pending/);
 
-  // A skipped browser job counts when `CI passed` succeeded on that same run.
   const skippedWithAggregate = {
     jobs: [
       ...skipped.jobs,
