@@ -1,6 +1,10 @@
 import { Hono } from "hono";
 import { z } from "zod";
 import { isWeekday } from "@app/common/features/settings/utils/week";
+import {
+  respondWithChanges,
+  returnsChanges,
+} from "../../core/handlers/change-envelope.js";
 import { validator } from "../../core/handlers/validator.js";
 import type { BackendLogic } from "../../core/types.js";
 
@@ -33,14 +37,15 @@ export function createSettingsHandlers({ logic }: SettingsHandlerProps) {
     .get("/", async (context) =>
       context.json({ settings: await logic.settings.read() }, 200),
     )
-    .patch("/", validator("json", patchSchema), async (context) =>
-      context.json(
-        {
-          settings: await logic.settings.update({
-            patch: context.req.valid("json"),
-          }),
-        },
-        200,
-      ),
+    .patch(
+      "/",
+      returnsChanges,
+      validator("json", patchSchema),
+      async (context) => {
+        const settings = await logic.settings.update({
+          patch: context.req.valid("json"),
+        });
+        return respondWithChanges(context, { settings }, { settings });
+      },
     );
 }

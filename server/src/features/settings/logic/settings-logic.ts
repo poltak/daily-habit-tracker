@@ -3,14 +3,11 @@ import {
   isWeekday,
 } from "@app/common/features/settings/utils/week";
 import { Logic } from "@app/common/features/core/logic/logic";
+import type { Settings } from "@app/common/features/settings/types";
 import type { BackendLogicProps } from "../../core/logic/types.js";
 import type { AppSettingRow } from "../storage/types.js";
 
 type SettingsProps = BackendLogicProps<"settings", "clock">;
-
-interface Settings {
-  weekEndsOn: number;
-}
 
 export class SettingsLogic extends Logic<SettingsProps, Record<string, never>> {
   constructor(deps: SettingsProps) {

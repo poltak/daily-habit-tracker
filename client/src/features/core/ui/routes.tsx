@@ -1,3 +1,4 @@
+import { DEFAULT_WEEK_ENDS_ON } from "@app/common/features/settings/utils/week";
 import { useEffect } from "react";
 import {
   Navigate,
@@ -28,9 +29,7 @@ import { LogPage } from "../../days/ui/log-page.js";
 import { InsightsPage } from "../../insights/ui/insights-page.js";
 import { ThemeProvider } from "../../settings/ui/settings-context.js";
 import { SetupPage } from "../../settings/ui/setup-page.js";
-import { WeekLogic } from "../../settings/ui/week-logic.js";
-import { useLogic } from "../logic/use-logic.js";
-import { useGlobalPlugin } from "./global-logic-provider.js";
+import { useGlobalPlugin, useGlobalReader } from "./global-logic-provider.js";
 import { AppShell, type NavView, type ShellView } from "./app-shell.js";
 import { useFrontendApp } from "./frontend-app-context.js";
 import { ErrorBoundary } from "./error-boundary.js";
@@ -247,18 +246,16 @@ function JournalViews() {
   const [search] = useSearchParams();
   const openedFromSetup = search.get("from") === "settings";
   const goBack = useGoBack(openedFromSetup ? "/?view=settings" : "/");
-  const app = useFrontendApp();
   // The calendar, the goal page and Insights group days into weeks that end on the stored day.
-  const weekEndsOn = useLogic({
-    LogicClass: WeekLogic,
-    deps: {
-      storage: {},
-      services: {},
-      api: app.api,
-      navigationLockEvents: app.navigationLockEvents,
-      pageNoticeEvents: app.pageNoticeEvents,
-    },
-  }).state.weekEndsOn;
+  const { state: settings } = useGlobalPlugin("settings");
+  const settingsReader = useGlobalReader("settings");
+  // Effect: the pages read the week end from the settings of the app, and a read of the backend fills it.
+  useEffect(() => {
+    const release = settingsReader.holdSettings();
+    void settingsReader.ensureSettings();
+    return release;
+  }, [settingsReader]);
+  const weekEndsOn = settings.weekEndsOn ?? DEFAULT_WEEK_ENDS_ON;
   const subView = subViewOfAddress({ pathname: location.pathname, search });
   if (subView === "add-activity") {
     return (

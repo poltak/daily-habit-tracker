@@ -5,6 +5,7 @@ import { AddActivityLogic } from "../../catalog/ui/add-activity-logic.js";
 import { CatalogSetupLogic } from "../../catalog/ui/catalog-setup-logic.js";
 import { GoalSetupLogic } from "../../catalog/ui/goal-setup-logic.js";
 import { ExportLogic } from "../../settings/ui/export-logic.js";
+import { withSettingsReader } from "../../settings/ui/settings-test-helpers.js";
 import { WeekLogic } from "../../settings/ui/week-logic.js";
 import {
   setupLogicTest,
@@ -155,7 +156,7 @@ describe("NavigationLockLogic", () => {
   it("should keep the owner on Setup while the week is saved", async () => {
     const app = await setupTest();
     const { logic: lock, transport, backend } = app;
-    const week = new WeekLogic(app.frontend);
+    const week = new WeekLogic(await withSettingsReader(app));
     await week.initialize();
     expectUnlocked({ lock, app });
     const held = transport.holdNextRequest();

@@ -3,6 +3,7 @@ import type {
   ActivityGroup,
   Goal,
 } from "@app/common/features/catalog/types";
+import type { Settings } from "@app/common/features/settings/types";
 import type { EntityChanges } from "@app/common/features/core/utils/change-envelope";
 
 /**
@@ -13,4 +14,6 @@ export interface ApiChanges {
   activityGroups?: EntityChanges<ActivityGroup>;
   activities?: EntityChanges<Activity>;
   goals?: EntityChanges<Goal>;
+  /** The whole record after the write. Settings has one record and no ID. */
+  settings?: Settings;
 }

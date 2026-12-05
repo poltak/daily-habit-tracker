@@ -3,21 +3,19 @@ import {
   DEFAULT_WEEK_ENDS_ON,
   weekRangeLabel,
 } from "@app/common/features/settings/utils/week";
-import { requireApiSuccess } from "../../api/client/api-client.js";
 import { failureMessage } from "../../core/logic/failure-message.js";
 import type { FrontendLogicProps } from "../../core/logic/types.js";
+import type { SettingsReader } from "../types.js";
 import type { App } from "../../core/types.js";
 import { LeaveLockPlugin } from "../../core/ui/leave-lock-plugin.js";
 import { PageNoticePlugin } from "../../core/ui/page-notice-plugin.js";
 
-type WeekProps = FrontendLogicProps<never, never, "settings"> &
-  Pick<App, "navigationLockEvents" | "pageNoticeEvents">;
+type WeekProps = FrontendLogicProps &
+  Pick<App, "navigationLockEvents" | "pageNoticeEvents"> & {
+    settings: SettingsReader;
+  };
 
 interface WeekState {
-  /** The day that the week ends on. It is the default until the saved value is read. */
-  weekEndsOn: number;
-  loadState: TaskState;
-  loadError: string | null;
   saveState: TaskState;
   saveError: string | null;
 }
@@ -44,9 +42,6 @@ export class WeekLogic extends Logic<
           }),
       },
       initialState: {
-        weekEndsOn: DEFAULT_WEEK_ENDS_ON,
-        loadState: "pristine",
-        loadError: null,
         saveState: "pristine",
         saveError: null,
       },
@@ -61,21 +56,14 @@ export class WeekLogic extends Logic<
         }),
       ),
     );
-    await this.executeTask("load", async () => {
-      const response = await this.deps.api.settings.$get(undefined, {
-        init: { signal: this.signal },
-      });
-      await requireApiSuccess(response);
-      if (response.status !== 200) {
-        throw new Error("Unexpected settings response");
-      }
-      this.setState({
-        weekEndsOn: (await response.json()).settings.weekEndsOn,
-      });
-    });
-    if (this.state.loadError) {
+    const { settings } = this.deps;
+    this.registerCleanup(settings.holdSettings());
+    // The form starts from the newest saved value.
+    await settings.refreshSettings();
+    const { loadSettingsError } = settings.state;
+    if (loadSettingsError) {
       this.plugins.pageNotice.show({
-        notice: { kind: "error", text: this.state.loadError },
+        notice: { kind: "error", text: loadSettingsError },
       });
     }
   }
@@ -84,17 +72,7 @@ export class WeekLogic extends Logic<
   async changeWeekEnd({ weekEndsOn }: { weekEndsOn: number }): Promise<void> {
     await this.executeTask("save", async () => {
       try {
-        const response = await this.deps.api.settings.$patch(
-          { json: { weekEndsOn } },
-          { init: { signal: this.signal } },
-        );
-        await requireApiSuccess(response);
-        if (response.status !== 200) {
-          throw new Error("Unexpected settings response");
-        }
-        this.setState({
-          weekEndsOn: (await response.json()).settings.weekEndsOn,
-        });
+        await this.deps.settings.saveWeekEnd({ weekEndsOn });
       } catch (error) {
         throw new Error(failureMessage(error), { cause: error });
       }
@@ -104,7 +82,9 @@ export class WeekLogic extends Logic<
       this.plugins.pageNotice.show({
         notice: {
           kind: "success",
-          text: `Weeks now run ${weekRangeLabel(this.state.weekEndsOn)}.`,
+          text: `Weeks now run ${weekRangeLabel(
+            this.deps.settings.state.weekEndsOn ?? DEFAULT_WEEK_ENDS_ON,
+          )}.`,
         },
       });
     } else if (this.state.saveError) {

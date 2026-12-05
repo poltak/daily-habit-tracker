@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { AddActivityLogic } from "../../catalog/ui/add-activity-logic.js";
 import { CatalogSetupLogic } from "../../catalog/ui/catalog-setup-logic.js";
 import { ExportLogic } from "../../settings/ui/export-logic.js";
+import { withSettingsReader } from "../../settings/ui/settings-test-helpers.js";
 import { WeekLogic } from "../../settings/ui/week-logic.js";
 import { setupLogicTest } from "../tests/full-application.js";
 import { NavigationLockLogic } from "./navigation-lock-logic.js";
@@ -24,7 +25,7 @@ function setupTest() {
 type App = Awaited<ReturnType<typeof setupTest>>;
 
 async function newWeek(app: App) {
-  const week = new WeekLogic(app.frontend);
+  const week = new WeekLogic(await withSettingsReader(app));
   await week.initialize();
   return week;
 }

@@ -1,9 +1,11 @@
 import {
+  DEFAULT_WEEK_ENDS_ON,
   WEEKDAY_NAMES,
   weekRangeLabel,
 } from "@app/common/features/settings/utils/week";
 import type { ReactNode } from "react";
 import { useLogic } from "../../core/logic/use-logic.js";
+import { useGlobalPlugin } from "../../core/ui/global-logic-provider.js";
 import { useFrontendApp } from "../../core/ui/frontend-app-context.js";
 import { MaterialIcon } from "../../core/ui/material-icon.js";
 import type { ThemePreference } from "../utils/theme.js";
@@ -48,6 +50,8 @@ interface SetupPageProps {
 export function SetupPage({ account, catalog }: SetupPageProps) {
   const app = useFrontendApp();
   const theme = useTheme();
+  const settings = useGlobalPlugin("settings");
+  const weekEndsOn = settings.state.weekEndsOn ?? DEFAULT_WEEK_ENDS_ON;
   const { logic: week, state: weekState } = useLogic({
     LogicClass: WeekLogic,
     deps: {
@@ -56,10 +60,12 @@ export function SetupPage({ account, catalog }: SetupPageProps) {
       api: app.api,
       navigationLockEvents: app.navigationLockEvents,
       pageNoticeEvents: app.pageNoticeEvents,
+      settings: settings.logic.reader,
     },
   });
   const weekBusy =
-    weekState.loadState === "running" || weekState.saveState === "running";
+    settings.state.loadSettingsState === "running" ||
+    weekState.saveState === "running";
 
   return (
     <section className="page-section settings-page">
@@ -132,14 +138,14 @@ export function SetupPage({ account, catalog }: SetupPageProps) {
             <p className="eyebrow">Week</p>
             <h2>Choose when your week ends</h2>
             <p className="muted small-copy">
-              {`Weekly goal results, weekly insights, and calendars run ${weekRangeLabel(weekState.weekEndsOn)}. This applies on every device.`}
+              {`Weekly goal results, weekly insights, and calendars run ${weekRangeLabel(weekEndsOn)}. This applies on every device.`}
             </p>
           </div>
         </div>
         <label className="goal-config-field week-end-field">
           <span>Week ends on</span>
           <select
-            value={String(weekState.weekEndsOn)}
+            value={String(weekEndsOn)}
             disabled={weekBusy}
             onChange={(event) =>
               void week.changeWeekEnd({
