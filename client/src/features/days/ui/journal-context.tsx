@@ -2,6 +2,7 @@ import { createContext, useContext, type ReactNode } from "react";
 import { useLogic } from "../../core/logic/use-logic.js";
 import { useLogicState } from "../../core/logic/use-logic-state.js";
 import { useFrontendApp } from "../../core/ui/frontend-app-context.js";
+import { useGlobalReader } from "../../core/ui/global-logic-provider.js";
 import { JournalLogic } from "./journal-logic.js";
 
 const JournalContext = createContext<JournalLogic | null>(null);
@@ -12,6 +13,7 @@ const JournalContext = createContext<JournalLogic | null>(null);
  */
 export function JournalProvider({ children }: { children: ReactNode }) {
   const app = useFrontendApp();
+  const catalog = useGlobalReader("catalog");
   const { logic } = useLogic({
     LogicClass: JournalLogic,
     deps: {
@@ -25,6 +27,7 @@ export function JournalProvider({ children }: { children: ReactNode }) {
       },
       api: app.api,
       catalogEvents: app.catalogEvents,
+      catalog,
     },
   });
   return (

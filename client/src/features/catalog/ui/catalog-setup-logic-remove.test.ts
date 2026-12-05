@@ -1,3 +1,4 @@
+import { withCatalogReader } from "./catalog-test-helpers.js";
 import { describe, expect, it } from "vitest";
 import { setupLogicTest } from "../../core/tests/full-application.js";
 import { CatalogSetupLogic } from "./catalog-setup-logic.js";
@@ -5,7 +6,7 @@ import { CatalogSetupLogic } from "./catalog-setup-logic.js";
 function setupTest() {
   return setupLogicTest({}, async (app) => {
     await app.backend.logic.catalog.read();
-    return new CatalogSetupLogic(app.frontend);
+    return new CatalogSetupLogic(await withCatalogReader(app));
   });
 }
 
@@ -111,7 +112,7 @@ describe("CatalogSetupLogic deleting", () => {
     expect(frontend.services.dialogs.questions).toEqual([]);
   });
 
-  it("should say that the refresh failed when the item was deleted", async () => {
+  it("should show the item as deleted when the connection ends after the answer", async () => {
     const { logic, transport } = await setupTest();
     await logic.load();
     const held = transport.holdNextResponse();
@@ -126,8 +127,7 @@ describe("CatalogSetupLogic deleting", () => {
     held.release();
     await removing;
 
-    expect(logic.state.notice?.text).toContain(
-      "Deleted, but setup refresh failed; refresh the page.",
-    );
+    expect(logic.state.notice).toEqual({ kind: "success", text: "Deleted." });
+    expect(logic.state.goals.map((goal) => goal.id)).toEqual(["goal-move"]);
   });
 });

@@ -2,6 +2,7 @@ import { createContext, useContext, type ReactNode } from "react";
 import { useLogic } from "../../core/logic/use-logic.js";
 import { useLogicState } from "../../core/logic/use-logic-state.js";
 import { useFrontendApp } from "../../core/ui/frontend-app-context.js";
+import { useGlobalReader } from "../../core/ui/global-logic-provider.js";
 import { CatalogSetupLogic } from "./catalog-setup-logic.js";
 
 const CatalogSetupContext = createContext<CatalogSetupLogic | null>(null);
@@ -13,6 +14,7 @@ const CatalogSetupContext = createContext<CatalogSetupLogic | null>(null);
  */
 export function CatalogSetupProvider({ children }: { children: ReactNode }) {
   const app = useFrontendApp();
+  const catalog = useGlobalReader("catalog");
   const { logic } = useLogic({
     LogicClass: CatalogSetupLogic,
     deps: {
@@ -20,6 +22,7 @@ export function CatalogSetupProvider({ children }: { children: ReactNode }) {
       services: { clock: app.services.clock, dialogs: app.services.dialogs },
       api: app.api,
       catalogEvents: app.catalogEvents,
+      catalog,
       navigationLockEvents: app.navigationLockEvents,
       pageNoticeEvents: app.pageNoticeEvents,
     },

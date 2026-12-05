@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { useLogic } from "../../core/logic/use-logic.js";
 import { useFrontendApp } from "../../core/ui/frontend-app-context.js";
+import { useGlobalReader } from "../../core/ui/global-logic-provider.js";
 import { MaterialIcon } from "../../core/ui/material-icon.js";
 import type { NoticeTarget } from "../types.js";
 import { AddActivityLogic } from "./add-activity-logic.js";
@@ -20,6 +21,7 @@ export function AddActivityPage({
   onClose,
 }: AddActivityPageProps) {
   const app = useFrontendApp();
+  const catalog = useGlobalReader("catalog");
   const { logic, state } = useLogic({
     LogicClass: AddActivityLogic,
     deps: {
@@ -27,6 +29,7 @@ export function AddActivityPage({
       services: { device: app.services.device },
       api: app.api,
       catalogEvents: app.catalogEvents,
+      catalog,
       navigationLockEvents: app.navigationLockEvents,
       pageNoticeEvents: app.pageNoticeEvents,
       requestedGroupId,

@@ -1,3 +1,4 @@
+import { withCatalogReader } from "../../catalog/ui/catalog-test-helpers.js";
 import { describe, expect, it } from "vitest";
 import {
   setupLogicTest,
@@ -12,7 +13,7 @@ import { daysAgo, seedCatalog, todayOf } from "./journal-test-helpers.js";
 function setupTest(params: LogicTestParams = {}) {
   return setupLogicTest(params, async (app) => {
     await seedCatalog(app);
-    return new JournalLogic(app.frontend);
+    return new JournalLogic(await withCatalogReader(app));
   });
 }
 

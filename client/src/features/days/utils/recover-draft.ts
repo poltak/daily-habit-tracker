@@ -16,7 +16,7 @@ export function recoverDraft({
   storage: DaysStorage;
   logicalDate: string;
   state: DayState;
-  catalog: { knownActivityIds(): Set<string>; knownGoalIds(): Set<string> };
+  catalog: { activities: { id: string }[]; goals: { id: string }[] };
 }) {
   const stored = storage.readDraft({ logicalDate });
   const matches =
@@ -33,8 +33,8 @@ export function recoverDraft({
     restored: opened.restored,
     draft: withKnownCatalog({
       record: opened.draft,
-      activityIds: catalog.knownActivityIds(),
-      goalIds: catalog.knownGoalIds(),
+      activityIds: new Set(catalog.activities.map(({ id }) => id)),
+      goalIds: new Set(catalog.goals.map(({ id }) => id)),
     }),
   };
 }

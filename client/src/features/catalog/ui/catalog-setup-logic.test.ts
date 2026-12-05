@@ -1,17 +1,28 @@
+import { withCatalogReader } from "./catalog-test-helpers.js";
 import { describe, expect, it } from "vitest";
 import {
   setupLogicTest,
   type LogicTestParams,
 } from "../../core/tests/full-application.js";
 import type { CatalogEvent } from "../types.js";
-import { CatalogReadPlugin } from "../../days/ui/catalog-read-plugin.js";
 import { CatalogSetupLogic } from "./catalog-setup-logic.js";
 
 function setupTest(params: LogicTestParams = {}) {
   return setupLogicTest(params, async (app) => {
     await app.backend.logic.catalog.read();
-    return new CatalogSetupLogic(app.frontend);
+    return new CatalogSetupLogic(await withCatalogReader(app));
   });
+}
+
+function countCatalogReads({
+  backend,
+}: Pick<Awaited<ReturnType<typeof setupTest>>, "backend">) {
+  return backend.services.logger.entries.filter(
+    ({ message, fields }) =>
+      message === "Request handled" &&
+      fields?.["method"] === "GET" &&
+      fields["path"] === "/api/catalog",
+  ).length;
 }
 
 function recordEvents(app: Awaited<ReturnType<typeof setupTest>>) {
@@ -34,14 +45,12 @@ describe("CatalogSetupLogic loading", () => {
     expect(logic.state.loadCatalogState).toEqual("success");
   });
 
-  it("should show the catalog that the log read, before its own read ends", async () => {
+  it("should show the catalog that the log loaded, before its own read ends", async () => {
     const app = await setupTest();
-    const { logic, transport } = app;
-    const log = new CatalogReadPlugin(app.frontend);
-    await log.initialize();
+    const { global, logic, transport } = app;
     expect(logic.state.groups).toEqual([]);
 
-    await log.load();
+    await global.plugins.catalog.reader.ensureCatalog();
 
     expect(logic.state.groups).toHaveLength(5);
     expect(logic.state.activities).toHaveLength(12);
@@ -185,22 +194,17 @@ describe("CatalogSetupLogic adding a group", () => {
     ).toHaveLength(6);
   });
 
-  it("should say that the refresh failed when the group was added", async () => {
-    const { logic, transport } = await setupTest();
+  it("should show the new group from the change of the write, with no second read", async () => {
+    const app = await setupTest();
+    const { logic } = app;
+    await logic.load();
+    expect(countCatalogReads(app)).toEqual(1);
     logic.setNewGroupName({ name: "Travel" });
-    const held = transport.holdNextResponse();
 
-    const added = logic.createGroup();
-    await held.reached;
-    transport.goOffline();
-    held.release();
-    await added;
+    await logic.createGroup();
 
-    expect(logic.state.notice?.kind).toEqual("error");
-    expect(logic.state.notice?.text).toContain(
-      "Created, but refresh failed; refresh the page before retrying.",
-    );
-    expect(logic.state.newGroupName).toEqual("");
+    expect(logic.state.groups.at(-1)?.name).toEqual("Travel");
+    expect(countCatalogReads(app)).toEqual(1);
   });
 });
 

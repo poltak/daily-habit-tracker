@@ -1,3 +1,4 @@
+import { withCatalogReader } from "../../catalog/ui/catalog-test-helpers.js";
 import { describe, expect, it } from "vitest";
 import {
   setupLogicTest,
@@ -17,15 +18,15 @@ import {
 function setupTest(params: LogicTestParams = {}) {
   return setupLogicTest(params, async (app) => {
     await seedCatalog(app);
-    return new JournalLogic(app.frontend);
+    return new JournalLogic(await withCatalogReader(app));
   });
 }
 
 describe("JournalLogic opening the journal", () => {
   it("should add the starting catalog to a new journal, and open today", async () => {
-    const { backend, frontend, logic } = await setupLogicTest(
+    const { backend, frontend, global, logic } = await setupLogicTest(
       { skipInitialization: true },
-      (app) => new JournalLogic(app.frontend),
+      async (app) => new JournalLogic(await withCatalogReader(app)),
     );
     expect(logic.state.selectedDate).toEqual("");
     expect(logic.state.connection).toEqual("checking");
@@ -36,7 +37,7 @@ describe("JournalLogic opening the journal", () => {
     const initializeP = logic.initialize();
     await initializeP;
 
-    const { catalog } = logic.plugins;
+    const catalog = global.plugins.catalog;
     expect(catalog.state.moods.map(({ name }) => name)).toEqual([
       "Rad",
       "Good",
@@ -78,7 +79,7 @@ describe("JournalLogic opening the journal", () => {
   });
 
   it("should say so when the journal cannot be reached, and open it after a retry", async () => {
-    const { frontend, logic, transport } = await setupTest({
+    const { frontend, global, logic, transport } = await setupTest({
       skipInitialization: true,
     });
     transport.goOffline();
@@ -86,7 +87,7 @@ describe("JournalLogic opening the journal", () => {
 
     await logic.initialize();
 
-    expect(logic.plugins.catalog.state.loadCatalogState).toEqual("error");
+    expect(global.plugins.catalog.state.loadCatalogState).toEqual("error");
     expect(logic.state.connection).toEqual("offline");
     expect(logic.state.notice).toEqual({
       kind: "error",
@@ -100,7 +101,7 @@ describe("JournalLogic opening the journal", () => {
     expect(logic.state.connection).toEqual("checking");
     await retryP;
 
-    expect(logic.plugins.catalog.state.loadCatalogState).toEqual("success");
+    expect(global.plugins.catalog.state.loadCatalogState).toEqual("success");
     expect(logic.state.loadedDate).not.toEqual("");
     expect(logic.state.connection).toEqual("online");
   });

@@ -1,3 +1,4 @@
+import { withCatalogReader } from "../../catalog/ui/catalog-test-helpers.js";
 import { describe, expect, it } from "vitest";
 import { AddActivityLogic } from "../../catalog/ui/add-activity-logic.js";
 import { CatalogSetupLogic } from "../../catalog/ui/catalog-setup-logic.js";
@@ -76,11 +77,11 @@ describe("PageNoticeLogic", () => {
 
   it("should keep a message that is for the page that opens next, and drop it for another page", async () => {
     const app = await setupTest();
-    const { logic, frontend } = app;
-    const setup = new CatalogSetupLogic(frontend);
+    const { logic } = app;
+    const setup = new CatalogSetupLogic(await withCatalogReader(app));
     await setup.initialize();
     const form = new AddActivityLogic({
-      ...frontend,
+      ...(await withCatalogReader(app)),
       requestedGroupId: "group-health",
       returnTo: "settings",
     });
@@ -105,11 +106,11 @@ describe("PageNoticeLogic", () => {
 
   it("should drop a message for the page that opens next when another page opens", async () => {
     const app = await setupTest();
-    const { logic, frontend } = app;
-    const setup = new CatalogSetupLogic(frontend);
+    const { logic } = app;
+    const setup = new CatalogSetupLogic(await withCatalogReader(app));
     await setup.initialize();
     const form = new AddActivityLogic({
-      ...frontend,
+      ...(await withCatalogReader(app)),
       requestedGroupId: "group-health",
       returnTo: "settings",
     });

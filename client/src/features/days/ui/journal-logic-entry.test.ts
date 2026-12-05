@@ -1,3 +1,4 @@
+import { withCatalogReader } from "../../catalog/ui/catalog-test-helpers.js";
 import { describe, expect, it } from "vitest";
 import {
   setupLogicTest,
@@ -13,7 +14,7 @@ import {
 function setupTest(params: LogicTestParams = {}) {
   return setupLogicTest(params, async (app) => {
     await seedCatalog(app);
-    return new JournalLogic(app.frontend);
+    return new JournalLogic(await withCatalogReader(app));
   });
 }
 
@@ -120,7 +121,10 @@ describe("JournalLogic auto-saving on mood selection", () => {
   it("should keep both taps succeeding when two devices pick a mood on an unsaved day at the same time", async () => {
     const app = await setupTest({ skipInitialization: true });
     const { backend, frontend, logic } = app;
-    const second = new JournalLogic(frontend);
+    const second = new JournalLogic({
+      ...frontend,
+      catalog: app.global.plugins.catalog.reader,
+    });
     await logic.initialize();
     await second.initialize();
 

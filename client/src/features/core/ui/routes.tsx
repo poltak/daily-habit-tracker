@@ -30,7 +30,7 @@ import { ThemeProvider } from "../../settings/ui/settings-context.js";
 import { SetupPage } from "../../settings/ui/setup-page.js";
 import { WeekLogic } from "../../settings/ui/week-logic.js";
 import { useLogic } from "../logic/use-logic.js";
-import { useLogicState } from "../logic/use-logic-state.js";
+import { useGlobalPlugin } from "./global-logic-provider.js";
 import { AppShell, type NavView, type ShellView } from "./app-shell.js";
 import { useFrontendApp } from "./frontend-app-context.js";
 import { ErrorBoundary } from "./error-boundary.js";
@@ -116,10 +116,10 @@ function ScrollToTop() {
 /** The header and the navigation around the page in the outlet. */
 function JournalFrame() {
   const { state: auth } = useAuth();
-  const { logic, state } = useJournal();
+  const { state } = useJournal();
   const { logic: lock } = useNavigationLock();
   const { logic: pageNotice, state: noticeState } = usePageNotice();
-  const catalog = useLogicState(logic.plugins.catalog);
+  const { state: catalog } = useGlobalPlugin("catalog");
   const location = useLocation();
   const navigate = useNavigate();
   const [search] = useSearchParams();
@@ -209,8 +209,8 @@ function GoalRoute({
   goalId: string;
   weekEndsOn: number;
 }) {
-  const { logic, state } = useJournal();
-  const catalog = useLogicState(logic.plugins.catalog);
+  const { state } = useJournal();
+  const { state: catalog } = useGlobalPlugin("catalog");
   const [search] = useSearchParams();
   // The page that opened the goal is one step back. A goal opened by its address has none.
   const goBack = useGoBack("/");

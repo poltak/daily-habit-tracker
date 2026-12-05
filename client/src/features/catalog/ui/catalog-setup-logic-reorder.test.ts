@@ -1,3 +1,4 @@
+import { withCatalogReader } from "./catalog-test-helpers.js";
 import { describe, expect, it } from "vitest";
 import { setupLogicTest } from "../../core/tests/full-application.js";
 import { CatalogSetupLogic } from "./catalog-setup-logic.js";
@@ -5,7 +6,7 @@ import { CatalogSetupLogic } from "./catalog-setup-logic.js";
 function setupTest() {
   return setupLogicTest({}, async (app) => {
     await app.backend.logic.catalog.read();
-    return new CatalogSetupLogic(app.frontend);
+    return new CatalogSetupLogic(await withCatalogReader(app));
   });
 }
 
@@ -182,7 +183,7 @@ describe("CatalogSetupLogic moving an item", () => {
     ]);
   });
 
-  it("should say that the refresh failed when the move was stored", async () => {
+  it("should show the move as stored when the connection ends after the answer", async () => {
     const { logic, transport } = await setupTest();
     await logic.load();
     const held = transport.holdNextResponse();
@@ -198,8 +199,13 @@ describe("CatalogSetupLogic moving an item", () => {
     held.release();
     await moving;
 
-    expect(logic.state.notice?.text).toContain(
-      "Reorder saved, but setup refresh failed. The change is still shown; try refreshing again.",
-    );
+    expect(logic.state.notice).toEqual({
+      kind: "success",
+      text: "Setup updated.",
+    });
+    expect(logic.state.groups.map((group) => group.id).slice(0, 2)).toEqual([
+      "group-work",
+      "group-health",
+    ]);
   });
 });

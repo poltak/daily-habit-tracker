@@ -1,4 +1,4 @@
-import { useLogicState } from "../../core/logic/use-logic-state.js";
+import { useGlobalPlugin } from "../../core/ui/global-logic-provider.js";
 import { useJournal } from "./journal-context.js";
 
 /**
@@ -7,7 +7,7 @@ import { useJournal } from "./journal-context.js";
  */
 export function CatalogReloadNotice() {
   const { logic } = useJournal();
-  const catalog = useLogicState(logic.plugins.catalog);
+  const { state: catalog } = useGlobalPlugin("catalog");
   if (catalog.loadCatalogState !== "error") {
     return null;
   }

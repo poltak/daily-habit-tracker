@@ -7,7 +7,7 @@ import {
 } from "@app/common/features/core/utils/logical-date";
 import type { DayState, Entry } from "@app/common/features/days/types";
 import { LatestRequest } from "../../core/logic/latest-request.js";
-import { CatalogReadPlugin } from "./catalog-read-plugin.js";
+import type { CatalogReader } from "../../catalog/types.js";
 import { SelectionPlugin, type Outcome } from "./selection-plugin.js";
 import { DateSwipePlugin } from "./date-swipe-plugin.js";
 import { EntryActionsPlugin } from "./entry-actions-plugin.js";
@@ -50,7 +50,7 @@ type JournalProps = FrontendLogicProps<
   "clock" | "dialogs" | "device" | "timers" | "windowFocus",
   "catalog" | "entries" | "day-selections" | "goal-completions"
 > &
-  Pick<App, "catalogEvents">;
+  Pick<App, "catalogEvents"> & { catalog: CatalogReader };
 
 const REFRESH_INTERVAL_MS = 15_000;
 const LOCAL_DAY_INTERVAL_MS = 60_000;
@@ -82,7 +82,6 @@ export class JournalLogic extends Logic<
   JournalState,
   never,
   {
-    catalog: CatalogReadPlugin;
     entryActions: EntryActionsPlugin;
     selection: SelectionPlugin;
     swipe: DateSwipePlugin;
@@ -104,7 +103,6 @@ export class JournalLogic extends Logic<
     super({
       deps,
       plugins: {
-        catalog: (pluginDeps) => new CatalogReadPlugin(pluginDeps),
         entryActions: (pluginDeps) => new EntryActionsPlugin(pluginDeps),
         selection: (pluginDeps) => new SelectionPlugin(pluginDeps),
         swipe: () => new DateSwipePlugin(),
@@ -148,7 +146,6 @@ export class JournalLogic extends Logic<
         return;
       }
       const { notice } = event;
-      await this.plugins.catalog.load();
       await this.refreshDay();
       if (notice?.target === "log") {
         this.setState({ notice: { kind: "success", text: notice.text } });
@@ -160,15 +157,17 @@ export class JournalLogic extends Logic<
         this.refreshOnReturn();
       }),
     );
+    this.registerCleanup(this.deps.catalog.holdCatalog());
     await this.loadJournal();
   }
 
   /** Load the catalog, then open the day that the owner left open, or today. */
   async loadJournal(): Promise<void> {
     this.setState({ connection: "checking", notice: null });
-    const { catalog } = this.plugins;
+    const { catalog } = this.deps;
     const signal = this.signal;
-    if (!(await catalog.load())) {
+    await catalog.ensureCatalog();
+    if (catalog.state.loadCatalogState !== "success") {
       this.setState({
         connection: this.offlineOrError(),
         notice: errorNotice(
@@ -265,7 +264,7 @@ export class JournalLogic extends Logic<
       storage: storage.days,
       logicalDate,
       state,
-      catalog: this.plugins.catalog,
+      catalog: this.deps.catalog.state,
     });
     let { draft } = opened;
     let entry = state.entry;
@@ -367,7 +366,7 @@ export class JournalLogic extends Logic<
     const { selectedDate: logicalDate, draft } = this.state;
     const change = planActivityChange({
       draft,
-      goals: this.plugins.catalog.state.goals,
+      goals: this.deps.catalog.state.goals,
       activityId,
     });
     if (!this.canChangeSelection(activityTapKeys({ activityId, ...change }))) {
@@ -393,7 +392,7 @@ export class JournalLogic extends Logic<
   /** Tap the switch of a goal. Its activity and shared goals follow. */
   async toggleGoal({ goalId }: { goalId: string }): Promise<void> {
     const { selectedDate: logicalDate, draft } = this.state;
-    const goals = this.plugins.catalog.state.goals;
+    const goals = this.deps.catalog.state.goals;
     const change = planGoalChange({ draft, goals, goalId });
     if (
       !change ||

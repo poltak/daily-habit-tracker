@@ -1,5 +1,6 @@
 import type { LogicPluginLifecycle } from "@app/common/features/core/logic/logic";
 import { AuthGlobalPlugin } from "../../auth/ui/auth-global-plugin.js";
+import { CatalogGlobalPlugin } from "../../catalog/ui/catalog-global-plugin.js";
 import type { App } from "../types.js";
 
 /**
@@ -23,6 +24,7 @@ function defineGlobalPlugins<
 
 export const globalPluginFactories = defineGlobalPlugins({
   auth: (app) => new AuthGlobalPlugin(app),
+  catalog: (app) => new CatalogGlobalPlugin(app),
 });
 
 export type GlobalPlugins = {

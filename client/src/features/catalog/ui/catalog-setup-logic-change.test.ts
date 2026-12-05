@@ -1,3 +1,4 @@
+import { withCatalogReader } from "./catalog-test-helpers.js";
 import { describe, expect, it } from "vitest";
 import { setupLogicTest } from "../../core/tests/full-application.js";
 import { CatalogSetupLogic } from "./catalog-setup-logic.js";
@@ -5,7 +6,7 @@ import { CatalogSetupLogic } from "./catalog-setup-logic.js";
 function setupTest() {
   return setupLogicTest({}, async (app) => {
     await app.backend.logic.catalog.read();
-    return new CatalogSetupLogic(app.frontend);
+    return new CatalogSetupLogic(await withCatalogReader(app));
   });
 }
 
@@ -116,7 +117,7 @@ describe("CatalogSetupLogic renaming", () => {
     expect(logic.state.pendingKeys).toEqual([]);
   });
 
-  it("should keep the change on screen and say so when the refresh fails", async () => {
+  it("should keep the change and say it is saved when the connection ends after the answer", async () => {
     const { logic, frontend, transport } = await setupTest();
     await logic.load();
     frontend.services.dialogs.answerTextWith("Lifting");
@@ -132,12 +133,15 @@ describe("CatalogSetupLogic renaming", () => {
     held.release();
     await renaming;
 
-    expect(logic.state.notice?.text).toContain(
-      "Saved, but setup refresh failed. The change is still shown; try refreshing again.",
-    );
-    expect(logic.state.overrides).toEqual({
-      "activity:activity-gym": { name: "Lifting" },
+    // The change envelope has the saved activity, so no second read is needed.
+    expect(logic.state.notice).toEqual({
+      kind: "success",
+      text: "Setup updated.",
     });
+    expect(logic.state.overrides).toEqual({});
+    expect(
+      logic.state.activities.find((a) => a.id === "activity-gym")?.name,
+    ).toEqual("Lifting");
   });
 });
 

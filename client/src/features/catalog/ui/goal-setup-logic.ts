@@ -11,9 +11,8 @@ import type { App } from "../../core/types.js";
 import { LeaveLockPlugin } from "../../core/ui/leave-lock-plugin.js";
 import { PageNoticePlugin } from "../../core/ui/page-notice-plugin.js";
 import type { Notice } from "../../days/types.js";
-import type { NoticeTarget } from "../types.js";
+import type { CatalogReader, NoticeTarget } from "../types.js";
 import { deleteWarning } from "../utils/catalog-mutations.js";
-import { CatalogRequestsPlugin } from "./catalog-requests-plugin.js";
 
 type GoalSetupProps = FrontendLogicProps<
   never,
@@ -21,6 +20,7 @@ type GoalSetupProps = FrontendLogicProps<
   "catalog"
 > &
   Pick<App, "catalogEvents" | "navigationLockEvents" | "pageNoticeEvents"> & {
+    catalog: CatalogReader;
     goalId: string;
     /** The page that opened the goal, which shows the notice after an archive or a delete. */
     returnTo: NoticeTarget;
@@ -51,7 +51,6 @@ export class GoalSetupLogic extends Logic<
   GoalSetupState,
   never,
   {
-    requests: CatalogRequestsPlugin;
     leaveLock: LeaveLockPlugin;
     pageNotice: PageNoticePlugin;
   }
@@ -60,7 +59,6 @@ export class GoalSetupLogic extends Logic<
     super({
       deps,
       plugins: {
-        requests: (pluginDeps) => new CatalogRequestsPlugin(pluginDeps),
         leaveLock: (pluginDeps) =>
           new LeaveLockPlugin({
             navigationLockEvents: pluginDeps.navigationLockEvents,
@@ -97,12 +95,21 @@ export class GoalSetupLogic extends Logic<
       }),
     );
     await this.executeTask("loadGoal", async () => {
-      const catalog = await this.plugins.requests.read();
-      const goal = catalog.goals.find(
+      const { catalog } = this.deps;
+      // The form starts from the newest saved goal, not from a cached one.
+      await catalog.refreshCatalog();
+      if (catalog.state.loadCatalogState !== "success") {
+        throw new Error(
+          catalog.state.loadCatalogError ??
+            "Could not connect to your journal.",
+        );
+      }
+      const { goals, activities } = catalog.state;
+      const goal = goals.find(
         (candidate) => candidate.id === this.deps.goalId && !candidate.archived,
       );
       this.setState({
-        activities: catalog.activities,
+        activities,
         goal: goal ?? null,
         ...(goal ? this.draftOf(goal) : {}),
       });
@@ -195,7 +202,7 @@ export class GoalSetupLogic extends Logic<
     this.setState({ action: "save", notice: null });
     this.plugins.pageNotice.clear();
     try {
-      const saved = await this.plugins.requests.patchGoal({
+      const saved = await this.deps.catalog.patchGoal({
         id: goal.id,
         patch: {
           name,
@@ -234,7 +241,7 @@ export class GoalSetupLogic extends Logic<
       action: "archive",
       notice: (goal) => `Archived “${goal.name}”. You can restore it in Setup.`,
       send: (goal) =>
-        this.plugins.requests
+        this.deps.catalog
           .patchGoal({ id: goal.id, patch: { archived: true } })
           .then(() => undefined),
     });
@@ -255,7 +262,7 @@ export class GoalSetupLogic extends Logic<
       action: "delete",
       notice: (deleted) => `Deleted “${deleted.name}”.`,
       send: (deleted) =>
-        this.plugins.requests.remove({ kind: "goal", id: deleted.id }),
+        this.deps.catalog.remove({ kind: "goal", id: deleted.id }),
     });
   }
 

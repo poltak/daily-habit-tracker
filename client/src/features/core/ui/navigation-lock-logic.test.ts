@@ -1,3 +1,4 @@
+import { withCatalogReader } from "../../catalog/ui/catalog-test-helpers.js";
 import { describe, expect, it } from "vitest";
 import { PasskeysLogic } from "../../auth/ui/passkeys-logic.js";
 import { AddActivityLogic } from "../../catalog/ui/add-activity-logic.js";
@@ -39,7 +40,7 @@ async function goalName(db: TestDatabase) {
 
 async function newGoal(app: App) {
   const goal = new GoalSetupLogic({
-    ...app.frontend,
+    ...(await withCatalogReader(app)),
     goalId: "goal-read",
     returnTo: "settings",
   });
@@ -100,7 +101,7 @@ describe("NavigationLockLogic", () => {
     const app = await setupTest();
     const { logic: lock, transport, backend } = app;
     const form = new AddActivityLogic({
-      ...app.frontend,
+      ...(await withCatalogReader(app)),
       requestedGroupId: "group-health",
       returnTo: "settings",
     });
@@ -131,7 +132,7 @@ describe("NavigationLockLogic", () => {
   it("should keep the owner on Setup while a change of the catalog runs", async () => {
     const app = await setupTest();
     const { logic: lock, transport, backend } = app;
-    const setup = new CatalogSetupLogic(app.frontend);
+    const setup = new CatalogSetupLogic(await withCatalogReader(app));
     await setup.initialize();
     setup.setNewGroupName({ name: "Travel" });
     const count = async () =>

@@ -1,3 +1,4 @@
+import { withCatalogReader } from "./catalog-test-helpers.js";
 import { describe, expect, it } from "vitest";
 import {
   setupLogicTest,
@@ -13,7 +14,7 @@ function setupTest({
   return setupLogicTest(params, async (app) => {
     await app.backend.logic.catalog.read();
     return new GoalSetupLogic({
-      ...app.frontend,
+      ...(await withCatalogReader(app)),
       goalId,
       returnTo: "settings",
     });

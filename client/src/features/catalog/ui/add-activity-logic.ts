@@ -6,12 +6,12 @@ import type { App } from "../../core/types.js";
 import { LeaveLockPlugin } from "../../core/ui/leave-lock-plugin.js";
 import { PageNoticePlugin } from "../../core/ui/page-notice-plugin.js";
 import type { Notice } from "../../days/types.js";
-import type { NoticeTarget } from "../types.js";
+import type { CatalogReader, NoticeTarget } from "../types.js";
 import { resolveActiveGroupId } from "../utils/active-group.js";
-import { CatalogRequestsPlugin } from "./catalog-requests-plugin.js";
 
 type AddActivityProps = FrontendLogicProps<never, "device", "catalog"> &
   Pick<App, "catalogEvents" | "navigationLockEvents" | "pageNoticeEvents"> & {
+    catalog: CatalogReader;
     /** The group from the address, if it names one. */
     requestedGroupId: string | undefined;
     /** The page that opened the form, and that shows the notice after the add. */
@@ -39,7 +39,6 @@ export class AddActivityLogic extends Logic<
   AddActivityState,
   never,
   {
-    requests: CatalogRequestsPlugin;
     leaveLock: LeaveLockPlugin;
     pageNotice: PageNoticePlugin;
   }
@@ -48,7 +47,6 @@ export class AddActivityLogic extends Logic<
     super({
       deps,
       plugins: {
-        requests: (pluginDeps) => new CatalogRequestsPlugin(pluginDeps),
         leaveLock: (pluginDeps) =>
           new LeaveLockPlugin({
             navigationLockEvents: pluginDeps.navigationLockEvents,
@@ -80,9 +78,17 @@ export class AddActivityLogic extends Logic<
         this.plugins.pageNotice.follow({ notice: this.state.notice });
       }),
     );
+    const { catalog } = this.deps;
+    this.registerCleanup(catalog.holdCatalog());
     await this.executeTask("loadGroups", async () => {
-      const catalog = await this.plugins.requests.read();
-      this.setState({ groups: catalog.groups });
+      await catalog.ensureCatalog();
+      if (catalog.state.loadCatalogState !== "success") {
+        throw new Error(
+          catalog.state.loadCatalogError ??
+            "Could not connect to your journal.",
+        );
+      }
+      this.setState({ groups: catalog.state.groups });
     });
   }
 
@@ -157,7 +163,7 @@ export class AddActivityLogic extends Logic<
       notice: { kind: "info", text: "Adding activity…" },
     });
     try {
-      await this.plugins.requests.createActivity({
+      await this.deps.catalog.createActivity({
         name,
         groupId,
         icon: this.state.icon,

@@ -46,7 +46,7 @@ test.describe("goal reminder", () => {
       },
     });
     expect(created.status()).toBe(201);
-    expect((await created.json()).goal).toMatchObject({
+    expect((await created.json()).result.goal).toMatchObject({
       reminderEnabled: true,
       reminderTime: "21:05",
     });

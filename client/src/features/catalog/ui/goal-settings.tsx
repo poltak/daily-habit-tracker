@@ -1,5 +1,6 @@
 import { useLogic } from "../../core/logic/use-logic.js";
 import { useFrontendApp } from "../../core/ui/frontend-app-context.js";
+import { useGlobalReader } from "../../core/ui/global-logic-provider.js";
 import type { NoticeTarget } from "../types.js";
 import { GoalSetupCard } from "./goal-setup-card.js";
 import { GoalSetupLogic } from "./goal-setup-logic.js";
@@ -15,6 +16,7 @@ interface GoalSettingsProps {
 /** The settings of one goal: name, repeat, activity, icon, archive and delete. The goal page shows them above its history. */
 export function GoalSettings({ goalId, returnTo, onClose }: GoalSettingsProps) {
   const app = useFrontendApp();
+  const catalog = useGlobalReader("catalog");
   const { logic, state } = useLogic({
     LogicClass: GoalSetupLogic,
     deps: {
@@ -22,6 +24,7 @@ export function GoalSettings({ goalId, returnTo, onClose }: GoalSettingsProps) {
       services: { device: app.services.device, dialogs: app.services.dialogs },
       api: app.api,
       catalogEvents: app.catalogEvents,
+      catalog,
       navigationLockEvents: app.navigationLockEvents,
       pageNoticeEvents: app.pageNoticeEvents,
       goalId,

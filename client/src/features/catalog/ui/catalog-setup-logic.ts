@@ -24,13 +24,12 @@ import {
   type CatalogOverride,
   type CatalogOverrides,
 } from "../utils/catalog-mutations.js";
-import {
-  CatalogRequestsPlugin,
-  type ItemPatch,
-} from "./catalog-requests-plugin.js";
+import type { CatalogReader, ItemPatch } from "../types.js";
 
 type SetupProps = FrontendLogicProps<never, "clock" | "dialogs", "catalog"> &
-  Pick<App, "catalogEvents" | "navigationLockEvents" | "pageNoticeEvents">;
+  Pick<App, "catalogEvents" | "navigationLockEvents" | "pageNoticeEvents"> & {
+    catalog: CatalogReader;
+  };
 
 /** The activity whose icon the dialog changes. */
 export interface IconTarget {
@@ -58,7 +57,7 @@ interface SetupState {
   loadCatalogError: string | null;
 }
 
-type PatchStatus = "duplicate" | "patch-failed" | "saved" | "refresh-failed";
+type PatchStatus = "duplicate" | "patch-failed" | "saved";
 
 /**
  * The groups, activities and goals on the Setup page: create, rename, move,
@@ -71,7 +70,6 @@ export class CatalogSetupLogic extends Logic<
   SetupState,
   never,
   {
-    requests: CatalogRequestsPlugin;
     leaveLock: LeaveLockPlugin;
     pageNotice: PageNoticePlugin;
   }
@@ -80,7 +78,6 @@ export class CatalogSetupLogic extends Logic<
     super({
       deps,
       plugins: {
-        requests: (pluginDeps) => new CatalogRequestsPlugin(pluginDeps),
         leaveLock: (pluginDeps) =>
           new LeaveLockPlugin({
             navigationLockEvents: pluginDeps.navigationLockEvents,
@@ -118,14 +115,15 @@ export class CatalogSetupLogic extends Logic<
         this.plugins.pageNotice.follow({ notice: this.state.notice });
       }),
     );
-    this.listen(this.deps.catalogEvents, (event) => {
-      if (event.type === "catalogRead") {
+    this.registerCleanup(
+      this.deps.catalog.subscribe(() => {
         // A change in flight keeps its own view of the catalog.
         if (this.state.pendingKeys.length === 0) {
-          this.adopt(event.catalog);
+          this.adoptCatalog();
         }
-        return;
-      }
+      }),
+    );
+    this.listen(this.deps.catalogEvents, (event) => {
       if (event.notice?.target === "settings") {
         // The sender is still open, and Setup opens next.
         this.show(
@@ -136,10 +134,21 @@ export class CatalogSetupLogic extends Logic<
     });
   }
 
-  /** Read the catalog again. True when it is loaded. */
+  /**
+   * Read the catalog again, so that the form does not start from an old
+   * catalog of another device. True when it is loaded.
+   */
   async load(): Promise<boolean> {
     await this.executeTask("loadCatalog", async () => {
-      this.adopt(await this.plugins.requests.read());
+      const { catalog } = this.deps;
+      await catalog.refreshCatalog();
+      if (catalog.state.loadCatalogState !== "success") {
+        throw new Error(
+          catalog.state.loadCatalogError ??
+            "Could not connect to your journal.",
+        );
+      }
+      this.adoptCatalog();
     });
     if (this.state.loadCatalogError) {
       this.plugins.pageNotice.show({
@@ -147,6 +156,14 @@ export class CatalogSetupLogic extends Logic<
       });
     }
     return this.state.loadCatalogState === "success";
+  }
+
+  /** The reader has the changes of each write, so no write reads the catalog again. */
+  private adoptCatalog(): void {
+    const { state } = this.deps.catalog;
+    if (state.catalogLoaded) {
+      this.adopt(state);
+    }
   }
 
   private adopt(catalog: {
@@ -229,7 +246,7 @@ export class CatalogSetupLogic extends Logic<
     await this.createItem({
       kind: "group",
       send: () =>
-        this.plugins.requests.createGroup({ name: this.state.newGroupName }),
+        this.deps.catalog.createGroup({ name: this.state.newGroupName }),
       reset: () => this.setState({ newGroupName: "" }),
     });
   }
@@ -239,7 +256,7 @@ export class CatalogSetupLogic extends Logic<
     await this.createItem({
       kind: "goal",
       send: () =>
-        this.plugins.requests.createGoal({
+        this.deps.catalog.createGoal({
           name: this.state.newGoalName,
           startDate: logicalDateInTimeZone({
             now: clock.now(),
@@ -319,7 +336,7 @@ export class CatalogSetupLogic extends Logic<
       patch: { icon },
       optimistic: { icon },
     });
-    if (status === "saved" || status === "refresh-failed") {
+    if (status === "saved") {
       this.setState({ iconTarget: null });
     }
   }
@@ -358,7 +375,7 @@ export class CatalogSetupLogic extends Logic<
         }
         this.setState({ overrides });
         try {
-          await this.plugins.requests.reorder({ kind, updates: plan.updates });
+          await this.deps.catalog.reorder({ kind, updates: plan.updates });
         } catch (error) {
           let rolledBack = this.state.overrides;
           for (const update of plan.updates) {
@@ -375,14 +392,8 @@ export class CatalogSetupLogic extends Logic<
         }
         // oxlint-disable-next-line architecture/logic-signal -- The server saved the change, so the other pages must learn of it also after cleanup.
         this.deps.catalogEvents.emitDetached({ type: "catalogChanged" });
-        if (await this.load()) {
-          this.show({ kind: "success", text: "Setup updated." });
-        } else {
-          this.show({
-            kind: "error",
-            text: `Reorder saved, but setup refresh failed. The change is still shown; try refreshing again. ${this.state.loadCatalogError}`,
-          });
-        }
+        this.adoptCatalog();
+        this.show({ kind: "success", text: "Setup updated." });
       },
     });
   }
@@ -419,21 +430,15 @@ export class CatalogSetupLogic extends Logic<
       key: actionKey({ kind, id }),
       action: async () => {
         try {
-          await this.plugins.requests.remove({ kind, id });
+          await this.deps.catalog.remove({ kind, id });
         } catch (error) {
           this.show({ kind: "error", text: failureMessage(error) });
           return;
         }
         // oxlint-disable-next-line architecture/logic-signal -- The server saved the change, so the other pages must learn of it also after cleanup.
         this.deps.catalogEvents.emitDetached({ type: "catalogChanged" });
-        if (await this.load()) {
-          this.show({ kind: "success", text: "Deleted." });
-        } else {
-          this.show({
-            kind: "error",
-            text: `Deleted, but setup refresh failed; refresh the page. ${this.state.loadCatalogError}`,
-          });
-        }
+        this.adoptCatalog();
+        this.show({ kind: "success", text: "Deleted." });
       },
     });
   }
@@ -489,14 +494,8 @@ export class CatalogSetupLogic extends Logic<
         reset();
         // oxlint-disable-next-line architecture/logic-signal -- The server saved the change, so the other pages must learn of it also after cleanup.
         this.deps.catalogEvents.emitDetached({ type: "catalogChanged" });
-        if (await this.load()) {
-          this.show({ kind: "success", text: "Setup updated." });
-        } else {
-          this.show({
-            kind: "error",
-            text: `Created, but refresh failed; refresh the page before retrying. ${this.state.loadCatalogError}`,
-          });
-        }
+        this.adoptCatalog();
+        this.show({ kind: "success", text: "Setup updated." });
       },
     });
   }
@@ -532,9 +531,9 @@ export class CatalogSetupLogic extends Logic<
         });
         try {
           if (kind === "goal") {
-            await this.plugins.requests.patchGoal({ id, patch });
+            await this.deps.catalog.patchGoal({ id, patch });
           } else {
-            await this.plugins.requests.patch({ kind, id, patch });
+            await this.deps.catalog.patchItem({ kind, id, patch });
           }
         } catch (error) {
           this.setState({
@@ -549,13 +548,7 @@ export class CatalogSetupLogic extends Logic<
         }
         // oxlint-disable-next-line architecture/logic-signal -- The server saved the change, so the other pages must learn of it also after cleanup.
         this.deps.catalogEvents.emitDetached({ type: "catalogChanged" });
-        if (!(await this.load())) {
-          this.show({
-            kind: "error",
-            text: `Saved, but setup refresh failed. The change is still shown; try refreshing again. ${this.state.loadCatalogError}`,
-          });
-          return "refresh-failed";
-        }
+        this.adoptCatalog();
         this.show({ kind: "success", text: success });
         return "saved";
       },
