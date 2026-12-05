@@ -62,6 +62,7 @@
       "ignore": [
         "src/features/core/ui/theme.css",
         "src/features/core/ui/coss.css",
+        "src/features/core/ui/app.css",
         "src/features/core/ui/worldbrain.css",
       ],
       "ignoreDependencies": [

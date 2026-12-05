@@ -3,7 +3,7 @@ import {
   DEFAULT_WEEK_ENDS_ON,
   weekRangeLabel,
 } from "@app/common/features/settings/utils/week";
-import { failureMessage } from "../../core/logic/failure-message.js";
+import { failureMessage } from "../../core/utils/failure-message.js";
 import type { FrontendLogicProps } from "../../core/logic/types.js";
 import type { SettingsReader } from "../types.js";
 import type { App } from "../../core/types.js";

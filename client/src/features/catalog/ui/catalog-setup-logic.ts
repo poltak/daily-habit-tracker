@@ -7,7 +7,7 @@ import type {
   Goal,
 } from "@app/common/features/catalog/types";
 import type { FrontendLogicProps } from "../../core/logic/types.js";
-import { failureMessage } from "../../core/logic/failure-message.js";
+import { failureMessage } from "../../core/utils/failure-message.js";
 import type { App, PageView } from "../../core/types.js";
 import { LeaveLockPlugin } from "../../core/ui/leave-lock-plugin.js";
 import { PageNoticePlugin } from "../../core/ui/page-notice-plugin.js";

@@ -18,10 +18,11 @@ lint rules and checks for them.
   its checks (`check:shadcn`, `check:registry`) are here, at the template's
   versions.
 - **`check:coss-css` is not in `package.json`.** It builds the template's
-  `app.css`, which loads Tailwind and the kit's theme. Daymark has no
-  `app.css`, so the check cannot run. `scripts/check-coss-css.ts` stays,
-  because the template owns it. `knip.jsonc` also ignores `coss.css` and the
-  two `@fontsource-variable` fonts of the kit's theme.
+  `app.css`, which loads Tailwind and the kit's theme. Daymark keeps the
+  template's `app.css` because the template owns it, but `main.tsx` does not
+  import it and `vite.config.ts` has no Tailwind plugin, so the check cannot
+  build it. `knip.jsonc` ignores `app.css`, `coss.css` and the two
+  `@fontsource-variable` fonts of the kit's theme.
 - **Daymark keeps the stylesheet of its production app.** The pages must look
   the same as before the port, so the old CSS is in
   `client/src/features/core/ui/styles/` without change (see

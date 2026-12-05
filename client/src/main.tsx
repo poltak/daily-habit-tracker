@@ -17,7 +17,7 @@ import {
   useGlobalPlugin,
   useResetGlobalData,
 } from "./features/core/ui/global-logic-provider.js";
-import { ErrorHistoryStore } from "./features/core/ui/error-history-store.js";
+import { ErrorHistoryStore } from "./features/core/ui/tracked-errors-store.js";
 
 const rootElement = document.getElementById("root");
 if (!rootElement) {
