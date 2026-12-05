@@ -8,8 +8,14 @@ interface ListedRoute {
   reason: string;
 }
 
-/** The template's list in `lint/`, and the project's list in `lint.project.json`. */
-function readNoCacheRoutes(): ListedRoute[] {
+interface ListedRoutes {
+  /** The template's list in `lint/`. It names routes of the template, such as a password sign-in, that a project can lack. */
+  template: ListedRoute[];
+  /** The project's list in `lint.project.json`. Each of its routes must exist. */
+  project: ListedRoute[];
+}
+
+function readNoCacheRoutes(): ListedRoutes {
   const read = (path: string): ListedRoute[] => {
     const file = new URL(`../../../../../${path}`, import.meta.url);
     if (!existsSync(file)) {
@@ -20,7 +26,10 @@ function readNoCacheRoutes(): ListedRoute[] {
     };
     return lists.noCacheRoutes ?? [];
   };
-  return [...read("lint/api-route-lists.json"), ...read("lint.project.json")];
+  return {
+    template: read("lint/api-route-lists.json"),
+    project: read("lint.project.json"),
+  };
 }
 
 const ORIGIN = "http://app.test";
@@ -40,7 +49,8 @@ describe("API change routes", () => {
         writes.get(route) === true || handler === returnsChanges,
       );
     }
-    const listed = readNoCacheRoutes();
+    const lists = readNoCacheRoutes();
+    const listed = [...lists.template, ...lists.project];
     const listedRoutes = new Set(listed.map(({ route }) => route));
 
     const unlisted = [...writes]
@@ -49,7 +59,9 @@ describe("API change routes", () => {
     const listedEnvelopes = [...writes]
       .filter(([route, isEnvelope]) => isEnvelope && listedRoutes.has(route))
       .map(([route]) => route);
-    const missing = [...listedRoutes].filter((route) => !writes.has(route));
+    const missing = lists.project
+      .map(({ route }) => route)
+      .filter((route) => !writes.has(route));
     const withoutReason = listed
       .filter(({ reason }) => reason.trim().length === 0)
       .map(({ route }) => route);
