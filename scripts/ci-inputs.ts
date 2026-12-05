@@ -68,7 +68,6 @@ const APP_TESTS_EXCLUDED_FILES = new Set([
   "renovate.json",
   ".oxlintrc.json",
   "oxlint.project.json",
-  "lint.project.json",
   "knip.jsonc",
   "knip.project.ts",
   ".prettierrc.json",
@@ -80,6 +79,13 @@ const APP_TESTS_EXCLUDED_FILES = new Set([
   "template-version.json",
   ".gitattributes",
   "client/playwright.config.ts",
+]);
+
+// `client/src/features/core/tests/api-change-routes.test.ts` reads both route
+// exemption files directly through `readFileSync`, outside module imports.
+const APP_TESTS_FORCE_INCLUDED_FILES = new Set([
+  "lint/api-route-lists.json",
+  "lint.project.json",
 ]);
 
 // Core React test helpers and toast runtime loaded by Vitest tests.
@@ -206,6 +212,9 @@ export function matchesJobInput(
   }
   switch (job) {
     case "appTests": {
+      if (APP_TESTS_FORCE_INCLUDED_FILES.has(file)) {
+        return true;
+      }
       if (file.endsWith(".md") && !APP_SRC_ROOT.test(file)) {
         return false;
       }

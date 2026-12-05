@@ -202,6 +202,20 @@ test("job input filters classify UI, server, docs, script, and shared files accu
       scriptTests: false,
     },
     {
+      file: "lint/api-route-lists.json",
+      appTests: true,
+      browser: false,
+      liveStart: false,
+      scriptTests: true,
+    },
+    {
+      file: "lint.project.json",
+      appTests: true,
+      browser: false,
+      liveStart: false,
+      scriptTests: true,
+    },
+    {
       file: "package.json",
       appTests: true,
       browser: true,

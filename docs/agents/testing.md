@@ -253,8 +253,9 @@ forwards to `testing/e2e/e2e.config.ts`.
 
 `pnpm run test:browser` runs the Playwright build checks. Both the local
 `pr:ready` loop (`pr:ready draft`, `pr:ship`, `pr:push`) and ready PR CI run
-`test:browser --forbid-only` and `test:live-start` alongside checks and app
-tests so PR failures are caught before pushing to paid CI. Product workflows
+`test:browser --forbid-only` and `test:live-start` whenever their input hashes
+in `scripts/ci-inputs.ts` have no passed marker, alongside checks and app
+tests, so PR failures are caught before pushing to paid CI. Product workflows
 belong in `testing/e2e/scenarios/`.
 
 ### Build checks

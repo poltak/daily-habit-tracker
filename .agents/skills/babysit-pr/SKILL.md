@@ -18,10 +18,11 @@ one CI run for each round. A local loop costs no CI.
 
 Run `pnpm run pr:ready draft` in the PR's checkout. It merges `origin/main`,
 runs the local agent review (`pnpm run review:local`), and runs the local CI
-checks (`ci:checks` or `ci:checks:fast`, `test:app` unless only Markdown
-outside `client`, `server`, and `common` changed, `test:browser --forbid-only`,
-`test:live-start`, and the optional `ci:local:project` script when
-`package.json` defines it). It stops at the first failure and pushes nothing.
+checks (`ci:checks` or `ci:checks:fast`, plus `test:app`,
+`test:browser --forbid-only`, and `test:live-start` whenever their input hashes
+in `scripts/ci-inputs.ts` differ from `origin/main` and earlier passed hashes,
+plus the optional `ci:local:project` script when `package.json` defines it).
+It stops at the first failure and pushes nothing.
 
 - Findings of the local review: verify each one against the source. Fix the
   real ones, commit, and run it again. When a finding is wrong, or its

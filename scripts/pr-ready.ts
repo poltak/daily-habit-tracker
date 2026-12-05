@@ -164,9 +164,9 @@ function evidence() {
   }>(
     `${repo}/actions/workflows/ci.yml/runs?event=pull_request&branch=${branch}&per_page=100`,
   );
-  // A run skips the browser job when an earlier run of the same PR passed it
-  // for the same head, so the newest run whose job did not skip decides. A
-  // newer failed run still cannot borrow an earlier pass.
+  // A run can skip the browser job via an earlier pass of the same head or
+  // via input-hash cache markers verified by `CI passed`. Walk newest runs
+  // first so a newer failed run can never borrow an earlier pass.
   const pullRuns = runs
     .filter((entry) =>
       entry.pull_requests.some((pr) => pr.number === pull.number),
@@ -181,7 +181,9 @@ function evidence() {
   }
   const label = "Browser tests and live start";
   const expected = `${label} (${sourceHead})`;
-  let chosen: { run: typeof newest; job: Job; ciPassed: boolean } | undefined;
+  let chosen:
+    | { run: typeof newest; job: Job; ciPassed: boolean; ciPending: boolean }
+    | undefined;
   let stale = false;
   for (const entry of pullRuns) {
     const { jobs } = github<{ jobs: Job[] }>(
@@ -196,12 +198,12 @@ function evidence() {
           item.head_sha === sourceHead &&
           item.name.startsWith(`${label} (`)),
     );
-    const ciPassed = jobs.some(
-      (item) =>
-        item.name === "CI passed" &&
-        item.status === "completed" &&
-        item.conclusion === "success",
-    );
+    const aggregate = jobs.find((item) => item.name === "CI passed");
+    const ciPassed =
+      aggregate?.status === "completed" && aggregate.conclusion === "success";
+    const ciPending =
+      (aggregate !== undefined && aggregate.status !== "completed") ||
+      jobs.some((item) => item.status !== "completed");
     stale ||=
       entry === newest &&
       jobs.some((item) => item.name.startsWith(`${label} (`));
@@ -211,7 +213,7 @@ function evidence() {
       break;
     }
     if (!chosen || found.conclusion !== "skipped") {
-      chosen = { run: entry, job: found, ciPassed };
+      chosen = { run: entry, job: found, ciPassed, ciPending };
     }
     if (found.conclusion !== "skipped") {
       break;
@@ -222,10 +224,13 @@ function evidence() {
       `Remote browser evidence ${stale ? "stale" : "pending"}: ${expected} is missing. ${newest.html_url}`,
     );
   }
-  const { run: latest, job, ciPassed } = chosen;
-  if (job.status !== "completed") {
+  const { run: latest, job, ciPassed, ciPending } = chosen;
+  if (
+    job.status !== "completed" ||
+    (job.conclusion === "skipped" && ciPending)
+  ) {
     fail(
-      `Remote browser evidence pending: ${expected} is ${job.status}. ${latest.html_url}`,
+      `Remote browser evidence pending: ${expected} is ${job.status === "completed" ? "waiting on CI passed" : job.status}. ${latest.html_url}`,
     );
   }
   // A skipped browser job counts as evidence only when `CI passed` succeeded
