@@ -70,7 +70,8 @@ test.describe("goal history", () => {
       await log.goToDay(LogPageObject.addDays(lastWeek, offset));
       await log.completeGoal("Move your body");
     }
-    await log.goToDay(LogPageObject.addDays(lastWeek, 3));
+    const readDay = LogPageObject.addDays(lastWeek, 3);
+    await log.goToDay(readDay);
     await log.completeGoal("Read");
 
     await log.goToDay(lastWeek);
@@ -80,17 +81,18 @@ test.describe("goal history", () => {
       "Accomplished · 3/3 days",
     );
     await expect(goal.day(lastWeek, "completed")).toBeVisible();
-    await expect(
-      goal.day(LogPageObject.addDays(lastWeek, 3), "completed"),
-    ).toBeHidden();
+    // The week can span two months, but the grid shows only one month.
+    if (readDay.slice(0, 7) !== lastWeek.slice(0, 7)) {
+      await goal.nextMonthButton.click();
+    }
+    await expect(goal.day(readDay, "not completed")).toBeVisible();
     await goal.goBack();
+    await log.goToDay(readDay);
     await goal.openFromLog("Read");
     await expect(goal.week(weekRange(lastWeek))).toContainText(
       "Not accomplished",
     );
-    await expect(
-      goal.day(LogPageObject.addDays(lastWeek, 3), "completed"),
-    ).toBeVisible();
+    await expect(goal.day(readDay, "completed")).toBeVisible();
   });
 
   test("should show an earlier month and come back", async ({ page }) => {
