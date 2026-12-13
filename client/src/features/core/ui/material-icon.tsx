@@ -13,6 +13,8 @@ export function MaterialIcon({
     <span
       className={`material-symbols-rounded ${className}`.trim()}
       aria-hidden="true"
+      // While the font is offline, a long icon name can cover a nearby button.
+      inert
     >
       {RENAMED_ICONS[name] ?? name}
     </span>
