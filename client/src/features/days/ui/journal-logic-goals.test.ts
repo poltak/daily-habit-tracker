@@ -1,17 +1,17 @@
-import { withCatalogReader } from "../../catalog/ui/catalog-test-helpers.js";
+import { withSeededCatalog } from "../../catalog/ui/catalog-test-helpers.js";
 import { describe, expect, it } from "vitest";
 import {
   setupLogicTest,
   type LogicTestParams,
 } from "../../core/tests/full-application.js";
 import { JournalLogic } from "./journal-logic.js";
-import { seedCatalog, todayOf } from "./journal-test-helpers.js";
+import { todayOf } from "../../core/tests/journal-fixtures.js";
 
 function setupTest(params: LogicTestParams = {}) {
-  return setupLogicTest(params, async (app) => {
-    await seedCatalog(app);
-    return new JournalLogic(await withCatalogReader(app));
-  });
+  return setupLogicTest(
+    params,
+    async (app) => new JournalLogic(await withSeededCatalog(app)),
+  );
 }
 
 describe("JournalLogic tapping the switch of a goal", () => {

@@ -1,17 +1,15 @@
-import { withCatalogReader } from "../../catalog/ui/catalog-test-helpers.js";
+import { withSeededCatalog } from "../../catalog/ui/catalog-test-helpers.js";
 import { describe, expect, it } from "vitest";
 import { setupLogicTest } from "../../core/tests/full-application.js";
 import { JournalLogic } from "./journal-logic.js";
 import {
   saveOnAnotherDevice,
-  seedCatalog,
   todayOf,
-} from "./journal-test-helpers.js";
+} from "../../core/tests/journal-fixtures.js";
 
 function setupTest() {
   return setupLogicTest({ skipInitialization: true }, async (app) => {
-    await seedCatalog(app);
-    return new JournalLogic(await withCatalogReader(app));
+    return new JournalLogic(await withSeededCatalog(app));
   });
 }
 

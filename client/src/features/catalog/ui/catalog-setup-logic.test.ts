@@ -1,4 +1,4 @@
-import { withCatalogReader } from "./catalog-test-helpers.js";
+import { withSeededCatalog } from "./catalog-test-helpers.js";
 import { describe, expect, it } from "vitest";
 import {
   setupLogicTest,
@@ -8,10 +8,10 @@ import type { CatalogEvent } from "../types.js";
 import { CatalogSetupLogic } from "./catalog-setup-logic.js";
 
 function setupTest(params: LogicTestParams = {}) {
-  return setupLogicTest(params, async (app) => {
-    await app.backend.logic.catalog.read();
-    return new CatalogSetupLogic(await withCatalogReader(app));
-  });
+  return setupLogicTest(
+    params,
+    async (app) => new CatalogSetupLogic(await withSeededCatalog(app)),
+  );
 }
 
 function countCatalogReads({
@@ -210,7 +210,8 @@ describe("CatalogSetupLogic adding a group", () => {
 
 describe("CatalogSetupLogic adding a goal", () => {
   it("should add a goal that starts today, with the name given", async () => {
-    const { logic, backend } = await setupTest();
+    const { logic, backend, frontend } = await setupTest();
+    frontend.services.clock.useTimeZone("Pacific/Kiritimati");
     await logic.load();
     logic.setNewGoalName({ name: "Meditate" });
 
@@ -225,7 +226,7 @@ describe("CatalogSetupLogic adding a goal", () => {
       .executeTakeFirst();
     expect(row).toEqual({
       name: "Meditate",
-      startDate: new Date().toISOString().slice(0, 10),
+      startDate: "2026-12-16",
       activityId: null,
     });
   });

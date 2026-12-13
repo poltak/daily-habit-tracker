@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished } from "vitest";
 import { setupLogicTest } from "../../core/tests/full-application.js";
 import { ThemeLogic } from "./theme-logic.js";
 
@@ -34,6 +34,7 @@ describe("ThemeLogic tests", () => {
     frontend.browserStorage.setItem("daymark-theme", "dark");
 
     const later = new ThemeLogic(frontend);
+    onTestFinished(() => later.cleanup());
     await later.initialize();
 
     expect(later.state.preference).toEqual("dark");

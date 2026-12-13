@@ -1,28 +1,26 @@
+import {
+  todayOf,
+  saveOnAnotherDevice,
+} from "../../core/tests/journal-fixtures.js";
 import { describe, expect, it } from "vitest";
 import { addDays } from "@app/common/features/core/utils/logical-date";
-import { save, saveFiveDays, saveRun, todayOf } from "./insights-test-setup.js";
+import {
+  insightsInputs,
+  type InsightsTestParams,
+  saveFiveDays,
+  saveRun,
+} from "./insights-test-setup.js";
 import {
   setupLogicTest,
   type FullApplication,
-  type LogicTestParams,
 } from "../../core/tests/full-application.js";
 import { InsightsLogic } from "./insights-logic.js";
 
-/** `seed` saves days on the backend before the Logic reads the history. */
-function setupTest(
-  params: LogicTestParams & {
-    seed?: (app: FullApplication) => Promise<unknown>;
-  } = {},
-) {
-  const { seed, ...rest } = params;
-  return setupLogicTest(rest, async (app) => {
-    await app.backend.logic.catalog.read();
-    await seed?.(app);
-    return new InsightsLogic({
-      ...app.frontend,
-      initialInputs: { weekEndsOn: 0 },
-    });
-  });
+function setupTest({ seed, ...params }: InsightsTestParams = {}) {
+  return setupLogicTest(
+    params,
+    async (app) => new InsightsLogic(await insightsInputs(app, seed)),
+  );
 }
 
 describe("InsightsLogic the better and worse days", () => {
@@ -75,7 +73,10 @@ describe("InsightsLogic the better and worse days", () => {
           { moodId: "mood-bad", activityIds: [tenseId] },
         ];
         for (const [back, day] of days.entries()) {
-          await save(seeded, { logicalDate: addDays(today, -back), ...day });
+          await saveOnAnotherDevice(seeded, {
+            logicalDate: addDays(today, -back),
+            ...day,
+          });
         }
       },
     });
@@ -102,7 +103,7 @@ describe("InsightsLogic the better and worse days", () => {
           // Gym has 13 days, all good. Cook has 9 days, all rad.
           const gym = back % 10 === 5;
           const cook = back < 9;
-          await save(seeded, {
+          await saveOnAnotherDevice(seeded, {
             logicalDate: addDays(today, -back),
             moodId: cook ? "mood-rad" : gym ? "mood-good" : "mood-bad",
             activityIds: [
@@ -123,7 +124,7 @@ describe("InsightsLogic the better and worse days", () => {
   it("should give empty lists when no activity has enough days", async () => {
     const app = await setupTest({
       seed: async (seeded) => {
-        await save(seeded, {
+        await saveOnAnotherDevice(seeded, {
           logicalDate: todayOf(seeded),
           moodId: "mood-good",
         });
@@ -157,7 +158,7 @@ describe("InsightsLogic what changed lately", () => {
           const gym = recent ? back % 2 === 0 : back % 10 === 0;
           const cook = !recent && back % 3 === 0;
           const reading = back % 20 === 0;
-          await save(seeded, {
+          await saveOnAnotherDevice(seeded, {
             logicalDate: addDays(today, -back),
             moodId: !recent ? "mood-meh" : gym ? "mood-good" : "mood-bad",
             activityIds: [
@@ -210,7 +211,7 @@ async function seedWeekdays(app: FullApplication) {
     ["2020-03-09", "mood-bad"],
   ] as const;
   for (const [logicalDate, moodId] of saved) {
-    await save(app, { logicalDate, moodId });
+    await saveOnAnotherDevice(app, { logicalDate, moodId });
   }
 }
 

@@ -1,4 +1,7 @@
-import { withCatalogReader } from "../../catalog/ui/catalog-test-helpers.js";
+import {
+  withCatalogReader,
+  withSeededCatalog,
+} from "../../catalog/ui/catalog-test-helpers.js";
 import { describe, expect, it } from "vitest";
 import {
   setupLogicTest,
@@ -6,20 +9,21 @@ import {
 } from "../../core/tests/full-application.js";
 import { JournalLogic } from "./journal-logic.js";
 import {
-  ACTIVE_DRAFT_DATE_KEY,
   daysAgo,
-  draftKey,
   saveOnAnotherDevice,
-  saveWholeDayOnAnotherDevice,
-  seedCatalog,
   todayOf,
+} from "../../core/tests/journal-fixtures.js";
+import {
+  ACTIVE_DRAFT_DATE_KEY,
+  draftKey,
+  saveWholeDayOnAnotherDevice,
 } from "./journal-test-helpers.js";
 
 function setupTest(params: LogicTestParams = {}) {
-  return setupLogicTest(params, async (app) => {
-    await seedCatalog(app);
-    return new JournalLogic(await withCatalogReader(app));
-  });
+  return setupLogicTest(
+    params,
+    async (app) => new JournalLogic(await withSeededCatalog(app)),
+  );
 }
 
 describe("JournalLogic opening the journal", () => {

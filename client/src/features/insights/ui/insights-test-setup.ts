@@ -1,23 +1,24 @@
+import {
+  todayOf,
+  saveOnAnotherDevice,
+} from "../../core/tests/journal-fixtures.js";
 import { addDays } from "@app/common/features/core/utils/logical-date";
-import { type FullApplication } from "../../core/tests/full-application.js";
+import type {
+  FullApplication,
+  LogicTestParams,
+} from "../../core/tests/full-application.js";
 
-export function todayOf(app: FullApplication): string {
-  return new Date(app.frontend.services.clock.now()).toISOString().slice(0, 10);
-}
+export type InsightsTestParams = LogicTestParams & {
+  seed?: (app: FullApplication) => Promise<unknown>;
+};
 
-/** Save a day on the backend, as another device of the owner does. */
-export function save(
+export async function insightsInputs(
   app: FullApplication,
-  input: { logicalDate: string; moodId: string; activityIds?: string[] },
+  seed: InsightsTestParams["seed"],
 ) {
-  return app.backend.logic.days.saveEntry({
-    logicalDate: input.logicalDate,
-    input: {
-      moodId: input.moodId,
-      activityIds: input.activityIds ?? [],
-      completedGoalIds: [],
-    },
-  });
+  await app.backend.logic.catalog.read();
+  await seed?.(app);
+  return { ...app.frontend, initialInputs: { weekEndsOn: 0 } };
 }
 
 /** Five days up to today: Gym on the good days, Cook on the bad ones. */
@@ -35,7 +36,7 @@ export async function saveFiveDays(app: FullApplication) {
     { back: 4, moodId: "mood-bad", activityIds: ["activity-cook"] },
   ];
   for (const day of days) {
-    await save(app, {
+    await saveOnAnotherDevice(app, {
       logicalDate: addDays(today, -day.back),
       moodId: day.moodId,
       activityIds: day.activityIds,
@@ -51,7 +52,7 @@ export async function saveRun(
 ) {
   const today = todayOf(app);
   for (let back = input.endBack; back < input.endBack + input.count; back++) {
-    await save(app, {
+    await saveOnAnotherDevice(app, {
       logicalDate: addDays(today, -back),
       moodId: input.moodId(back),
     });

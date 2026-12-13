@@ -7,9 +7,9 @@ import {
 import { CalendarLogic } from "./calendar-logic.js";
 import {
   saveOnAnotherDevice,
-  seedCatalog,
   todayOf,
-} from "./journal-test-helpers.js";
+} from "../../core/tests/journal-fixtures.js";
+import { seedCatalog } from "./journal-test-helpers.js";
 
 function setupTest(params: LogicTestParams & { month?: string } = {}) {
   const { month, ...rest } = params;

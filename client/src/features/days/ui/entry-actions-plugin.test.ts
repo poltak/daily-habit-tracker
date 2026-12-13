@@ -6,9 +6,9 @@ import {
 import { EntryActionsPlugin } from "./entry-actions-plugin.js";
 import {
   saveOnAnotherDevice,
-  seedCatalog,
   todayOf,
-} from "./journal-test-helpers.js";
+} from "../../core/tests/journal-fixtures.js";
+import { seedCatalog } from "./journal-test-helpers.js";
 
 function setupTest(params: LogicTestParams = {}) {
   return setupLogicTest(params, async (app) => {

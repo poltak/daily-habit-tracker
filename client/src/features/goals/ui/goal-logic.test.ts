@@ -1,15 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { todayOf } from "../../core/tests/journal-fixtures.js";
+import { describe, expect, it, onTestFinished } from "vitest";
 import { addDays } from "@app/common/features/core/utils/logical-date";
 import {
   setupLogicTest,
-  type FullApplication,
   type LogicTestParams,
 } from "../../core/tests/full-application.js";
 import { GoalLogic } from "./goal-logic.js";
-
-function todayOf(app: FullApplication): string {
-  return new Date(app.frontend.services.clock.now()).toISOString().slice(0, 10);
-}
 
 function setupTest(
   params: LogicTestParams & { goalId?: string; month?: string } = {},
@@ -108,6 +104,7 @@ describe("GoalLogic tests", () => {
       goalId,
       initialMonth: earlier.slice(0, 7),
     });
+    onTestFinished(() => earlierLogic.cleanup());
     await earlierLogic.initialize();
 
     expect(
@@ -116,7 +113,6 @@ describe("GoalLogic tests", () => {
       ),
     ).toEqual({ logicalDate: earlier, completed: true, scheduled: true });
     expect(earlierLogic.state.history?.goal.startDate).toEqual(today);
-    earlierLogic.cleanup();
   });
 
   it("should show an earlier month and come back, without the old month in between", async () => {

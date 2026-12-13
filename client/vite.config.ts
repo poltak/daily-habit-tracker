@@ -9,7 +9,7 @@ import { BaseSequencer, type TestSpecification } from "vitest/node";
 
 const TEST_CASE_PATTERN = /\b(?:it|test)\s*\(/g;
 const APP_SETUP_PATTERN =
-  /\b(?:setupLogicTest|setupApplication|setupFullApplication|createTestBackend|createTestDatabase)\b/;
+  /\b(?:setupLogicTest|createFullApplication|createTestBackend|startTestBackendServer)\b/;
 
 function testWeight(moduleId: string): number {
   const source = readFileSync(moduleId, "utf8");
@@ -176,6 +176,10 @@ export default defineConfig(({ mode }) => {
           "**/*.test.*",
           // Playwright runs these, so Vitest measures none of their code.
           "**/screens/**",
+          "**/black-box-tests/**",
+          "**/api-tests/**",
+          "**/*-test-helpers.ts",
+          "**/*-test-setup.ts",
           "**/features/core/tests/**",
           "**/features/core/live/**",
         ],

@@ -1,28 +1,22 @@
+import {
+  todayOf,
+  saveOnAnotherDevice,
+} from "../../core/tests/journal-fixtures.js";
 import { describe, expect, it } from "vitest";
 import { addDays } from "@app/common/features/core/utils/logical-date";
-import { save, saveFiveDays, todayOf } from "./insights-test-setup.js";
 import {
-  setupLogicTest,
-  type FullApplication,
-  type LogicTestParams,
-} from "../../core/tests/full-application.js";
+  insightsInputs,
+  type InsightsTestParams,
+  saveFiveDays,
+} from "./insights-test-setup.js";
+import { setupLogicTest } from "../../core/tests/full-application.js";
 import { InsightsLogic } from "./insights-logic.js";
 
-/** `seed` saves days on the backend before the Logic reads the history. */
-function setupTest(
-  params: LogicTestParams & {
-    seed?: (app: FullApplication) => Promise<unknown>;
-  } = {},
-) {
-  const { seed, ...rest } = params;
-  return setupLogicTest(rest, async (app) => {
-    await app.backend.logic.catalog.read();
-    await seed?.(app);
-    return new InsightsLogic({
-      ...app.frontend,
-      initialInputs: { weekEndsOn: 0 },
-    });
-  });
+function setupTest({ seed, ...params }: InsightsTestParams = {}) {
+  return setupLogicTest(
+    params,
+    async (app) => new InsightsLogic(await insightsInputs(app, seed)),
+  );
 }
 
 describe("InsightsLogic loading the history", () => {
@@ -30,12 +24,12 @@ describe("InsightsLogic loading the history", () => {
     const app = await setupTest({ skipInitialization: true });
     const { backend, logic, transport } = app;
     const today = todayOf(app);
-    await save(app, {
+    await saveOnAnotherDevice(app, {
       logicalDate: addDays(today, -1),
       moodId: "mood-good",
       activityIds: ["activity-gym"],
     });
-    await save(app, { logicalDate: today, moodId: "mood-meh" });
+    await saveOnAnotherDevice(app, { logicalDate: today, moodId: "mood-meh" });
     await backend.logic.days.setMood({
       logicalDate: today,
       moodId: "mood-rad",
@@ -95,7 +89,7 @@ describe("InsightsLogic loading the history", () => {
       activityIds: back % 3 === 0 ? ["activity-gym"] : [],
     }));
     for (const day of history) {
-      await save(app, day);
+      await saveOnAnotherDevice(app, day);
     }
 
     await app.logic.initialize();
@@ -186,15 +180,18 @@ describe("InsightsLogic the period", () => {
       seed: async (seeded) => {
         const day = todayOf(seeded);
         await saveFiveDays(seeded);
-        await save(seeded, {
+        await saveOnAnotherDevice(seeded, {
           logicalDate: addDays(day, -89),
           moodId: "mood-good",
         });
-        await save(seeded, {
+        await saveOnAnotherDevice(seeded, {
           logicalDate: addDays(day, -90),
           moodId: "mood-good",
         });
-        await save(seeded, { logicalDate: "2020-03-04", moodId: "mood-rad" });
+        await saveOnAnotherDevice(seeded, {
+          logicalDate: "2020-03-04",
+          moodId: "mood-rad",
+        });
       },
     });
     const today = todayOf(app);

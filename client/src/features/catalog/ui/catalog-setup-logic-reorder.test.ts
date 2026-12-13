@@ -1,13 +1,13 @@
-import { withCatalogReader } from "./catalog-test-helpers.js";
+import { withSeededCatalog } from "./catalog-test-helpers.js";
 import { describe, expect, it } from "vitest";
 import { setupLogicTest } from "../../core/tests/full-application.js";
 import { CatalogSetupLogic } from "./catalog-setup-logic.js";
 
 function setupTest() {
-  return setupLogicTest({}, async (app) => {
-    await app.backend.logic.catalog.read();
-    return new CatalogSetupLogic(await withCatalogReader(app));
-  });
+  return setupLogicTest(
+    {},
+    async (app) => new CatalogSetupLogic(await withSeededCatalog(app)),
+  );
 }
 
 const ids = (items: Array<{ id: string }>) => items.map((item) => item.id);

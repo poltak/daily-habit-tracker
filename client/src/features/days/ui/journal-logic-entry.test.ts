@@ -1,5 +1,5 @@
-import { withCatalogReader } from "../../catalog/ui/catalog-test-helpers.js";
-import { describe, expect, it } from "vitest";
+import { withSeededCatalog } from "../../catalog/ui/catalog-test-helpers.js";
+import { describe, expect, it, onTestFinished } from "vitest";
 import {
   setupLogicTest,
   type LogicTestParams,
@@ -7,15 +7,14 @@ import {
 import { JournalLogic } from "./journal-logic.js";
 import {
   saveOnAnotherDevice,
-  seedCatalog,
   todayOf,
-} from "./journal-test-helpers.js";
+} from "../../core/tests/journal-fixtures.js";
 
 function setupTest(params: LogicTestParams = {}) {
-  return setupLogicTest(params, async (app) => {
-    await seedCatalog(app);
-    return new JournalLogic(await withCatalogReader(app));
-  });
+  return setupLogicTest(
+    params,
+    async (app) => new JournalLogic(await withSeededCatalog(app)),
+  );
 }
 
 async function tapSomething(logic: JournalLogic) {
@@ -125,6 +124,7 @@ describe("JournalLogic auto-saving on mood selection", () => {
       ...frontend,
       catalog: app.global.plugins.catalog.reader,
     });
+    onTestFinished(() => second.cleanup());
     await logic.initialize();
     await second.initialize();
 
@@ -138,7 +138,6 @@ describe("JournalLogic auto-saving on mood selection", () => {
     expect(
       await backend.db.selectFrom("entries").select("version").execute(),
     ).toEqual([{ version: 1 }]);
-    await second.cleanup();
   });
 
   it("should refuse a day that has not started anywhere, and put the mood back", async () => {

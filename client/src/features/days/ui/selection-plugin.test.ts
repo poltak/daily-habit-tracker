@@ -3,7 +3,9 @@ import {
   setupLogicTest,
   type LogicTestParams,
 } from "../../core/tests/full-application.js";
-import { seedCatalog, todayOf } from "./journal-test-helpers.js";
+import { todayOf } from "../../core/tests/journal-fixtures.js";
+import { seedCatalog } from "./journal-test-helpers.js";
+
 import { SelectionPlugin } from "./selection-plugin.js";
 
 function setupTest(params: LogicTestParams = {}) {

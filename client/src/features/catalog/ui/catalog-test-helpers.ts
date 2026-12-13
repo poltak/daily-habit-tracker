@@ -9,3 +9,8 @@ export async function withCatalogReader(app: FullApplication) {
   await app.global.plugins.catalog.initialize();
   return { ...app.frontend, catalog: app.global.plugins.catalog.reader };
 }
+
+export async function withSeededCatalog(app: FullApplication) {
+  await app.backend.logic.catalog.read();
+  return withCatalogReader(app);
+}

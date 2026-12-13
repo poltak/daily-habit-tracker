@@ -1,20 +1,20 @@
-import { withCatalogReader } from "../../catalog/ui/catalog-test-helpers.js";
+import { withSeededCatalog } from "../../catalog/ui/catalog-test-helpers.js";
 import { describe, expect, it } from "vitest";
 import {
   setupLogicTest,
   type LogicTestParams,
 } from "../../core/tests/full-application.js";
 import { JournalLogic } from "./journal-logic.js";
-import { daysAgo, seedCatalog, todayOf } from "./journal-test-helpers.js";
+import { daysAgo, todayOf } from "../../core/tests/journal-fixtures.js";
 
 // A whole-day save has no page. The agent of the owner calls it through MCP, so
 // these tests call it on the backend, and read the day through the log.
 
 function setupTest(params: LogicTestParams = {}) {
-  return setupLogicTest(params, async (app) => {
-    await seedCatalog(app);
-    return new JournalLogic(await withCatalogReader(app));
-  });
+  return setupLogicTest(
+    params,
+    async (app) => new JournalLogic(await withSeededCatalog(app)),
+  );
 }
 
 describe("JournalLogic showing a day that was saved as a whole", () => {

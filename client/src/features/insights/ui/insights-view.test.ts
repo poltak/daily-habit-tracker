@@ -1,28 +1,23 @@
+import {
+  todayOf,
+  saveOnAnotherDevice,
+} from "../../core/tests/journal-fixtures.js";
 import { describe, expect, it } from "vitest";
 import { addDays } from "@app/common/features/core/utils/logical-date";
-import { save, saveFiveDays, saveRun, todayOf } from "./insights-test-setup.js";
 import {
-  setupLogicTest,
-  type FullApplication,
-  type LogicTestParams,
-} from "../../core/tests/full-application.js";
+  insightsInputs,
+  type InsightsTestParams,
+  saveFiveDays,
+  saveRun,
+} from "./insights-test-setup.js";
+import { setupLogicTest } from "../../core/tests/full-application.js";
 import { InsightsLogic } from "./insights-logic.js";
 
-/** `seed` saves days on the backend before the Logic reads the history. */
-function setupTest(
-  params: LogicTestParams & {
-    seed?: (app: FullApplication) => Promise<unknown>;
-  } = {},
-) {
-  const { seed, ...rest } = params;
-  return setupLogicTest(rest, async (app) => {
-    await app.backend.logic.catalog.read();
-    await seed?.(app);
-    return new InsightsLogic({
-      ...app.frontend,
-      initialInputs: { weekEndsOn: 0 },
-    });
-  });
+function setupTest({ seed, ...params }: InsightsTestParams = {}) {
+  return setupLogicTest(
+    params,
+    async (app) => new InsightsLogic(await insightsInputs(app, seed)),
+  );
 }
 
 describe("InsightsLogic the summary", () => {
@@ -85,13 +80,13 @@ describe("InsightsLogic the summary", () => {
       seed: async (seeded) => {
         for (let day = 1; day <= 10; day++) {
           const date = `2019-05-${String(day).padStart(2, "0")}`;
-          await save(seeded, {
+          await saveOnAnotherDevice(seeded, {
             logicalDate: date,
             moodId: day <= 3 ? "mood-good" : "mood-bad",
           });
         }
         for (let day = 1; day <= 4; day++) {
-          await save(seeded, {
+          await saveOnAnotherDevice(seeded, {
             logicalDate: `2020-05-0${day}`,
             moodId: day <= 2 ? "mood-good" : "mood-meh",
           });
@@ -169,7 +164,7 @@ describe("InsightsLogic the good days by month", () => {
           ["2021-08-10", "mood-good"],
         ] as const;
         for (const [logicalDate, moodId] of saved) {
-          await save(seeded, { logicalDate, moodId });
+          await saveOnAnotherDevice(seeded, { logicalDate, moodId });
         }
       },
     });
