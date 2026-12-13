@@ -52,6 +52,10 @@
       "types": "./dist/features/core/services/console-logger-service.d.ts",
       "default": "./dist/features/core/services/console-logger-service.js"
     },
+    "./features/core/services/fake-clock-service": {
+      "types": "./dist/features/core/services/fake-clock-service.d.ts",
+      "default": "./dist/features/core/services/fake-clock-service.js"
+    },
     "./features/core/services/memory-logger-service": {
       "types": "./dist/features/core/services/memory-logger-service.d.ts",
       "default": "./dist/features/core/services/memory-logger-service.js"

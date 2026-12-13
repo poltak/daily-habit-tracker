@@ -9,7 +9,7 @@ import {
 } from "../database/database.js";
 import { findStandardColumnProblems } from "../database/standard-columns.js";
 import { readLiveConfig } from "../live/config.js";
-import { FakeClockService } from "../services/fake-clock-service.js";
+import { FakeClockService } from "@app/common/features/core/services/fake-clock-service";
 import type { App, AppConfig, BackendServices } from "../types.js";
 import { randomToken, sha256Hex } from "../utils/crypto.js";
 import { OWNER_USER_HANDLE } from "../../auth/utils/owner-user-handle.js";
@@ -73,7 +73,7 @@ export async function createDatabaseSnapshot({
     await prepare(db);
     return binding.snapshot();
   } finally {
-    await db.destroy();
+    await db.destroy().finally(() => binding.close());
   }
 }
 
@@ -143,8 +143,9 @@ export function createApp({
     clock: new FakeClockService(),
     passkeys: new SimpleWebAuthnService(),
   };
+  const binding = bindingOf(db);
   const app = composeApp({
-    binding: bindingOf(db),
+    binding,
     db,
     services,
     config: {
@@ -158,6 +159,8 @@ export function createApp({
     db,
     services,
     schemaTools: { findStandardColumnProblems },
+    // Kysely leaves the platform binding open. Here the fixture owns it.
+    close: () => app.close().finally(() => binding.close()),
   };
 }
 

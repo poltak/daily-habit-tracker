@@ -64,6 +64,12 @@ function toD1Row(row: Record<string, unknown>): Record<string, unknown> {
 export class NodeSqliteD1 implements D1Binding {
   constructor(private readonly sqlite: DatabaseSync) {}
 
+  close(): void {
+    if (this.sqlite.isOpen) {
+      this.sqlite.close();
+    }
+  }
+
   prepare(sql: string): D1Statement {
     return {
       bind: (...values: unknown[]): D1BoundStatement => {
@@ -165,8 +171,13 @@ export function openDatabase({
   snapshot,
 }: { snapshot?: ArrayBuffer } = {}): NodeSqliteD1 {
   const sqlite = openSqlite();
-  if (snapshot) {
-    sqlite.deserialize(new Uint8Array(snapshot));
+  try {
+    if (snapshot) {
+      sqlite.deserialize(new Uint8Array(snapshot));
+    }
+    return new NodeSqliteD1(sqlite);
+  } catch (error) {
+    sqlite.close();
+    throw error;
   }
-  return new NodeSqliteD1(sqlite);
 }
