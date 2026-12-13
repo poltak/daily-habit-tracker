@@ -1,4 +1,11 @@
+import base64
+import json
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
 import unittest
+import zipfile
 
 from daylio_import import normalize_backup
 
@@ -26,6 +33,41 @@ class DaylioImportTests(unittest.TestCase):
             "goals": [{"goal_id": 40, "id_tag": 20, "name": "Walk", "repeat_type": 2, "repeat_value": 3, "state": 0, "order": 0}],
             "goalEntries": [{"id": 50, "goalId": 40, "year": 2026, "month": 7, "day": 1, "hour": 7, "minute": 5, "second": 0}],
         }
+
+    def run_import(self, data, output):
+        backup = output.parent / "test.daylio"
+        with zipfile.ZipFile(backup, "w") as archive:
+            archive.writestr("backup.daylio", base64.b64encode(json.dumps(data).encode()))
+        return subprocess.run(
+            [sys.executable, str(Path(__file__).with_name("daylio_import.py")),
+             "--backup", str(backup), "--output", str(output)],
+            capture_output=True, text=True, check=False,
+        )
+
+    def test_cli_prints_counts_and_saves_the_records_only_in_the_file(self):
+        with tempfile.TemporaryDirectory() as folder:
+            output = Path(folder) / "import.json"
+            result = self.run_import(self.root, output)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            summary = json.loads(result.stdout)
+            payload = json.loads(output.read_text(encoding="utf-8"))
+            for key in ("entries", "moods", "groups", "activities", "goals"):
+                self.assertEqual(summary[key], len(payload[key]))
+            self.assertEqual(summary["goalCompletions"], len(payload["completions"]))
+            self.assertNotIn("completions", summary)
+            self.assertNotIn("kept", result.stdout)
+            self.assertEqual(payload["entries"][0]["legacyNote"], "kept")
+
+    def test_cli_reports_bad_input_and_output_without_a_traceback(self):
+        with tempfile.TemporaryDirectory() as folder:
+            (Path(folder) / "exists").mkdir()
+            for data, output in [([], Path(folder) / "import.json"), (self.root, Path(folder) / "exists")]:
+                with self.subTest(output=output):
+                    result = self.run_import(data, output)
+                    self.assertEqual(result.returncode, 1)
+                    self.assertEqual(result.stdout, "")
+                    self.assertTrue(result.stderr.startswith("Import failed:"), result.stderr)
+                    self.assertNotIn("Traceback", result.stderr)
 
     def test_collection_specific_month_conventions_and_duplicate_names(self):
         payload = normalize_backup(self.root)

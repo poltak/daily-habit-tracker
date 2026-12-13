@@ -61,6 +61,8 @@ def read_backup(path: Path) -> tuple[dict[str, Any], str]:
         encoded = b"".join(archive.read("backup.daylio").split())
     decoded = base64.b64decode(encoded, validate=True).decode("utf-8")
     payload = json.loads(decoded)
+    if not isinstance(payload, dict):
+        raise ValueError("The backup must contain a JSON object")
     if payload.get("version") != 15:
         raise ValueError(f"Unsupported Daylio backup version: {payload.get('version')!r}")
     return payload, digest
@@ -172,14 +174,9 @@ def normalize_backup(root: dict[str, Any], csv_rows: list[dict[str, str]] | None
 
     report: dict[str, Any] = {
         "backupVersion": root.get("version"),
-        "entries": len(normalized_entries),
         "dateRange": [min((item["logicalDate"] for item in normalized_entries), default=None), max((item["logicalDate"] for item in normalized_entries), default=None)],
         "distinctDates": len({item["logicalDate"] for item in normalized_entries}),
-        "moods": len(normalized_moods),
-        "activities": len(normalized_activities),
         "activityNames": len({item["name"].strip().casefold() for item in normalized_activities}),
-        "groups": len(normalized_groups),
-        "goals": len(normalized_goals),
         "goalCompletions": len(normalized_completions),
         "notes": sum(bool(item.get("legacyNote")) for item in normalized_entries),
         "noteTitles": sum(bool(item.get("legacyNoteTitle")) for item in normalized_entries),
@@ -210,7 +207,16 @@ def normalize_backup(root: dict[str, Any], csv_rows: list[dict[str, str]] | None
         report["csvOnlyDates"] = len(set(csv_by_date) - set(backup_by_date))
         report["backupOnlyDates"] = len(set(backup_by_date) - set(csv_by_date))
 
-    return {"sourceSystem": "daylio", "sourceSha256": source_sha256, "csvSha256": csv_sha256, **report, "moods": normalized_moods, "groups": normalized_groups, "activities": normalized_activities, "entries": normalized_entries, "goals": normalized_goals, "completions": normalized_completions}
+    return {
+        "sourceSystem": "daylio",
+        **report,
+        "moods": normalized_moods,
+        "groups": normalized_groups,
+        "activities": normalized_activities,
+        "entries": normalized_entries,
+        "goals": normalized_goals,
+        "completions": normalized_completions,
+    }
 
 
 def main() -> int:
@@ -224,12 +230,15 @@ def main() -> int:
         rows = read_csv(args.csv) if args.csv else None
         csv_digest = hashlib.sha256(args.csv.read_bytes()).hexdigest() if args.csv else None
         payload = normalize_backup(root, rows, digest, csv_digest)
-    except (OSError, ValueError, KeyError, zipfile.BadZipFile, base64.binascii.Error) as error:
+        if args.output:
+            args.output.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+    except (OSError, ValueError, KeyError, TypeError, csv.Error, zipfile.BadZipFile) as error:
         print(f"Import failed: {error}", file=sys.stderr)
         return 1
-    if args.output:
-        args.output.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
-    summary = {key: value for key, value in payload.items() if key not in {"moods", "groups", "activities", "entries", "goals", "completions"}}
+    summary = payload.copy()
+    for key in ("moods", "groups", "activities", "entries", "goals"):
+        summary[key] = len(payload[key])
+    del summary["completions"]  # The report already has goalCompletions.
     print(json.dumps(summary, ensure_ascii=False, indent=2))
     return 0
 
