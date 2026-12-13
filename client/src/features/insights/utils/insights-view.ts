@@ -3,8 +3,10 @@ import type {
   ActivityGroup,
   Mood,
 } from "@app/common/features/catalog/types";
-import { addDays } from "@app/common/features/core/utils/logical-date";
-import { daysInInsightsRange } from "@app/common/features/insights/utils/date-range";
+import {
+  addDays,
+  calendarDayCount,
+} from "@app/common/features/core/utils/logical-date";
 import { summarizeMood } from "@app/common/features/insights/utils/summarize-mood";
 import { buildMonthGrid, type MonthRow } from "./month-grid.js";
 import { buildMoodLinks, type MoodLinks } from "./mood-links.js";
@@ -64,7 +66,7 @@ export function buildInsightsView({
 }): InsightsView {
   const { days, range } = period;
   const mood = summarizeMood(days, moods);
-  const length = daysInInsightsRange(range.startDate, range.endDate);
+  const length = calendarDayCount(range.startDate, range.endDate);
   const against = previousPeriodLabel({ preset, length });
   // A year in progress compares with the whole year before, as its label says.
   const previousYear = /^\d{4}$/.test(preset) ? Number(preset) - 1 : null;

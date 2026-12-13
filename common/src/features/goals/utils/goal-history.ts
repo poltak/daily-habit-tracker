@@ -3,7 +3,9 @@ import {
   addDays,
   dayOfWeek,
   isLogicalDate,
-  weekStartsOn,
+  calendarDayCount,
+  daysSinceWeekStart,
+  boundedAddDays,
 } from "../../core/utils/logical-date.js";
 import type { GoalHistory, GoalHistoryDay, GoalHistoryWeek } from "../types.js";
 
@@ -47,18 +49,12 @@ export function isGoalDateScheduled(
   );
 }
 
-function startOfWeek({
-  date,
-  weekEndsOn,
-}: {
-  date: string;
-  weekEndsOn: number;
-}): string {
-  return addDays(date, -((dayOfWeek(date) - weekStartsOn(weekEndsOn) + 7) % 7));
-}
-
-function datesOfWeek(weekStart: string): string[] {
-  return Array.from({ length: 7 }, (_, offset) => addDays(weekStart, offset));
+// Before settings load, allow for every possible first and last weekday.
+export function goalCompletionRange(startDate: string, endDate: string) {
+  return {
+    startDate: boundedAddDays(startDate, -6),
+    endDate: boundedAddDays(endDate, 6),
+  };
 }
 
 function weekStatus({
@@ -129,7 +125,9 @@ export function buildGoalHistory({
   const repeatType: GoalRepeatType = goal.repeatType;
 
   const days: GoalHistoryDay[] = [];
-  for (let date = startDate; date <= endDate; date = addDays(date, 1)) {
+  const count = calendarDayCount(startDate, endDate);
+  for (let offset = 0; offset < count; offset++) {
+    const date = addDays(startDate, offset);
     days.push({
       logicalDate: date,
       completed: completed.has(date),
@@ -138,14 +136,14 @@ export function buildGoalHistory({
   }
 
   const weeks: GoalHistoryWeek[] = [];
-  for (
-    let weekStart = startOfWeek({ date: startDate, weekEndsOn });
-    weekStart <= endDate;
-    weekStart = addDays(weekStart, 7)
-  ) {
-    const activeDates = datesOfWeek(weekStart).filter((date) =>
-      isGoalDateActive(goal, date),
-    );
+  const firstWeek = -daysSinceWeekStart(startDate, weekEndsOn);
+  for (let offset = firstWeek; offset < count; offset += 7) {
+    const weekStart = boundedAddDays(startDate, offset);
+    const weekEnd = boundedAddDays(startDate, offset + 6);
+    const activeDates = Array.from(
+      { length: calendarDayCount(weekStart, weekEnd) },
+      (_, day) => addDays(weekStart, day),
+    ).filter((date) => isGoalDateActive(goal, date));
     const evaluationDates =
       repeatType === "weekly"
         ? activeDates
@@ -173,7 +171,7 @@ export function buildGoalHistory({
     });
     weeks.push({
       weekStart,
-      weekEnd: addDays(weekStart, 6),
+      weekEnd,
       completedCount,
       expectedCount,
       repeatType,

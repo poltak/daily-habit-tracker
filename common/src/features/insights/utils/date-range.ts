@@ -28,20 +28,3 @@ export function insightsDateRange({
   }
   return { startDate: firstDate <= asOf ? firstDate : asOf, endDate: asOf };
 }
-
-const DAY_MS = 86_400_000;
-
-/** The number of calendar days from `startDate` to `endDate`, both included. */
-export function daysInInsightsRange(
-  startDate: string,
-  endDate: string,
-): number {
-  return Math.max(
-    0,
-    Math.round(
-      (Date.parse(`${endDate}T00:00:00Z`) -
-        Date.parse(`${startDate}T00:00:00Z`)) /
-        DAY_MS,
-    ) + 1,
-  );
-}

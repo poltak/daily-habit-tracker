@@ -1,8 +1,8 @@
 import {
   addDays,
-  dayOfWeek,
+  calendarDayCount,
+  daysSinceWeekStart,
   monthDateRange,
-  weekStartsOn,
 } from "../../core/utils/logical-date.js";
 
 /**
@@ -17,10 +17,11 @@ export function monthCells({
   weekEndsOn: number;
 }): (string | null)[] {
   const { startDate, endDate } = monthDateRange(month);
-  const blanks = (dayOfWeek(startDate) - weekStartsOn(weekEndsOn) + 7) % 7;
+  const blanks = daysSinceWeekStart(startDate, weekEndsOn);
   const cells: (string | null)[] = Array.from({ length: blanks }, () => null);
-  for (let date = startDate; date <= endDate; date = addDays(date, 1)) {
-    cells.push(date);
+  const count = calendarDayCount(startDate, endDate);
+  for (let offset = 0; offset < count; offset++) {
+    cells.push(addDays(startDate, offset));
   }
   return cells;
 }

@@ -52,6 +52,11 @@ export function addDays(date: string, amount: number): string {
   return dateOfMillis(utcMillis(date) + amount * DAY_MS);
 }
 
+/** Count days before iterating. A five-digit year sorts before 9999 as text. */
+export function calendarDayCount(startDate: string, endDate: string): number {
+  return Math.max(0, (utcMillis(endDate) - utcMillis(startDate)) / DAY_MS + 1);
+}
+
 /** The day that a clock in `timeZone` shows at `now`. */
 export function logicalDateInTimeZone({
   now,
@@ -113,6 +118,27 @@ export function shiftMonth({
 /** The weekday (0 is Sunday) on which a week starts, when it ends on `weekEndsOn`. */
 export function weekStartsOn(weekEndsOn: number): number {
   return (weekEndsOn + 1) % 7;
+}
+
+export function daysSinceWeekStart(date: string, weekEndsOn: number): number {
+  return (dayOfWeek(date) - weekStartsOn(weekEndsOn) + 7) % 7;
+}
+
+// Week boundaries and database queries must stay inside the four-digit date range.
+export function boundedAddDays(date: string, amount: number): string {
+  const result = addDays(date, amount);
+  if (isLogicalDate(result)) {
+    return result;
+  }
+  return amount < 0 ? "0000-01-01" : "9999-12-31";
+}
+
+export function weekDateRange(date: string, weekEndsOn: number) {
+  const offset = daysSinceWeekStart(date, weekEndsOn);
+  return {
+    startDate: boundedAddDays(date, -offset),
+    endDate: boundedAddDays(date, 6 - offset),
+  };
 }
 
 /** The weekdays in display order for a week that ends on `weekEndsOn`. */

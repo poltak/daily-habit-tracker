@@ -1,8 +1,8 @@
+import { monthDateRange } from "@app/common/features/core/utils/logical-date";
 import {
-  addDays,
-  monthDateRange,
-} from "@app/common/features/core/utils/logical-date";
-import { buildGoalHistory } from "@app/common/features/goals/utils/goal-history";
+  buildGoalHistory,
+  goalCompletionRange,
+} from "@app/common/features/goals/utils/goal-history";
 import { Hono } from "hono";
 import { AppError } from "../../core/errors/app-error.js";
 import { validator } from "../../core/handlers/validator.js";
@@ -56,11 +56,9 @@ export function createGoalHandlers({ logic }: GoalHandlerProps) {
         const [{ weekEndsOn }, completedDates, firstCompletedDate] =
           await Promise.all([
             logic.settings.read(),
-            // The week rows reach up to six days outside the month.
             logic.days.listCompletionDates({
               goalId,
-              startDate: addDays(startDate, -7),
-              endDate: addDays(endDate, 7),
+              ...goalCompletionRange(startDate, endDate),
             }),
             logic.days.findFirstCompletionDate({ goalId }),
           ]);

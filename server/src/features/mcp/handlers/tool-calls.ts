@@ -12,16 +12,18 @@ import { MAX_DAY_RANGE, TOOL_DEFINITIONS } from "../utils/tool-definitions.js";
 import { AppError } from "../../core/errors/app-error.js";
 import type { BackendLogic, BackendServices } from "../../core/types.js";
 import type { Mood } from "@app/common/features/catalog/types";
-import { buildGoalHistory } from "@app/common/features/goals/utils/goal-history";
+import {
+  buildGoalHistory,
+  goalCompletionRange,
+} from "@app/common/features/goals/utils/goal-history";
 import type { EffectiveDay } from "@app/common/features/days/types";
 import { rankActivityMoodAssociations } from "@app/common/features/insights/utils/activity-associations";
-import { daysInInsightsRange } from "@app/common/features/insights/utils/date-range";
 import { summarizeMood } from "@app/common/features/insights/utils/summarize-mood";
 import {
   WEEKDAY_NAMES,
-  addDays,
   dayOfWeek,
-  weekStartsOn,
+  calendarDayCount,
+  weekDateRange,
   weekdayOrder,
 } from "@app/common/features/core/utils/logical-date";
 import type { CallTool } from "./mcp-protocol.js";
@@ -34,20 +36,6 @@ function round(value: number | null, digits = 2): number | null {
   return value === null ? null : Number(value.toFixed(digits));
 }
 
-/** The first day of the week that holds `logicalDate`. */
-function startOfWeek({
-  logicalDate,
-  weekEndsOn,
-}: {
-  logicalDate: string;
-  weekEndsOn: number;
-}): string {
-  return addDays(
-    logicalDate,
-    -((dayOfWeek(logicalDate) - weekStartsOn(weekEndsOn) + 7) % 7),
-  );
-}
-
 function checkDayRange({
   startDate,
   endDate,
@@ -58,7 +46,7 @@ function checkDayRange({
   if (startDate > endDate) {
     throw new ToolInputError("start_date must not be after end_date.");
   }
-  if (daysInInsightsRange(startDate, endDate) > MAX_DAY_RANGE) {
+  if (calendarDayCount(startDate, endDate) > MAX_DAY_RANGE) {
     throw new ToolInputError(
       `Ask for at most ${MAX_DAY_RANGE} days per call. Split a longer span into several calls, or use a summarize tool.`,
     );
@@ -176,7 +164,7 @@ export function createToolCaller({
       return {
         start_date: startDate,
         end_date: endDate,
-        days_in_range: daysInInsightsRange(startDate, endDate),
+        days_in_range: calendarDayCount(startDate, endDate),
         recorded_days: entries.length,
         days: entries.map((entry) => describeDay({ entry, catalog: named })),
       };
@@ -199,7 +187,7 @@ export function createToolCaller({
           case "year":
             return day.logicalDate.slice(0, 4);
           case "week":
-            return startOfWeek({ logicalDate: day.logicalDate, weekEndsOn });
+            return weekDateRange(day.logicalDate, weekEndsOn).startDate;
           case "weekday":
             return WEEKDAY_NAMES[dayOfWeek(day.logicalDate)] ?? "";
           default:
@@ -209,10 +197,13 @@ export function createToolCaller({
       const buckets = new Map<string, EffectiveDay[]>();
       if (groupBy !== "none") {
         for (const day of days) {
-          buckets.set(periodOf(day), [
-            ...(buckets.get(periodOf(day)) ?? []),
-            day,
-          ]);
+          const period = periodOf(day);
+          const bucket = buckets.get(period);
+          if (bucket) {
+            bucket.push(day);
+          } else {
+            buckets.set(period, [day]);
+          }
         }
       }
       const order =
@@ -228,7 +219,9 @@ export function createToolCaller({
         group_by: groupBy,
         periods: order.map((period) => ({
           period,
-          ...(groupBy === "week" ? { week_end: addDays(period, 6) } : {}),
+          ...(groupBy === "week"
+            ? { week_end: weekDateRange(period, weekEndsOn).endDate }
+            : {}),
           ...describeMoodSummary({
             days: buckets.get(period) ?? [],
             moods: catalog.moods,
@@ -300,11 +293,9 @@ export function createToolCaller({
       });
       const today = (args["today"] as string | undefined) ?? logic.days.today();
       const [dates, firstCompletedDate, weekEndsOn] = await Promise.all([
-        // A week can reach six days outside the range on either side.
         logic.days.listCompletionDates({
           goalId: goal.id,
-          startDate: addDays(startDate, -7),
-          endDate: addDays(endDate, 7),
+          ...goalCompletionRange(startDate, endDate),
         }),
         logic.days.findFirstCompletionDate({ goalId: goal.id }),
         logic.settings.readWeekEndsOn(),
