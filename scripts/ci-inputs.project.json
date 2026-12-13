@@ -1,0 +1,14 @@
+{
+  "include": {
+    "browser": [
+      "scripts/black-box-next.mjs",
+      "scripts/local-worker.mjs",
+      "wrangler.jsonc"
+    ],
+    "liveStart": [
+      "scripts/check-live-start.mjs",
+      "scripts/local-worker.mjs",
+      "wrangler.jsonc"
+    ]
+  }
+}

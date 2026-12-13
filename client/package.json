@@ -10,7 +10,7 @@
     "test": "pnpm --filter server... run build && vitest run",
     "test:shard": "pnpm --filter server... run build && VITEST_SHARD=1 vitest run --reporter=blob --reporter=default",
     "test:merge": "pnpm --filter server... run build && vitest run --merge-reports",
-    "test:browser": "pnpm --filter server... run build && playwright test"
+    "test:browser": "playwright test"
   },
   "dependencies": {
     "@app/common": "workspace:*",

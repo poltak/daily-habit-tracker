@@ -14,14 +14,17 @@ if (existsSync(path.join(root, ".env"))) {
 const bin = (name) => path.join(root, "node_modules", ".bin", name);
 const env = {
   ...process.env,
+  // Use local request metadata even when the machine has no DNS.
+  CLOUDFLARE_CF_FETCH_ENABLED: "false",
   WRANGLER_SEND_METRICS: "false",
   WRANGLER_LOG_PATH: path.join(root, ".wrangler", "logs"),
 };
+const client = path.join(root, "client");
 const workerPort = process.env.DEV_WORKER_PORT || "8787";
 
 // Wrangler stops at start when the assets directory is missing, and the Vite
 // dev server serves the pages, so an empty directory is enough.
-mkdirSync(path.join(root, "frontend", "dist"), { recursive: true });
+mkdirSync(path.join(client, "dist"), { recursive: true });
 execFileSync(bin("wrangler"), ["d1", "migrations", "apply", "DB", "--local"], {
   cwd: root,
   stdio: "inherit",
@@ -35,10 +38,10 @@ const children = [
     { cwd: root, stdio: "inherit", env },
   ),
   spawn(
-    path.join(root, "frontend", "node_modules", ".bin", "vite"),
+    path.join(client, "node_modules", ".bin", "vite"),
     ["--clearScreen", "false"],
     {
-      cwd: path.join(root, "frontend"),
+      cwd: client,
       stdio: "inherit",
       env: { ...env, DEV_WORKER_PORT: workerPort },
     },
@@ -59,6 +62,10 @@ function stop(code) {
   process.exitCode = code;
 }
 for (const child of children) {
+  child.on("error", (error) => {
+    console.error(error.message);
+    stop(1);
+  });
   child.on("exit", (code) => stop(code ?? 1));
 }
 for (const signal of ["SIGINT", "SIGTERM"]) {

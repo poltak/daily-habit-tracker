@@ -2,7 +2,6 @@
 // Here it is `provide`, because lint takes `use` for the React hook.
 
 import type { APIRequestContext, Page } from "@playwright/test";
-import { PasskeySignInPageObject } from "../../auth/black-box-tests/passkey-sign-in-page-object.js";
 import { test as blackBoxTest } from "../black-box-tests/black-box-test.js";
 import { McpClient } from "./mcp-client.js";
 import { connectWithOAuth } from "./oauth-client.js";
@@ -29,32 +28,31 @@ export const test = blackBoxTest.extend<ApiFixtures>({
   authenticated: false,
   passkeyDevice: true,
   apiOrigin: async ({ baseURL }, provide) => {
-    await provide(baseURL ?? "");
+    if (!baseURL) {
+      throw new Error("The API tests need a base URL.");
+    }
+    await provide(baseURL);
   },
-  ownerPage: async ({ page, setupCode }, provide) => {
-    const signIn = new PasskeySignInPageObject(page);
+  ownerPage: async ({ page, setupCode, signIn }, provide) => {
     await signIn.goto();
     await signIn.setUp(setupCode);
     await provide(page);
   },
-  ownerRequest: async ({ ownerPage, playwright, baseURL }, provide) => {
+  ownerRequest: async ({ ownerPage, playwright, apiOrigin }, provide) => {
     const storageState = await ownerPage.context().storageState();
     const request = await playwright.request.newContext({
       storageState,
       // The Worker refuses a write from another site.
-      ...(baseURL === undefined
-        ? {}
-        : { extraHTTPHeaders: { origin: baseURL } }),
+      extraHTTPHeaders: { origin: apiOrigin },
     });
-    await provide(request);
-    await request.dispose();
+    try {
+      await provide(request);
+    } finally {
+      await request.dispose();
+    }
   },
-  anonymousRequest: async ({ page, playwright }, provide) => {
-    // `page` first, so that each test starts with an emptied backend.
-    void page;
-    const request = await playwright.request.newContext();
+  anonymousRequest: async ({ request }, provide) => {
     await provide(request);
-    await request.dispose();
   },
   agent: async ({ ownerPage, anonymousRequest, apiOrigin }, provide) => {
     const accessToken = await connectWithOAuth({

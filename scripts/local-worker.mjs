@@ -15,6 +15,8 @@ const WRANGLER = path.join(root, "node_modules", ".bin", "wrangler");
 const wranglerEnv = {
   ...process.env,
   CI: "1",
+  // Use local request metadata even when the machine has no DNS.
+  CLOUDFLARE_CF_FETCH_ENABLED: "false",
   WRANGLER_SEND_METRICS: "false",
   WRANGLER_LOG_PATH: path.join(root, ".wrangler", "logs"),
 };
@@ -80,13 +82,16 @@ export function stopWorker(child) {
   }
 }
 
-/** Resolve when `url` answers with a status below 500; reject after the limit. */
-export async function waitForUrl({ url, attempts = 240 }) {
+export async function waitForUrl({ url, worker, attempts = 240 }) {
   for (let attempt = 0; attempt < attempts; attempt += 1) {
+    if (worker.exitCode !== null || worker.signalCode !== null) {
+      throw new Error("The Worker stopped before it answered.");
+    }
     try {
       // A request that arrives while the Worker starts can hang, so each try has a limit.
       const response = await fetch(url, { signal: AbortSignal.timeout(5000) });
-      if (response.status < 500) {
+      await response.body?.cancel();
+      if (response.ok) {
         return;
       }
     } catch {

@@ -22,7 +22,6 @@ import {
 
 /** The setup code of the Worker. The fixture reads the same value. */
 const BLACK_BOX_SETUP_CODE = "black-box-setup-code";
-const STATE_DIRECTORY = path.join(root, ".wrangler", "black-box");
 
 const { values } = parseArgs({
   options: {
@@ -34,15 +33,19 @@ const { values } = parseArgs({
   },
 });
 const port = Number(values.port);
+if (!Number.isInteger(port) || port < 1 || port > 65535) {
+  throw new Error("The browser test port must be an integer from 1 to 65535.");
+}
+const persistTo = path.join(root, ".wrangler", "black-box", String(port));
 
 if (!values["skip-build"]) {
   // `pnpm run build` builds the frontend with the page's own origin as the API.
   execFileSync("pnpm", ["run", "build"], { cwd: root, stdio: "inherit" });
 }
-prepareState({ persistTo: STATE_DIRECTORY });
+prepareState({ persistTo });
 const worker = startWorker({
   port,
-  persistTo: STATE_DIRECTORY,
+  persistTo,
   vars: {
     DAYMARK_SETUP_CODE: BLACK_BOX_SETUP_CODE,
     // Turns on the reset route. Only this script sets it.
@@ -58,8 +61,13 @@ process.on("SIGTERM", () => stop(0));
 process.on("SIGINT", () => stop(0));
 worker.on("exit", (code) => {
   console.error(`black-box-next: the Worker stopped (${code})`);
-  process.exit(code ?? 1);
+  process.exit(code || 1);
 });
 
-await waitForUrl({ url: `http://localhost:${port}/api/auth/status` });
+try {
+  await waitForUrl({ url: `http://localhost:${port}/api/auth/status`, worker });
+} catch (error) {
+  console.error(error);
+  stop(1);
+}
 console.log(`black-box-next: the Worker answers on ${port}`);

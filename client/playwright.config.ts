@@ -15,7 +15,7 @@ export default defineConfig({
   // its `api-tests/` directory (docs/agents/project/rules.md).
   testDir: "src/features",
   testMatch: ["**/*.spec.ts", "**/*.api-spec.ts"],
-  outputDir: ".browser-test/results",
+  outputDir: `.browser-test/results/${PORT}`,
   // Each Worker has one database for a whole run, and the fixture empties it
   // before each test, so only one test can run at a time.
   workers: 1,

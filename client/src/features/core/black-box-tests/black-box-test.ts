@@ -6,8 +6,7 @@
 import {
   expect,
   test as base,
-  type Browser,
-  type CDPSession,
+  type APIRequestContext,
   type Page,
   type Request,
 } from "@playwright/test";
@@ -35,6 +34,8 @@ interface BlackBoxOptions {
 }
 
 interface BlackBoxFixtures {
+  resetDatabase: void;
+  signIn: PasskeySignInPageObject;
   /** The code that saves the first passkey of a new instance. */
   setupCode: string;
   /** A page in a second browser, with no session: a visitor of the app. */
@@ -50,34 +51,20 @@ interface BlackBoxFixtures {
  * Each Worker has one database for a whole run, so each test starts with an
  * empty one. The reset route exists only on the black-box Workers.
  */
-async function resetApp(input: {
-  browser: Browser;
-  origin: string;
-}): Promise<void> {
-  const context = await input.browser.newContext();
-  try {
-    // A Worker that stopped starts again in a few seconds, so a refused
-    // connection is tried again.
-    for (let attempt = 1; ; attempt += 1) {
-      try {
-        const reset = await context.request.post(
-          `${input.origin}${RESET_PATH}`,
-        );
-        if (!reset.ok()) {
-          throw new Error(`The reset of the app failed: ${reset.status()}`);
-        }
-        break;
-      } catch (error) {
-        if (attempt >= RESET_ATTEMPTS || !isRefused(error)) {
-          throw error;
-        }
-        await new Promise((resolve) => {
-          setTimeout(resolve, 1000);
-        });
+async function resetApp(request: APIRequestContext): Promise<void> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      const reset = await request.post(RESET_PATH);
+      if (reset.status() !== 204) {
+        throw new Error(`The reset of the app failed: ${reset.status()}`);
       }
+      return;
+    } catch (error) {
+      if (attempt >= RESET_ATTEMPTS || !isRefused(error)) {
+        throw error;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 1000));
     }
-  } finally {
-    await context.close();
   }
 }
 
@@ -86,64 +73,58 @@ function isRefused(error: unknown): boolean {
 }
 
 /** A Chromium virtual authenticator that answers as a phone does. */
-async function addPasskeyDevice(page: Page): Promise<CDPSession> {
+async function withPasskeyDevice(
+  page: Page,
+  provide: (page: Page) => Promise<void>,
+) {
   const session = await page.context().newCDPSession(page);
-  await session.send("WebAuthn.enable");
-  await session.send("WebAuthn.addVirtualAuthenticator", {
-    options: {
-      protocol: "ctap2",
-      transport: "internal",
-      hasResidentKey: true,
-      hasUserVerification: true,
-      isUserVerified: true,
-      automaticPresenceSimulation: true,
-    },
-  });
-  return session;
+  try {
+    await session.send("WebAuthn.enable");
+    await session.send("WebAuthn.addVirtualAuthenticator", {
+      options: {
+        protocol: "ctap2",
+        transport: "internal",
+        hasResidentKey: true,
+        hasUserVerification: true,
+        isUserVerified: true,
+        automaticPresenceSimulation: true,
+      },
+    });
+    await provide(page);
+  } finally {
+    // A virtual device left open can block context.close() after a service worker runs.
+    await session.send("WebAuthn.disable").catch(() => {});
+    await session.detach().catch(() => {});
+  }
 }
 
-/**
- * Without this, `context.close()` can hang after a service worker and
- * `no-store` answers: the open device keeps the context alive.
- */
-async function removePasskeyDevice(session: CDPSession): Promise<void> {
-  await session.send("WebAuthn.disable").catch(() => {});
-  await session.detach().catch(() => {});
-}
-
-/**
- * The app has one Worker with passkey sign-in, so a signed-in test starts
- * as a real owner does: it saves the first passkey with the setup code on the
- * sign-in page. This fixture is exempt from the black-box lint rules.
- */
-async function signInAsOwner(page: Page): Promise<void> {
-  const signIn = new PasskeySignInPageObject(page);
-  await signIn.goto();
-  await signIn.setUp(SETUP_CODE);
-}
-
-/**
- * The `test` function of every black box test. Each test gets an emptied
- * database, and a page: signed in as the owner, or with no session. Set the
- * options with `test.use()`.
- */
 export const test = base.extend<BlackBoxOptions & BlackBoxFixtures>({
   authenticated: [true, { option: true }],
   passkeyDevice: [false, { option: true }],
   setupCode: async ({}, provide) => {
     await provide(SETUP_CODE);
   },
+  // A request-only test also needs an empty database, but no browser page.
+  resetDatabase: [
+    async ({ request }, provide) => {
+      await resetApp(request);
+      await provide();
+    },
+    { auto: true },
+  ],
   page: async (
-    { page, browser, baseURL, authenticated, passkeyDevice },
+    { page, authenticated, passkeyDevice, setupCode, baseURL },
     provide,
   ) => {
-    const deviceSession =
-      passkeyDevice || authenticated ? await addPasskeyDevice(page) : null;
-    await resetApp({ browser, origin: baseURL ?? "" });
     const uncaughtErrors: Error[] = [];
     page.on("pageerror", (error) => uncaughtErrors.push(error));
     const inFlight = new Set<Request>();
-    page.on("request", (request) => inFlight.add(request));
+    // Only requests to the local Worker need to finish before the page closes.
+    page.on("request", (request) => {
+      if (new URL(request.url()).origin === baseURL) {
+        inFlight.add(request);
+      }
+    });
     page.on("requestfinished", (request) => inFlight.delete(request));
     page.on("requestfailed", (request) => inFlight.delete(request));
     // A new document drops the requests of the old one, and Playwright then
@@ -153,53 +134,50 @@ export const test = base.extend<BlackBoxOptions & BlackBoxFixtures>({
         inFlight.clear();
       }
     });
-    if (authenticated) {
-      await signInAsOwner(page);
+    async function visit() {
+      if (authenticated) {
+        const signIn = new PasskeySignInPageObject(page);
+        await signIn.goto();
+        await signIn.setUp(setupCode);
+      }
+      await provide(page);
+      // Closing a page with open requests can stop the local Worker.
+      // A page can keep polling, so give it at most five seconds.
+      const deadline = Date.now() + 5000;
+      while (inFlight.size > 0 && Date.now() < deadline) {
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      }
     }
-
-    await provide(page);
-
-    // The Worker can stop when the browser drops an open request, so the
-    // test ends after the page's requests end. `networkidle` is not used: it
-    // is one event of the document, and after a page change in the app it
-    // can stay away for the whole limit while no request is open.
-    const settled = Date.now() + 5000;
-    while (inFlight.size > 0 && Date.now() < settled) {
-      await Promise.race([
-        page.waitForEvent("requestfinished", { timeout: settled - Date.now() }),
-        page.waitForEvent("requestfailed", { timeout: settled - Date.now() }),
-      ]).catch(() => {});
-    }
-    if (deviceSession) {
-      await removePasskeyDevice(deviceSession);
+    if (passkeyDevice || authenticated) {
+      await withPasskeyDevice(page, visit);
+    } else {
+      await visit();
     }
     expect(
       uncaughtErrors,
       "Normal use must not cause an error that no code caught",
     ).toEqual([]);
   },
+  signIn: async ({ page }, provide) => {
+    await provide(new PasskeySignInPageObject(page));
+  },
   otherDevicePage: async ({ browser, baseURL, page }, provide) => {
-    // `page` first, so that the other device sees the same backend.
+    // Sign in on the first device before opening the second one.
     void page;
-    const context = await browser.newContext({
-      ...(baseURL === undefined ? {} : { baseURL }),
-      timezoneId: "UTC",
-    });
-    const device = await context.newPage();
-    const deviceSession = await addPasskeyDevice(device);
-    await provide(device);
-    await removePasskeyDevice(deviceSession);
-    await context.close();
+    const context = await browser.newContext({ baseURL, timezoneId: "UTC" });
+    try {
+      await withPasskeyDevice(await context.newPage(), provide);
+    } finally {
+      await context.close();
+    }
   },
   visitorPage: async ({ browser, baseURL, page }, provide) => {
-    // `page` first, so that the visitor sees the same backend.
     void page;
-    const context = await browser.newContext({
-      ...(baseURL === undefined ? {} : { baseURL }),
-      timezoneId: "UTC",
-    });
-    const visitor = await context.newPage();
-    await provide(visitor);
-    await context.close();
+    const context = await browser.newContext({ baseURL, timezoneId: "UTC" });
+    try {
+      await provide(await context.newPage());
+    } finally {
+      await context.close();
+    }
   },
 });
