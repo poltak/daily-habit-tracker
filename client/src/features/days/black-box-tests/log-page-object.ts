@@ -154,7 +154,11 @@ export class LogPageObject {
   }
 
   /** The summary of a group, such as "Health 3 activities". */
-  groupSummary(name: string, count: number): Locator {
+  groupSummary(name: string, count?: number): Locator {
+    // The icon name can match the group name, even when the icon is inert.
+    if (count === undefined) {
+      return this.group(name).getByText(/^\d+ activit(?:y|ies)$/);
+    }
     return this.group(name).getByText(
       `${count} ${count === 1 ? "activity" : "activities"}`,
       { exact: true },
@@ -267,14 +271,14 @@ export class LogPageObject {
   /** Open the group of an activity, unless it is open. */
   async openGroup({ group, name }: ActivityRef): Promise<void> {
     if (!(await this.activity({ group, name }).isVisible())) {
-      await this.group(group).getByText(group).first().click();
+      await this.groupSummary(group).click();
     }
   }
 
   /** Press "+ Add new" of a group, which only an open group shows. */
   async startAddActivity(group: string): Promise<void> {
     if (!(await this.addActivityButton(group).isVisible())) {
-      await this.group(group).getByText(group).first().click();
+      await this.groupSummary(group).click();
     }
     await this.addActivityButton(group).click();
   }
@@ -282,7 +286,7 @@ export class LogPageObject {
   /** Close the group of an activity, unless it is closed. */
   async closeGroup({ group, name }: ActivityRef): Promise<void> {
     if (await this.activity({ group, name }).isVisible()) {
-      await this.group(group).getByText(group).first().click();
+      await this.groupSummary(group).click();
     }
   }
 
