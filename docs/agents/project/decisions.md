@@ -30,7 +30,7 @@ are in [template parts left out](template-parts-left-out.md).
   If it comes back, run the Worker through Miniflare directly.
 - The Worker has one database for a whole run, so the fixture empties it
   before each test through a reset route (see below).
-- The tests use the real clock. The Worker reads "today" from its own clock,
+- Browser tests use the real clock. The Worker reads "today" from its own clock,
   and the site reads it from the browser, so a browser clock alone would give
   the two sides different days. Each browser is in UTC, so that the owner's
   day and the browser's day match. A run across midnight UTC can fail.
@@ -298,10 +298,8 @@ activities, goals }` in the JSON of the old `/api/bootstrap`, without
 - **The MCP endpoint has no SDK.** It is a stateless JSON-RPC handler as in
   the old app and in Calocount: each POST is one message or a batch, and the
   answer is JSON. The tools read the days, the catalog and the settings
-  through their Logic classes. The summaries and the goal week results are
-  calculated in `mcp/utils/journal-calculations.ts`. The insights and goals
-  pages need the same rules, so a later merge can point this module at the
-  shared calculation.
+  through their Logic classes. MCP and the app use the calendar, insights
+  and goal calculations in `common` so they agree on week boundaries.
 - **The import is one batch.** `POST /api/import` plans the catalog, the days
   and the run record, and writes them with one `atomic` call. A statement
   binds up to 200 records as JSON and reads them with `json_each`, so a backup

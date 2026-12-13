@@ -34,6 +34,24 @@ An agent never runs it. A push to `main` runs it in
 steps. `pnpm run test:import` runs its tests (`scripts/test_daylio_import.py`),
 and `pnpm run check` includes them.
 
+## Local checks
+
+`pnpm run check` builds the app and checks the code, scripts and import tool.
+Run the app, browser and live start suites separately.
+
+```sh
+pnpm run test:app
+pnpm run test:feature src/features/days/ui/calendar-logic.test.ts
+pnpm run test:browser --forbid-only
+pnpm run test:live-start
+```
+
+`test:feature` passes its filters to the same Vitest command as `test:app`.
+Both build the server and common packages first. The test backend and device
+each start at noon UTC on 15 December 2026. Each has its own clock.
+Use `advance` to move one clock and `useTimeZone` to change the device zone.
+Each app gets a copy of the SQLite snapshot. The fixture closes it after the test.
+
 ## Tests of the template tooling
 
 `pnpm run check` runs only the tests of the scripts that the project owns
@@ -53,9 +71,13 @@ NEXT_BLACK_BOX_PORT=4364 pnpm exec playwright test              # another port
 
 `scripts/black-box-next.mjs` starts the Worker on `NEXT_BLACK_BOX_PORT`
 (default 4354). It builds the backend and the frontend each time, then runs
-`wrangler dev --local` on a fresh local D1 in `.wrangler/black-box/`, which Git
-ignores. It never runs a command against Cloudflare. A worktree that runs the
-tests at the same time as another one needs another port.
+`wrangler dev --local` on a fresh local D1 in `.wrangler/black-box/<port>/`.
+Playwright saves traces of failed tests in `client/.browser-test/results/<port>/`.
+Use a separate worktree and port for each concurrent run. Each worktree has
+one build directory. The browser and the Worker use real time.
+
+The Playwright suite includes the API tests. The scheduled `test:e2e` suite
+uses the separate scenarios and coverage manifest in `testing/e2e/`.
 
 Run one or a few spec files at a time while you work, and the whole suite once
 at the end: the machine is shared. The setup code is `black-box-setup-code`.

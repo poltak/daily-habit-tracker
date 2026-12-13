@@ -26,13 +26,15 @@ See [docs/sign-in.md](docs/sign-in.md) and
 If `pnpm install` fails while it builds `sharp` from source, a system copy of
 libvips is installed. Run `SHARP_IGNORE_GLOBAL_LIBVIPS=1 pnpm install`.
 
-Useful checks:
+## Checks
 
 ```bash
-pnpm run typecheck
-pnpm run lint
-pnpm run test:feature
-pnpm run check
+pnpm run check                   # build, static checks, tooling and import tests
+pnpm run test:app                # unit and integration tests
+pnpm run test:feature src/features/days/ui/calendar-logic.test.ts
+pnpm run test:live-start         # start and probe a local Worker
+pnpm run test:browser:install    # install Chromium once
+pnpm run test:browser            # browser and API tests on a local Worker
 ```
 
 ## Import a Daylio backup
@@ -49,8 +51,9 @@ python3 scripts/daylio_import.py \
 
 The script validates the Daylio v15 ZIP/Base64 format, handles the different
 month conventions used by entries and goal history, preserves source IDs and
-raw state values, skips photo bytes, and reports CSV mismatches. Send the
-report to the app with the owner's session cookie (copy it from the browser;
+raw state values, skips photo bytes, and reports CSV mismatches. The terminal
+shows counts and a summary of each goal. The output file contains the records
+and private notes. Send that file to the app with the owner's session cookie (copy it from the browser;
 its name is `__Host-daymark_session`, and `daymark_session` on `localhost`).
 The app refuses a write from another origin, so the request names its own:
 
