@@ -38,7 +38,7 @@
 .selection-chip > .material-symbols-rounded { flex: 0 0 auto; font-size: 16px; }
 .selection-chip > span:last-child { display: grid; place-items: center; flex: 0 0 auto; opacity: .55; font-size: 13px; }
 
-.activity-groups { display: grid; container-type: inline-size; }
+.activity-groups { display: grid; }
 .activity-groups details { border-top: 1px solid var(--line); }
 .activity-groups details:first-child { border-top: 0; }
 .activity-groups details[open] { padding-bottom: 14px; }
@@ -82,8 +82,8 @@ details:not([open]) > summary .add-activity-button { display: none; }
 .activity-button.selected .activity-icon { background: var(--positive); color: var(--ink-inverse); box-shadow: none; }
 .check-mark { position: absolute; right: 11px; top: 50%; display: grid; place-items: center; transform: translateY(-50%); color: var(--positive); font-size: 15px; }
 
-/* Two full-size buttons and their gap need 23.5rem. Keep the label space and touch height on phones. */
-@container (width < 23.5rem) {
+/* In Chromium, inline-size containment can collapse the list when a selected chip disappears. */
+@media (max-width: 28rem) {
   .activity-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 9.5rem), 1fr)); }
   .activity-button { gap: 4px; padding-inline: 6px 22px; }
   .activity-icon { width: 28px; height: 28px; font-size: 15px; }
