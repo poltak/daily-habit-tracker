@@ -23,12 +23,10 @@ rules and checks for them.
   import it and `vite.config.ts` has no Tailwind plugin, so the check cannot
   build it. `knip.jsonc` ignores `app.css`, `coss.css` and the two
   `@fontsource-variable` fonts of the kit's theme.
-- **Daymark keeps the stylesheet of its production app.** The pages must look
-  the same as before the port, so the old CSS is in
-  `client/src/features/core/ui/styles/` without change (see
-  [decisions](decisions.md)). No page, no `main.tsx` import and no CSS of the
-  app uses the kit, and `vite.config.ts` has no Tailwind plugin. The built
-  stylesheet is the same as before.
+- **Daymark keeps the stylesheet of its production app.** The project maintains
+  the original styles in `client/src/features/core/ui/styles/` (see
+  [decisions](decisions.md)). The pages and `main.tsx` do not import the kit.
+  The Vite configuration has no Tailwind plugin.
 - `knip.jsonc` lists the kit's files and dependencies as entries or ignores,
   because nothing imports them. `.prettierignore` skips the generated
   `coss/` and `vendor/` folders and `coss.css`, as the template does. `.oxlintrc.json` turns on the kit's

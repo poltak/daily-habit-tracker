@@ -7,7 +7,8 @@
 
 .mood-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
 .mood-option { display: flex; flex-direction: column; align-items: center; gap: 9px; min-width: 0; padding: 12px 2px 11px; border: 0; border-radius: 20px; background: transparent; color: var(--muted); font-size: 12.5px; font-weight: 650; }
-.mood-emoji { display: block; width: clamp(44px, 13vw, 60px); height: auto; aspect-ratio: 1; border-radius: 50%; transition: transform .22s cubic-bezier(.3, 1.6, .5, 1), opacity .2s ease, filter .2s ease, box-shadow .2s ease; }
+/* The scaled face and its ring need up to 8px on each side, including the button padding. */
+.mood-emoji { display: block; width: min(60px, calc(100% - 12px)); height: auto; aspect-ratio: 1; border-radius: 50%; transition: transform .22s cubic-bezier(.3, 1.6, .5, 1), opacity .2s ease, filter .2s ease, box-shadow .2s ease; }
 .mood-grid:has(.selected) .mood-option:not(.selected) .mood-emoji { opacity: .45; filter: saturate(.55); }
 .mood-option.selected { background: color-mix(in srgb, var(--mood-color) 16%, var(--card)); color: var(--ink); }
 .mood-option.selected .mood-emoji { transform: scale(1.08); box-shadow: 0 0 0 3px var(--card), 0 0 0 5px var(--mood-color), 0 12px 22px -10px var(--mood-color); }
@@ -30,20 +31,20 @@
 
 /* ---------- Log: activities ---------- */
 
-/* Grows to three rows of chips, then scrolls, so the groups below stop moving. The padding keeps focus rings from being clipped. */
-.selection-row { display: flex; flex-wrap: wrap; align-content: flex-start; gap: 6px; min-height: 48px; max-height: 132px; margin: -8px -6px 8px; padding: 6px; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+/* Allow three rows of two-line chips before scrolling. The padding keeps focus rings visible. */
+.selection-row { display: flex; flex-wrap: wrap; align-content: flex-start; gap: 6px; min-width: 0; min-height: 48px; max-height: 174px; margin: -8px -6px 8px; padding: 6px; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
 .selection-empty { align-self: center; color: var(--muted); font-size: 13px; }
-.selection-chip { display: inline-flex; align-items: center; gap: 5px; flex: 0 0 auto; max-width: 100%; height: 36px; padding: 0 8px 0 11px; overflow: hidden; border: 0; border-radius: 999px; background: var(--surface-selected); color: var(--positive-strong); font-size: 12.5px; font-weight: 650; white-space: nowrap; text-overflow: ellipsis; animation: rise .2s ease both; }
-.selection-chip > .material-symbols-rounded { font-size: 16px; }
-.selection-chip > span:last-child { display: grid; place-items: center; opacity: .55; font-size: 13px; }
+.selection-chip { display: inline-flex; align-items: center; gap: 5px; flex: 0 0 auto; max-width: 100%; min-height: 36px; padding: 6px 8px 6px 11px; border: 0; border-radius: 18px; background: var(--surface-selected); color: var(--positive-strong); font-size: 12.5px; font-weight: 650; text-align: left; overflow-wrap: anywhere; animation: rise .2s ease both; }
+.selection-chip > .material-symbols-rounded { flex: 0 0 auto; font-size: 16px; }
+.selection-chip > span:last-child { display: grid; place-items: center; flex: 0 0 auto; opacity: .55; font-size: 13px; }
 
-.activity-groups { display: grid; }
+.activity-groups { display: grid; container-type: inline-size; }
 .activity-groups details { border-top: 1px solid var(--line); }
 .activity-groups details:first-child { border-top: 0; }
 .activity-groups details[open] { padding-bottom: 14px; }
 .activity-groups summary { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 60px; padding: 8px 2px; color: var(--ink); cursor: pointer; list-style: none; }
 .activity-groups summary::-webkit-details-marker, .activity-groups summary::marker { display: none; content: ""; }
-.group-title { display: inline-flex; align-items: center; gap: 12px; min-width: 0; font-size: 15px; font-weight: 650; }
+.group-title { display: inline-flex; align-items: center; gap: 12px; min-width: 0; font-size: 15px; font-weight: 650; overflow-wrap: anywhere; }
 .group-icon { --tone: var(--tone-1); display: grid; place-items: center; flex: 0 0 auto; width: 40px; height: 40px; border-radius: 13px; background: color-mix(in srgb, var(--tone) 18%, var(--card)); color: color-mix(in srgb, var(--tone) 62%, var(--ink)); }
 .group-icon .material-symbols-rounded { font-size: 21px; }
 .activity-groups details:nth-child(8n + 2) .group-icon { --tone: var(--tone-2); }
@@ -73,13 +74,21 @@ details:not([open]) > summary .add-activity-button { display: none; }
 /* An open group also shows the Add new button. Where the group name and the buttons do not fit on one line, the buttons go below the name. */
 .activity-groups details[open] > summary { flex-wrap: wrap; }
 
-.activity-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding-top: 2px; }
+.activity-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 11.5rem), 1fr)); gap: 8px; padding-top: 2px; }
 .activity-button { position: relative; display: flex; align-items: center; gap: 9px; min-width: 0; min-height: 54px; padding: 8px 34px 8px 8px; border: 1px solid transparent; border-radius: 16px; background: var(--surface-subtle); color: var(--ink); font-size: 13.5px; font-weight: 550; text-align: left; }
 .activity-button > span:not(.activity-icon):not(.check-mark) { overflow-wrap: anywhere; }
 .activity-icon { display: grid; place-items: center; flex: 0 0 auto; width: 36px; height: 36px; border-radius: 50%; background: var(--card); color: var(--muted); font-size: 19px; line-height: 1; box-shadow: inset 0 0 0 1px var(--line); transition: background-color .16s ease, color .16s ease; }
 .activity-button.selected { border-color: color-mix(in srgb, var(--positive) 45%, transparent); background: var(--surface-selected); color: var(--positive-strong); }
 .activity-button.selected .activity-icon { background: var(--positive); color: var(--ink-inverse); box-shadow: none; }
 .check-mark { position: absolute; right: 11px; top: 50%; display: grid; place-items: center; transform: translateY(-50%); color: var(--positive); font-size: 15px; }
+
+/* Two full-size buttons and their gap need 23.5rem. Keep the label space and touch height on phones. */
+@container (width < 23.5rem) {
+  .activity-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 9.5rem), 1fr)); }
+  .activity-button { gap: 4px; padding-inline: 6px 22px; }
+  .activity-icon { width: 28px; height: 28px; font-size: 15px; }
+  .check-mark { right: 4px; font-size: 12px; }
+}
 
 /* ---------- Log: status bar and back to top ---------- */
 

@@ -117,7 +117,6 @@
   .content-shell { width: min(100% - 56px, 1120px); }
   .topbar { padding: 20px 28px 8px; }
   .panel, .settings-card, .calendar-card, .goal-week-history { padding: 26px; }
-  .activity-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .weekly-target-options { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .calendar-weekdays, .calendar-grid { gap: 8px; }
   .calendar-day, .calendar-blank { aspect-ratio: auto; height: clamp(62px, 9.5vh, 86px); }
